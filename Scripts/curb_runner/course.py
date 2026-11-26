@@ -25,6 +25,8 @@ and "do" one of
     "stop" / "go"                         the stick let go / held again
     "stick"   {"value"}                   the stick's value from here
     "set"     {"id", "value"}             any control, source Script
+    "trigger" {"id"}                      any action control, source Script (safety.estop, safety.reset,
+                                          safety.power_loss, safety.power_restore: the robot's stops)
 An event fires once, on the first frame at or past its time or distance.
 
 The hold (optional): a small heading and cross-track loop on drive.turn that keeps the robot on its path, so a run
@@ -60,7 +62,7 @@ MIN_SLOPE_DEG = 0.5  # a segment at least this steep is a slope (where the on-th
 VARIANTS = ("drive", "toggle", "pref_step", "stop_go", "mode", "parked")
 LEVELS = ("on", "off")
 HOLD_DEFAULT = {"on": True, "k_yaw": 0.02, "k_xt": 0.004, "k_rate": 0.0, "deadzone": 0.0, "max_turn": 0.3, "turn_sign": 1.0}
-DO = ("assist", "pref", "mode", "stop", "go", "stick", "set")
+DO = ("assist", "pref", "mode", "stop", "go", "stick", "set", "trigger")
 
 
 def wrap180(a):
@@ -114,6 +116,8 @@ def check_events(events, settle_s=SETTLE_S):
             raise ValueError("event %d: a mode switch needs the mode's id" % i)
         if e["do"] == "set" and not (e.get("id") and "value" in e):
             raise ValueError("event %d: set needs an id and a value" % i)
+        if e["do"] == "trigger" and not e.get("id"):
+            raise ValueError("event %d: trigger needs the action's id" % i)
 
 
 class Schedule(object):

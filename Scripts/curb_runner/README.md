@@ -167,9 +167,18 @@ Two things a real drive needed that a toy does not (`course.steer`):
 
 **Your robot** needs a `level` entry in its profile (`robots/__init__.py` lists its keys) and these adapter methods (`robots/rammp_gen1_editor.py` documents them): `drive`, `release_drive`, `set_control`, `level`, `mode`, `set_mode`, `commands`, `ground`. Only `drive` and `release_drive` are required. A robot without a level assist still runs the courses as a baseline.
 
+## Stops (`stop_measures.py`)
+
+`stop_measures.measure(samples, t0)` measures a stop the same way for every robot and every kind of stop (the stick let go, the emergency stop, a simulated power loss): the stopping distance (the furthest point reached), what it rolls back from there, the time to rest, yaw, the rider's pitch swing and rate, frames at the motors' torque limit, tread slip and frames the robot's other wheels bore nothing. `creep(samples, t_from, t_to)` is how far a stopped robot moved, and its trend. `from_drive_log` reads the per-frame drive logs the drive work's runs wrote.
+
+A course's event list may fire any action control with `{"do": "trigger", "id": ...}`, the robot's stops among them (`safety.estop`, `safety.reset`, `safety.power_loss`, `safety.power_restore`); the event's record says whether it was taken (a reset is refused while the stick is held). An adapter may offer `trigger_control(id)`, `safety()` (the stops' state and status, whether the wheels' stop brakes are closed) and `motors()` (every motor's value, rate and command); `robots/rammp_gen1_editor.py` has them.
+
+`Scripts/safety_checks/` holds three checks that go with it: `compare_traces.py A B --exact` (two frame-locked runs sample for sample: what shows that a change which should not alter driving does not), `check_motor_writers.py` (no code moves an actuator except where a stop reaches) and `pick_stop_default.py` (the rule a robot's default stop setting is picked by, applied to measured rows).
+
 ## Tests
 
 ```
+python -I Scripts/curb_runner/tests/test_stop_measures.py
 python -I Scripts/curb_runner/tests/test_measures.py
 python -I Scripts/curb_runner/tests/test_history.py
 python -I Scripts/curb_runner/tests/test_level_measures.py

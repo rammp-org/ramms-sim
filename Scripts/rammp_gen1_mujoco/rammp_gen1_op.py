@@ -9,6 +9,11 @@
   state                      the chassis's position and attitude, every motor, the lift controls
   set <control id> <value>   a control-surface command (source Remote)
   trigger <control id>       a control-surface action (curb.negotiate, curb.abort)
+  estop | reset | power_loss | power_restore
+                             the robot's stops, through the control surface's Safety group (safety.estop, safety.reset,
+                             safety.power_loss, safety.power_restore). A refused reset is reported with its reason, not
+                             raised: it is an answer.
+  safety                     the stops' state and status line, the wheels' stop brakes, every motor's value and command
   curb                       the curb crossing: phase, status, step and crossing height, the chassis
   stats                      the last crossing's measurements (times, stops, attitude, the rider's acceleration, margins)
   status                     curb.status: the panel's "Curb status" words and how much they need the rider
@@ -117,6 +122,19 @@ else:
         if not cs.set_control(op[1], float(op[2]), SRC):
             raise RuntimeError("set_control(%s, %s) refused" % (op[1], op[2]))
         log("set %s %s" % (op[1], op[2]))
+    elif op[0] in ("estop", "reset", "power_loss", "power_restore"):
+        ok = cs.trigger_control("safety." + op[0], SRC)
+        log("%s -> %s | state %d | %s" % (op[0], ok, int(round(cs.get_control_value("safety.state"))), cs.get_control_text("safety.status")))
+    elif op[0] == "safety":
+        severity = int(round(cs.get_control_value("safety.status")))
+        log("safety state %d (0 running, 1 e-stop, 2 power lost, 3 both) | [%s] %s | stop brakes %s" % (
+            int(round(cs.get_control_value("safety.state"))), ("info", "attention", "fault")[max(0, min(severity, 2))],
+            cs.get_control_text("safety.status"), "closed" if base.are_stop_brakes_closed() else "open"))
+        for motor in [str(n) for n in base.get_motor_ids()]:
+            own = base.get_motor_command(motor)
+            own = own[-1] if isinstance(own, tuple) else own
+            log("  %s: at %+.4f, rate %+.4f, command %s" % (motor, base.get_motor_value(motor), base.get_motor_velocity(motor),
+                                                          "none" if own is None else "%+.4f" % own))
     elif op[0] == "trigger":
         ok = cs.trigger_control(op[1], SRC)
         log("trigger %s -> %s" % (op[1], ok))

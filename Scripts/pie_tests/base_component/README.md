@@ -60,6 +60,22 @@ doesn't. `move_private_assets.py` is the one-shot migration that put them there.
   next 6 s (`chaos_ramp.py go|check A|B`); then the same driving *down* from
   the landing (`Ad`, `Bd`). It reports the parking brakes' state; on Chaos
   they are what holds it.
+- `chaos_safety.py` — the Chaos chair's emergency stop and simulated power loss. It
+  starts PIE on Map_RampTest itself, drives the chair through the control surface
+  (at full stick on the flat, and down the 1:8 ramp), fires `safety.estop` or
+  `safety.power_loss` with the stick still held, holds the stick on for a second
+  more (every command must be refused), asks for a reset at once (refused), and
+  watches the chair for 60 s (`unreal._ramms_safety_hold`). Then it asks for the
+  undo (`safety.reset` or `safety.power_restore`), lets the chair stand 5 s and
+  drives it off. A case passes when the stop latched on the next tick, nothing
+  was taken from the stick while it was latched, the chair moved no more than
+  1 cm while stopped and again after the undo, and it drove off. It writes
+  `Saved/RammsTests/chaos_safety.json`.
+  `python Scripts/editor_remote_exec.py --file Scripts/pie_tests/base_component/chaos_safety.py`;
+  `unreal._ramms_safety_cases` picks the cases. What this chair cannot show: it
+  has no motor force to read back, no rated brake that slips (its wheels' one
+  brake is the one it parks on), and its arm and gripper are not driven through
+  the robot's motor table.
 - `chaos_brake.py` — how hard the Chaos chair stops when let go. It starts PIE on
   Map_RampTest itself, drives the chair through the control surface (on the flat
   at full and half stick, and down the 1:8 ramp), lets go, and logs its speed,
