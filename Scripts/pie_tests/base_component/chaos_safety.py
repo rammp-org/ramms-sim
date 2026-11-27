@@ -14,7 +14,10 @@ its other joints moved, what each undo answered, and the speed it left at.
 
 A case passes when the stop latched on the tick it was asked for, every stick command was refused
 while it was latched, the early reset was refused and the later undo accepted, the chair moved no more
-than MAX_HELD_CM while stopped and after the undo, and it drove off afterwards.
+than MAX_HELD_CM while stopped and after the undo, none of its lifts' joints moved more than
+MAX_JOINT_HELD while it stood stopped or stands more than MAX_JOINT_CYCLE from where it stood before
+the stop once the stop is undone (a lift told a new target at the stop or the restore shows there),
+and it drove off afterwards.
 
   python Scripts/editor_remote_exec.py --file Scripts/pie_tests/base_component/chaos_safety.py
 
@@ -49,6 +52,8 @@ RETRY_EVERY = 0.5        # s between the asks of a reset that was refused
 RETRY_FOR = 15.0         # s it goes on asking
 REST_CMS = 1.0
 MAX_HELD_CM = 1.0        # the most the chair may move while stopped, and again after the undo
+MAX_JOINT_HELD = 0.15    # the most any lift's joint may move while stopped (rad; cm on a translator), once at rest (measured: up to 0.07)
+MAX_JOINT_CYCLE = 0.25   # the most any lift's joint may stand, after the undo, from where it stood before the stop (measured: up to 0.10)
 MIN_AWAY_CMS = 10.0      # it must leave at least this fast
 SRC = cs_common.SRC
 CASES = {"estop_flat": ("flat", 1.0, "estop"), "power_flat": ("flat", 1.0, "power_loss"),
@@ -111,6 +116,18 @@ def summarise(S):
                 window = vals[k0:k + 1]
                 most = max(most, max(window) - min(window))
             travel[m] = round(most / 0.5, 4)
+    # ...and across the whole stop: where each lift's joint stands once the stop is undone (the last half second
+    # before the chair is driven off), against where it stood over the 0.3 s before the stop was fired.
+    cycle, cycle_by = 0.0, {}
+    settled = [r for r in rows if S["t_away"] - 0.5 <= r["t"] < S["t_away"]]
+    for m in rows[i0]["mot"]:
+        if "motor" in m and "elevator" not in m and "translator" not in m:
+            continue  # a wheel: its angle is its travel
+        was = [r["mot"][m] for r in pre if m in r["mot"]]
+        now = [r["mot"][m] for r in settled if m in r["mot"]]
+        if was and now:
+            cycle_by[m] = round(sum(now) / len(now) - sum(was) / len(was), 4)
+            cycle = max(cycle, abs(cycle_by[m]))
     away = [r for r in rows if r["t"] >= S["t_away"]]
     r = {"case": name, "trigger": trigger, "v_trigger_cms": round(v0, 1), "stop_cm": round(dist, 1),
          "t_to_rest_s": round(t_rest - t0, 3) if t_rest is not None else None,
@@ -121,7 +138,7 @@ def summarise(S):
          "early_reset": S["first_undo"], "undo": S["undo"], "undo_asks": S.get("undo_asks"), "undo_took_s": S.get("undo_took"),
          "held_s": round(S["t_undo"] - held_from, 1), "held_moved_cm": None if held is None else round(held, 3), "held_turned_deg": None if held_turn is None else round(held_turn, 3),
          "after_moved_cm": None if after is None else round(after, 3), "after_turned_deg": None if after_turn is None else round(after_turn, 3),
-         "joints_moved": round(joints, 4), "joint_travel_rate": travel, "parking_brake_after_undo": S.get("brake_after"), "stop_brakes_after_undo": S.get("stop_brakes_after"),
+         "joints_moved": round(joints, 4), "joint_travel_rate": travel, "joints_over_stop": round(cycle, 4), "joint_over_stop": cycle_by, "parking_brake_after_undo": S.get("brake_after"), "stop_brakes_after_undo": S.get("stop_brakes_after"),
          "away_cms": round(max([abs(x["v"]) for x in away] or [0.0]), 1), "state_at_end": S["state_end"], "tick_hz": round((len(rows) - 1) / (rows[-1]["t"] - rows[0]["t"]), 1)}
     why = []
     if not r["latched_next_tick"]:
@@ -138,6 +155,10 @@ def summarise(S):
     for label, val in (("while stopped", held), ("after the undo", after)):
         if val is None or val > MAX_HELD_CM:
             why.append("it moved %s cm %s (max %.1f)" % ("?" if val is None else "%.2f" % val, label, MAX_HELD_CM))
+    if joints > MAX_JOINT_HELD:
+        why.append("a lift's joint moved %.3f while the chair stood stopped (max %.2f)" % (joints, MAX_JOINT_HELD))
+    if cycle > MAX_JOINT_CYCLE:
+        why.append("a lift's joint stands %.3f from where it stood before the stop (max %.2f): %s" % (cycle, MAX_JOINT_CYCLE, cycle_by))
     if r["away_cms"] < MIN_AWAY_CMS:
         why.append("it did not drive off (%.1f cm/s)" % r["away_cms"])
     r["ok"], r["why"] = not why, why

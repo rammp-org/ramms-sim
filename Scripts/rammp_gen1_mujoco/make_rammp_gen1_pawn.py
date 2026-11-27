@@ -128,6 +128,9 @@ DRIVE_BRAKE_NM = 100.0
 # torque the stop may ask for, and the share of the load on the robot's other wheels that braking may take off them
 # (under 1: every wheel stays down). The deceleration never binds at 750: the two shares and the tyres' grip decide,
 # and the drive's GetLastStopDecelerationCmS2 / GetLastStopBound say what a stop really braked at and why.
+# NOT MET heading down the 8 deg ramp: there the stop runs with the motors at their torque limit throughout, with
+# this setting and with the soft start halved (the pitch limit decides the braking there, not these). It is the
+# setting that has no frame at the limit on the level; see the README ("Stopping").
 STOP = {"brake_deceleration": 750.0, "brake_ramp_in_seconds": 0.1, "brake_motor_torque_share": 0.8, "brake_pitch_share": 0.8}
 # Each actuator's power-off brake, written into its motor row: (has one, what it holds in N*m (N on a slide), what a
 # wheel's closes with at an emergency stop and a power loss in N*m). An actuator not listed has one that does not
