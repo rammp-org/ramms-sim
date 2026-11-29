@@ -126,12 +126,16 @@ DRIVE_BRAKE_NM = 100.0
 # The normal stop (the stick let go), as this robot's drive is authored with it (URammsDifferentialDriveController,
 # "Drive|Braking"): the programmed deceleration (cm/s^2) and its soft start (s), the most of the drive motors'
 # torque the stop may ask for, and the share of the load on the robot's other wheels that braking may take off them
-# (under 1: every wheel stays down). The deceleration never binds at 750: the two shares and the tyres' grip decide,
-# and the drive's GetLastStopDecelerationCmS2 / GetLastStopBound say what a stop really braked at and why.
-# NOT MET heading down the 8 deg ramp: there the stop runs with the motors at their torque limit throughout, with
-# this setting and with the soft start halved (the pitch limit decides the braking there, not these). It is the
-# setting that has no frame at the limit on the level; see the README ("Stopping").
-STOP = {"brake_deceleration": 750.0, "brake_ramp_in_seconds": 0.1, "brake_motor_torque_share": 0.8, "brake_pitch_share": 0.8}
+# (under 1: every wheel stays down). The deceleration is the dial a power chair's programmer turns: authored at what
+# this robot really stops at on level ground (GetLastStopDecelerationCmS2 read 211.6 cm/s^2 there, the motors' torque
+# share binding: GetLastStopBound MotorTorque), so the stop is what it was when 750 was authored (750 never bound).
+# Lower lengthens the stop; higher shortens it only up to where a safety bound takes over -- on the level the torque
+# share does at once, so a harder stop needs a larger share as well. The two shares and the tyres' grip stay bounds,
+# and GetLastStopBound says which one set a stop. The owner's rule for the setting (no frame at the motors' torque
+# limit, no roll-back, no wheel lifted) is for level ground, which this setting meets; heading down a ramp the pitch
+# limit decides the braking and the motors run at their torque limit throughout, which is accepted. See the README
+# ("Stopping").
+STOP = {"brake_deceleration": 212.0, "brake_ramp_in_seconds": 0.1, "brake_motor_torque_share": 0.8, "brake_pitch_share": 0.8}
 # Each actuator's power-off brake, written into its motor row: (has one, what it holds in N*m (N on a slide), what a
 # wheel's closes with at an emergency stop and a power loss in N*m). An actuator not listed has one that does not
 # slip. 0 for a wheel's figure: what its motor can apply; 0 for its e-stop figure: the brake's own. PLACEHOLDERS, not

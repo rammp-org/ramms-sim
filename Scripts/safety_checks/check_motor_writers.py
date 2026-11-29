@@ -45,8 +45,8 @@ ALLOWED = {
     "Plugins/RammsMujocoSupport/Source/RammsMujocoSupport/Private/RammsMjActuatorHold.h":
         (2, "the stop itself, as the MuJoCo backend keeps it in the model"),
     "Plugins/RammsMujocoSupport/Source/RammsMujocoSupport/Private/RammsMjEndEffectorController.cpp":
-        (10, "the arm's physics-rate controller: a stop participant (it writes its last commands unchanged while stopped), and the "
-             "backend pins or switches off its actuators whatever it writes"),
+        (12, "the arm's physics-rate controller: a stop participant (while stopped, and after it until the arm is asked to move, it "
+             "writes the commands the stop pinned the arm at), and the backend pins or switches off its actuators whatever it writes"),
     "Plugins/RammsMujocoSupport/Source/RammsMujocoSupport/Private/RammsMjSimControlComponent.cpp":
         (1, "the simulation's own controls (a keyframe's controls staged at a reset): not a motor command; a stop latched then holds "
             "each actuator at the control in force, and a reset of the simulation clears the stop"),
