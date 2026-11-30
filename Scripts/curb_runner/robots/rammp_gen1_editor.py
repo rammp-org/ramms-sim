@@ -179,6 +179,33 @@ class Adapter(object):
     def set_control(self, cid, value):
         return bool(self.cs.set_control(cid, float(value), SCRIPT))
 
+    def trigger_control(self, cid):
+        return bool(self.cs.trigger_control(cid, SCRIPT))
+
+    def safety(self):
+        """The robot's stops, as the control surface's Safety group reads: the state (0 running, 1 emergency stop,
+        2 power lost, 3 both), the status line and its severity, and whether the wheels' stop brakes are closed
+        (they stay closed after a reset or a restore until the robot is driven). None on a robot without them."""
+        if getattr(self, "_has_safety", None) is None:
+            self._has_safety = '"safety.state"' in str(self.cs.get_control_surface_json())
+        if not self._has_safety:
+            return None
+        return {"state": int(round(self.cs.get_control_value("safety.state"))), "status": str(self.cs.get_control_text("safety.status")),
+                "sev": float(self.cs.get_control_value("safety.status")), "brakes": bool(self.base.are_stop_brakes_closed())}
+
+    def motors(self):
+        """Every registry motor: its joint's value and rate (rad, or cm on a slide) and what it is commanded
+        (None while nothing has commanded it)."""
+        out = {}
+        for motor in self._motor_ids():
+            out[motor] = [float(self.base.get_motor_value(motor)), float(self.base.get_motor_velocity(motor)), self._command(motor)]
+        return out
+
+    def _motor_ids(self):
+        if getattr(self, "_motors", None) is None:
+            self._motors = [str(n) for n in self.base.get_motor_ids()]
+        return self._motors
+
     def level(self):
         if getattr(self, "_has_level", None) is None:
             self._has_level = '"level.assist"' in str(self.cs.get_control_surface_json())

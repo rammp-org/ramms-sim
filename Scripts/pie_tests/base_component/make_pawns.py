@@ -15,7 +15,8 @@ Keys live in the input assets, not here — `make_input_assets.py` owns
 IMC_RammsRobot and the DA_RammsInput_* maps (W/S drive, A/D turn -- strafe in
 holonomic mode, Q/E turning there --, E/Q linkage
 endpoint, Y/H T/B Z/X C/V motor groups, N camera / Home reset, P pause,
-Backspace reset, 1-7 debug). Mouse orbit and wheel zoom stay on the camera
+Backspace reset, 1-7 debug, F e-stop / = held reset, Page Down cut power /
+Page Up held restore). Mouse orbit and wheel zoom stay on the camera
 component.
 
 Idempotent: re-running updates existing components / tables.

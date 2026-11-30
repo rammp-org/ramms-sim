@@ -123,6 +123,28 @@ DRIVE_GAINS = {"Kp": 15.0, "Ki": 60.0, "MaxIntegralTorque": 25.0}
 # and the robot at rest needs about 50 to break away into a turn -- it stood still under a held turn.
 DIFF_INTEGRAL_HEADROOM_NM = 5.0
 DRIVE_BRAKE_NM = 100.0
+# The normal stop (the stick let go), as this robot's drive is authored with it (URammsDifferentialDriveController,
+# "Drive|Braking"): the programmed deceleration (cm/s^2) and its soft start (s), the most of the drive motors'
+# torque the stop may ask for, and the share of the load on the robot's other wheels that braking may take off them
+# (under 1: every wheel stays down). The deceleration is the dial a power chair's programmer turns: authored at what
+# this robot really stops at on level ground (GetLastStopDecelerationCmS2 read 211.6 cm/s^2 there, the motors' torque
+# share binding: GetLastStopBound MotorTorque), so the stop is what it was when 750 was authored (750 never bound).
+# Lower lengthens the stop; higher shortens it only up to where a safety bound takes over -- on the level the torque
+# share does at once, so a harder stop needs a larger share as well. The two shares and the tyres' grip stay bounds,
+# and GetLastStopBound says which one set a stop. The owner's rule for the setting (no frame at the motors' torque
+# limit, no roll-back, no wheel lifted) is for level ground, which this setting meets; heading down a ramp the pitch
+# limit decides the braking and the motors run at their torque limit throughout, which is accepted. See the README
+# ("Stopping").
+STOP = {"brake_deceleration": 212.0, "brake_ramp_in_seconds": 0.1, "brake_motor_torque_share": 0.8, "brake_pitch_share": 0.8}
+# Each actuator's power-off brake, written into its motor row: (has one, what it holds in N*m (N on a slide), what a
+# wheel's closes with at an emergency stop and a power loss in N*m). An actuator not listed has one that does not
+# slip. 0 for a wheel's figure: what its motor can apply; 0 for its e-stop figure: the brake's own. PLACEHOLDERS, not
+# ratings: replace them here. The drive wheels' 100 N*m is the brake the hold already closes; the front omni hubs
+# have no figure and are braked at their motor's own torque.
+POWER_OFF_BRAKES = {
+    "drive_l": (True, DRIVE_BRAKE_NM, 0.0),
+    "drive_r": (True, DRIVE_BRAKE_NM, 0.0),
+}
 FRONT_OMNI_GAINS = {"Kp": 3.0, "Ki": 10.0, "MaxIntegralTorque": 10.0}
 TOP_SPEED_CM_S = 120.0
 TOP_TURN_DEG_S = 70.0
@@ -169,9 +191,14 @@ for m in re.finditer(r'<(motor|position)\s+name="([^"]+)"\s+joint="([^"]+)"[^>]*
         # A wheel hinge about +Y rolls the robot forward for a positive torque; about -Y, backwards.
         row["Direction"] = -1.0 if joint_attr(joint, "axis").split() == ["0", "-1", "0"] else 1.0
         row["VelocityGains"] = DRIVE_GAINS if name in DRIVE else FRONT_OMNI_GAINS
-        if name in DRIVE:
-            row["BrakeTorque"] = DRIVE_BRAKE_NM
+    has_brake, brake_nm, estop_nm = POWER_OFF_BRAKES.get(name, (True, 0.0, 0.0))
+    row["bHasPowerLossBrake"] = bool(has_brake)
+    row["BrakeTorque"] = float(brake_nm)
+    row["EStopBrakeTorque"] = float(estop_nm)
     rows.append(row)
+unknown = sorted(set(POWER_OFF_BRAKES) - {r["Id"] for r in rows})
+if unknown:
+    raise RuntimeError("POWER_OFF_BRAKES names actuators the MJCF does not have: %s" % unknown)
 ids = [r["Id"] for r in rows]
 for need in list(DRIVE) + [a for _, a, _ in ANGULAR + LINEAR]:
     if need not in ids:
@@ -190,10 +217,14 @@ back = {r["Id"]: r for r in json.loads(unreal.DataTableFunctionLibrary.export_da
 for r in rows:
     b = back.get(r["Id"])
     if not b or b["Type"] != r["Type"] or abs(b["ControlRange"]["X"] - r["ControlRange"]["X"]) > 1e-4 or \
-            abs(b.get("BrakeTorque", 0.0) - r.get("BrakeTorque", 0.0)) > 1e-4:
+            abs(b.get("BrakeTorque", 0.0) - r.get("BrakeTorque", 0.0)) > 1e-4 or \
+            abs(b.get("EStopBrakeTorque", -1.0) - r["EStopBrakeTorque"]) > 1e-4 or \
+            bool(b.get("bHasPowerLossBrake")) != r["bHasPowerLossBrake"]:
         raise RuntimeError("%s row %s did not read back: %s" % (TABLE_NAME, r["Id"], b))
 EAL.save_loaded_asset(dt)
 log("table %s: %d rows" % (table_path, len(rows)))
+log("power-off brakes: %s" % ", ".join("%s %s" % (r["Id"], ("%g N*m" % r["BrakeTorque"] if r["BrakeTorque"] > 0 else
+    ("its motor's" if r["Type"] == "Torque" else "does not slip")) if r["bHasPowerLossBrake"] else "none") for r in rows))
 
 
 # --- the pawn -----------------------------------------------------------------------------------
@@ -223,6 +254,11 @@ diff_integral_nm = max(DRIVE_GAINS["MaxIntegralTorque"], drive_torque - DIFF_INT
 setp(diff, pid_integral_max=diff_integral_nm / DRIVE_GAINS["Ki"])
 log("differential drive: speed loop Kp %g / Ki %g, integral up to %g of the motors' %g N*m" % (
     DRIVE_GAINS["Kp"], DRIVE_GAINS["Ki"], diff_integral_nm, drive_torque))
+setp(diff, **STOP)
+for key, value in STOP.items():
+    if abs(float(diff.get_editor_property(key)) - value) > 1e-6:
+        raise RuntimeError("the differential drive's %s did not read back (%s, not %s)" % (key, diff.get_editor_property(key), value))
+log("differential drive: the normal stop %s" % ", ".join("%s %g" % (k, v) for k, v in STOP.items()))
 for side in ("left_motor_params", "right_motor_params"):
     mp = diff.get_editor_property(side)
     mp.set_editor_property("max_torque", drive_torque)

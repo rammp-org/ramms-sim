@@ -565,6 +565,9 @@ def fire_event(s, a, e, t, d):
         s["stick"] = float(e["value"])
     elif do == "set":
         ok = bool(opt(a, "set_control", e["id"], float(e["value"])))
+    elif do == "trigger":
+        # (False is an answer too: a reset refused while the stick is held, say. It is in the event's record.)
+        ok = bool(opt(a, "trigger_control", e["id"]))
     rec = dict(e)
     rec.update({"t": round(t, 5), "t_rel": round(t - s["go_t"], 5), "d": round(d, 2), "ok": ok})
     s["events"].append(rec)
