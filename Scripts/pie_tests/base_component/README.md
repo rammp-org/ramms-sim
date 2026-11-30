@@ -28,7 +28,7 @@ doesn't. `move_private_assets.py` is the one-shot migration that put them there.
   groups, N camera / Home reset, I/K J/L U/O + arrows + M/. arm, R resync,
   [ ] G gripper, P pause, Backspace reset, / step, 1-7 debug toggles, F
   emergency stop (and the left stick's click) / = held 1 s its reset, Page
-  Down simulated power loss / Page Up held 1 s its restore (every family's
+  Down cut power (a simulated power loss) / Page Up held 1 s its restore (every family's
   map: the robot's Safety group); mouse drag orbit and wheel zoom stay on the
   camera component.
 - `make_test_map.py` — `BP_LiftDriveTestGameMode` + rewrites `Map_BaseTest_URL`

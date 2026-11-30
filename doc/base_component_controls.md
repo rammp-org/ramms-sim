@@ -346,7 +346,7 @@ keyboard key) as source `Gamepad`, otherwise `Keyboard`.
 | 1 – 7 | `IA_Ramms_SimDebug1..7` | `sim.debug.*` |
 | F, left stick click | `IA_Ramms_EStop` | `safety.estop` (the emergency stop) |
 | = held (1 s) | `IA_Ramms_EStopReset` | `safety.reset` |
-| Page Down | `IA_Ramms_PowerLoss` | `safety.power_loss` (a simulated power loss) |
+| Page Down | `IA_Ramms_PowerLoss` | `safety.power_loss` (Cut power: a simulated power loss) |
 | Page Up held (1 s) | `IA_Ramms_PowerRestore` | `safety.power_restore` |
 
 The four stops are in every family's map (each robot with a robot base publishes
@@ -354,7 +354,7 @@ them: its control surface's Safety group). Setting one is a press; undoing one i
 a key held for a second, so neither happens from a key brushed in passing. No
 gamepad button is free to hold for a reset: reset a pad's stop at the keyboard or
 on the HUD, whose panel tray carries them in two places, each showing the one of
-its pair the stop state allows (E-stop or Reset E-stop, Power loss or Restore
+its pair the stop state allows (E-stop or Reset E-stop, Cut power or Restore
 power), and whose Safety tab has all four (the status strip shows the stop
 state). A stop set at the robot's own controls (a key, the pad, a HUD button) is
 undone at any of them and nowhere else, but for the console's developer override

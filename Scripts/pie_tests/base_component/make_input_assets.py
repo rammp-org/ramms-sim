@@ -13,8 +13,8 @@ holonomic drive; E/Q linkage height; Y/H T/B Z/X C/V four
 motor groups; N / Home camera; I/K J/L U/O arm move, arrows + M/. arm rotate,
 R resync; [ ] G gripper; Backspace / P / Slash sim reset / pause / step; 1-7
 sim debug toggles; Tab drive mode; Enter curb assist on/off, End held stop
-the crossing; F emergency stop, = held (1 s) reset it, Page Down simulated
-power loss, Page Up held (1 s) restore power. Mouse orbit / wheel zoom stay on
+the crossing; F emergency stop, = held (1 s) reset it, Page Down cut power
+(a simulated power loss), Page Up held (1 s) restore power. Mouse orbit / wheel zoom stay on
 the camera component.
 
 The robot's stops (its control surface's Safety group: safety.estop,
