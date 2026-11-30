@@ -45,11 +45,13 @@ ALLOWED = {
     "Plugins/RammsMujocoSupport/Source/RammsMujocoSupport/Private/RammsMjActuatorHold.h":
         (2, "the stop itself, as the MuJoCo backend keeps it in the model"),
     "Plugins/RammsMujocoSupport/Source/RammsMujocoSupport/Private/RammsMjEndEffectorController.cpp":
-        (12, "the arm's physics-rate controller: a stop participant (while stopped, and after it until the arm is asked to move, it "
-             "writes the commands the stop pinned the arm at), and the backend pins or switches off its actuators whatever it writes"),
+        (13, "the arm's physics-rate controller: a stop participant (while stopped, and after it until the arm is asked to move, it "
+             "writes the commands the stop pinned the arm and the gripper at, or where one the stop leaves free stands), and the "
+             "backend pins or switches off its actuators whatever it writes"),
     "Plugins/RammsMujocoSupport/Source/RammsMujocoSupport/Private/RammsMjSimControlComponent.cpp":
         (1, "the simulation's own controls (a keyframe's controls staged at a reset): not a motor command; a stop latched then holds "
-            "each actuator at the control in force, and a reset of the simulation clears the stop"),
+            "each actuator at the control in force, and a reset of the simulation clears the stop -- or, one set at the robot's own "
+            "controls, keeps it with every actuator held where it stands at the start"),
     "Plugins/RammsCore/Source/RammsCore/Private/KinovaGen3ControllerComponent.cpp":
         (3, "the Chaos arm: a stop participant (its joints hold where they are while stopped)"),
     "Plugins/RammsCore/Source/RammsCore/Private/GripperControllerComponent.cpp":

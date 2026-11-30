@@ -353,7 +353,9 @@ The four stops are in every family's map (each robot with a robot base publishes
 them: its control surface's Safety group). Setting one is a press; undoing one is
 a key held for a second, so neither happens from a key brushed in passing. No
 gamepad button is free to hold for a reset: reset a pad's stop at the keyboard or
-on the HUD, whose panel tray carries all four (and the status strip the stop
+on the HUD, whose panel tray carries them in two places, each showing the one of
+its pair the stop state allows (E-stop or Reset E-stop, Power loss or Restore
+power), and whose Safety tab has all four (the status strip shows the stop
 state). A stop set at the robot's own controls (a key, the pad, a HUD button) is
 undone at any of them and nowhere else, but for the console's developer override
 (`Ramms.Stop.Reset`, `Ramms.Stop.PowerRestore`). What counts is the entry, not the

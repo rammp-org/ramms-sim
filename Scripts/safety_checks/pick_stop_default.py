@@ -10,7 +10,7 @@ hard a stop may brake, and a stop there with the motors at their torque limit is
 ROWS.json is a list of {"setting": name, "where": "level" | "ramp", "locked": true | false, "distance": cm,
 "rolls_back": cm, "at_limit": frames, "lifted": frames} (stop_measures.measure's fields; several rows a setting).
 Prints each setting with why it is in or out, and the one chosen. --roll-back CM: how much coming back still counts
-as none (default 1.0: a loop settling, not a roll-back).
+as none (default 1.0: a loop settling, not a roll-back). --self-test: the rule checked on made-up rows.
 """
 import argparse
 import json
@@ -32,7 +32,8 @@ def judge(rows, before, roll_back=1.0, with_ramp=False):
             why.append("rolls back %.1f cm" % max(r.get("rolls_back", 0.0) for r in rs))
         if any(r.get("lifted", 0) > 0 for r in rs):
             why.append("a wheel off the ground")
-        level = [r["distance"] for r in rs if r.get("where") == "level" and r.get("locked", True)]
+        # (A row with no "where" is level ground, for its distance as for the rule.)
+        level = [r["distance"] for r in rs if r.get("where", "level") == "level" and r.get("locked", True)]
         distance = sum(level) / len(level) if level else None
         note = []
         if any(r.get("at_limit", 0) > 0 for r in ramp):
@@ -43,12 +44,39 @@ def judge(rows, before, roll_back=1.0, with_ramp=False):
     return out, chosen
 
 
+def self_test():
+    """The rule as it should pick: rows with no "where" are level ground, for the distance too; a ramp row does not
+    rule a setting out; a setting at the torque limit on level ground is out."""
+    rows = [
+        {"setting": "no_where", "distance": 50.0, "locked": True},
+        {"setting": "no_where", "where": "ramp", "distance": 90.0, "locked": True, "at_limit": 3},
+        {"setting": "level", "where": "level", "distance": 70.0, "locked": True},
+        {"setting": "limit", "where": "level", "distance": 49.0, "locked": True, "at_limit": 1},
+    ]
+    cases = []
+    out, chosen = judge(rows, 50.0)
+    by = {o["setting"]: o for o in out}
+    cases.append(("a row with no where has its distance", by["no_where"]["distance"] == 50.0))
+    cases.append(("...and is chosen, closest to the distance before", chosen is not None and chosen["setting"] == "no_where"))
+    cases.append(("a ramp row at the torque limit does not rule it out", not by["no_where"]["out"]))
+    cases.append(("a level row at the torque limit rules its setting out", bool(by["limit"]["out"])))
+    _out, chosen_ramp = judge(rows, 50.0, with_ramp=True)
+    cases.append(("--with-ramp: the ramp row counts and rules it out", chosen_ramp is not None and chosen_ramp["setting"] == "level"))
+    failed = 0
+    for what, ok in cases:
+        failed += 0 if ok else 1
+        print("%s  %s" % ("ok  " if ok else "FAIL", what))
+    return 1 if failed else 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("rows")
     parser.add_argument("--before", type=float, required=True)
     parser.add_argument("--roll-back", type=float, default=1.0)
     parser.add_argument("--with-ramp", action="store_true", help="count the ramp rows too (the rule before 2026-11-29)")
+    if "--self-test" in (sys.argv[1:] if argv is None else argv):
+        return self_test()
     args = parser.parse_args(argv)
     with open(args.rows, encoding="utf-8") as handle:
         rows = json.load(handle)
