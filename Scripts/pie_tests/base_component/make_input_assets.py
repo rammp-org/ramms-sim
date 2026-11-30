@@ -13,7 +13,18 @@ holonomic drive; E/Q linkage height; Y/H T/B Z/X C/V four
 motor groups; N / Home camera; I/K J/L U/O arm move, arrows + M/. arm rotate,
 R resync; [ ] G gripper; Backspace / P / Slash sim reset / pause / step; 1-7
 sim debug toggles; Tab drive mode; Enter curb assist on/off, End held stop
-the crossing. Mouse orbit / wheel zoom stay on the camera component.
+the crossing; F emergency stop, = held (1 s) reset it, Page Down simulated
+power loss, Page Up held (1 s) restore power. Mouse orbit / wheel zoom stay on
+the camera component.
+
+The robot's stops (its control surface's Safety group: safety.estop,
+safety.reset, safety.power_loss, safety.power_restore) are in every robot
+family's map. Setting one is a press; undoing one is a held key, so that
+neither is done by a key brushed in passing. A stop set at the robot's own
+controls (these keys, the gamepad, the HUD's buttons) is undone at any of
+them, and only there (or by the console's developer override). Only a real
+key or button counts: an action fed by ControlInput's InjectAction is asked
+as a script, as a Blueprint's or Remote Control's call is.
 
 Gamepad (Xbox names; PlayStation in brackets):
 
@@ -37,6 +48,8 @@ Gamepad (Xbox names; PlayStation in brackets):
   View [Create]     next drive mode (the selector's CycleModeIds)
   Menu [Options]    pause the simulation
   right stick click camera reset
+  left stick click  emergency stop (the one button left; reset it with the
+                    keyboard's = held or the HUD: no button is free to hold)
 
 The shoulder buttons are chords (Enhanced Input's ChordAction trigger on
 IA_Ramms_PadLift / IA_Ramms_PadTwist, which nothing binds): held, they take the
@@ -176,6 +189,9 @@ TRIGGER_DEAD = 0.1
 # How long the buttons that stop a curb crossing or move the seat to rest must
 # be held (s): neither is to happen from a thumb brushing the pad.
 HOLD_S = 0.5
+# How long the keys that undo a stop (the emergency stop's reset, the power's
+# restore) must be held (s): longer, as these let the robot move again.
+UNDO_HOLD_S = 1.0
 
 ensure_dir(ROOT)
 ensure_dir(ACTIONS)
@@ -208,6 +224,11 @@ IA = {
     "SimReset": action("IA_Ramms_SimReset", VT.BOOLEAN),
     "SimPause": action("IA_Ramms_SimPause", VT.BOOLEAN),
     "SimStep": action("IA_Ramms_SimStep", VT.BOOLEAN),
+    # The robot's stops.
+    "EStop": action("IA_Ramms_EStop", VT.BOOLEAN),
+    "EStopReset": action("IA_Ramms_EStopReset", VT.BOOLEAN),
+    "PowerLoss": action("IA_Ramms_PowerLoss", VT.BOOLEAN),
+    "PowerRestore": action("IA_Ramms_PowerRestore", VT.BOOLEAN),
 }
 for i in range(1, 8):
     IA["SimDebug%d" % i] = action("IA_Ramms_SimDebug%d" % i, VT.BOOLEAN)
@@ -288,6 +309,12 @@ maps = [
     mapping(imc, IA["SimPause"], "P"),
     mapping(imc, IA["SimPause"], "Gamepad_Special_Right"),
     mapping(imc, IA["SimStep"], "Slash"),
+    # The stops: set with a press, undone only with a key held.
+    mapping(imc, IA["EStop"], "F"),
+    mapping(imc, IA["EStop"], "Gamepad_LeftThumbstick"),
+    mapping(imc, IA["EStopReset"], "Equals", hold=UNDO_HOLD_S),
+    mapping(imc, IA["PowerLoss"], "PageDown"),
+    mapping(imc, IA["PowerRestore"], "PageUp", hold=UNDO_HOLD_S),
 ]
 for i, k in enumerate(["One", "Two", "Three", "Four", "Five", "Six", "Seven"], 1):
     maps.append(mapping(imc, IA["SimDebug%d" % i], k))
@@ -315,6 +342,11 @@ common = [
     binding(IA["GripperOpen"], X, "gripper.open"),
     binding(IA["GripperClose"], X, "gripper.close"),
     binding(IA["GripperToggle"], X, "gripper.toggle"),
+    # The robot's stops: every robot with a robot base publishes them (its surface's Safety group).
+    binding(IA["EStop"], X, "safety.estop"),
+    binding(IA["EStopReset"], X, "safety.reset"),
+    binding(IA["PowerLoss"], X, "safety.power_loss"),
+    binding(IA["PowerRestore"], X, "safety.power_restore"),
 ]
 sim = [
     binding(IA["SimReset"], X, "sim.reset"),

@@ -344,6 +344,23 @@ keyboard key) as source `Gamepad`, otherwise `Keyboard`.
 | [ , ] , G | `IA_Ramms_Gripper*` | `gripper.open` / `close` / `toggle` |
 | P / Menu, Backspace, / | `IA_Ramms_SimPause` / `SimReset` / `SimStep` | `sim.pause` / `sim.reset` / `sim.step` |
 | 1 – 7 | `IA_Ramms_SimDebug1..7` | `sim.debug.*` |
+| F, left stick click | `IA_Ramms_EStop` | `safety.estop` (the emergency stop) |
+| = held (1 s) | `IA_Ramms_EStopReset` | `safety.reset` |
+| Page Down | `IA_Ramms_PowerLoss` | `safety.power_loss` (a simulated power loss) |
+| Page Up held (1 s) | `IA_Ramms_PowerRestore` | `safety.power_restore` |
+
+The four stops are in every family's map (each robot with a robot base publishes
+them: its control surface's Safety group). Setting one is a press; undoing one is
+a key held for a second, so neither happens from a key brushed in passing. No
+gamepad button is free to hold for a reset: reset a pad's stop at the keyboard or
+on the HUD, whose panel tray carries all four (and the status strip the stop
+state). A stop set at the robot's own controls (a key, the pad, a HUD button) is
+undone at any of them and nowhere else, but for the console's developer override
+(`Ramms.Stop.Reset`, `Ramms.Stop.PowerRestore`). What counts is the entry, not the
+source a caller names: a Blueprint, Remote Control, Python or ramms-tools'
+`--source Gamepad` is asked as a script for the stops, and so is an action fed by
+`ControlInput`'s `InjectAction`; only a real key or button (and the HUD's buttons)
+reach the robot through `IRammsControlSink::TriggerAtControls`.
 
 Gamepad buttons use their Xbox names (PlayStation: A Cross, B Circle, X
 Square, Y Triangle, View Create, Menu Options; LB L1, RB R1). The shoulder

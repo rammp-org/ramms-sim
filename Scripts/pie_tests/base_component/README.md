@@ -26,8 +26,11 @@ doesn't. `move_private_assets.py` is the one-shot migration that put them there.
   Keys (IMC_RammsRobot): W/S A/D drive (A/D strafe in holonomic mode, Q/E
   turn there), E/Q legs, Y/H T/B Z/X C/V motor
   groups, N camera / Home reset, I/K J/L U/O + arrows + M/. arm, R resync,
-  [ ] G gripper, P pause, Backspace reset, / step, 1-7 debug toggles; mouse
-  drag orbit and wheel zoom stay on the camera component.
+  [ ] G gripper, P pause, Backspace reset, / step, 1-7 debug toggles, F
+  emergency stop (and the left stick's click) / = held 1 s its reset, Page
+  Down simulated power loss / Page Up held 1 s its restore (every family's
+  map: the robot's Safety group); mouse drag orbit and wheel zoom stay on the
+  camera component.
 - `make_test_map.py` — `BP_LiftDriveTestGameMode` + rewrites `Map_BaseTest_URL`
   (PlayerStart, GameMode Override, placed articulations removed) so a plain Play
   spawns, possesses and simulates the chosen lift-drive pawn.
