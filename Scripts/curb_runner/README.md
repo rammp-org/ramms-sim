@@ -175,6 +175,17 @@ A course's event list may fire any action control with `{"do": "trigger", "id": 
 
 `Scripts/safety_checks/` holds three checks that go with it: `compare_traces.py A B --exact` (two frame-locked runs sample for sample: what shows that a change which should not alter driving does not), `check_motor_writers.py` (no code moves an actuator except where a stop reaches) and `pick_stop_default.py` (the rule a robot's default stop setting is picked by, applied to measured rows).
 
+## The stability trace (`stability_trace.py`)
+
+A curb controller's model of the robot -- the centre of mass, the contacts and the margins its crossing decides by,
+and its debug view draws and graphs -- can be held against the physics. Set the development console variable
+`Ramms.Curb.StabilityTrace <file>` in the editor (empty, `Ramms.Curb.StabilityTrace ""`, turns it off): each curb
+controller in PIE appends a line of JSON to the file every tick, debug view on or off -- the model's, and MuJoCo's whole
+robot centre of mass, the points that bear at least 1% of its weight and the margins from them.
+`python -I Scripts/curb_runner/stability_trace.py <file> [--crossing]` then gives the model's centre of mass less the
+physics' in the chassis frame and the margins compared. `Ramms.Curb.DebugPhysicsCom 1` draws the physics' beside the
+model's in the debug view and its graphs.
+
 ## Tests
 
 ```

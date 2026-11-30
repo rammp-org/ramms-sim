@@ -1592,6 +1592,8 @@
   },
   "fixed_mass_kg": 216.341,
   "fixed_com_ahead_cm": 30.565,
+  "fixed_com_up_cm": 33.737,
+  "fixed_com_right_cm": 1.092,
   "drive_assembly_mass_kg": 15.1,
   "drive_assembly_com_from_hub_cm": -15.993,
   "elevator_speed_deg_s": 18.0,
