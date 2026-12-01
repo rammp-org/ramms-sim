@@ -10,9 +10,10 @@ reads from the model, which Unreal's Python cannot compute (it has no MuJoCo):
     pose as its joint turns (rad) -- the drive wheels and front omni wheels from the kinematics, the sprung
     rear through its linkage, unloaded (curb_sequence.Crossing.support_tables);
   - the wheels' radii, the frame's clearance, the lift speeds;
-  - the mass model for the rear-lift rule: the chassis-fixed mass (rider included) and its centre of mass
-    ahead of the chassis origin, and each drive assembly (its translator's subtree) and its centre of mass
-    ahead of its wheel's hub, at the reference pose.
+  - the mass model for the rear-lift rule, the stability margin and the debug view: the chassis-fixed mass (seat,
+    rider and arm included) and its centre of mass on the chassis -- ahead of its origin, above it and to its right
+    (Unreal's +Y, the MJCF's -y) -- and each drive assembly (its translator's subtree) and its centre of mass ahead of
+    its wheel's hub, at the reference pose.
 
 Scripts/rammp_gen1_mujoco/make_rammp_gen1_pawn.py writes the file's fields onto the pawn's controller (property names
 in snake case, as Unreal's Python names FRammsRammpGen1CurbConfig's). Needs the mujoco Python package.
@@ -55,7 +56,8 @@ def main():
     fixed_mass = total - sum(a[0] for a in assemblies)
     fixed_com = (com_total * total - sum(a[0] * a[1] for a in assemblies)) / fixed_mass
     R = d.body("chassis").xmat.reshape(3, 3)
-    fixed_ahead = float((R.T @ (fixed_com - d.body("chassis").xpos))[0])
+    fixed_local = R.T @ (fixed_com - d.body("chassis").xpos)
+    fixed_ahead = float(fixed_local[0])
     fwd = R[:, 0]
     assembly_ahead = float(np.mean([(a[1] - a[2]) @ fwd for a in assemblies]))
 
@@ -70,6 +72,8 @@ def main():
         "rear_table": table("rear_lift"),
         "fixed_mass_kg": round(fixed_mass, 3),
         "fixed_com_ahead_cm": round(fixed_ahead * 100.0, 3),
+        "fixed_com_up_cm": round(float(fixed_local[2]) * 100.0, 3),
+        "fixed_com_right_cm": round(-float(fixed_local[1]) * 100.0, 3),
         "drive_assembly_mass_kg": round(drive_mass, 3),
         "drive_assembly_com_from_hub_cm": round(assembly_ahead * 100.0, 3),
         "elevator_speed_deg_s": num("elevator_speed_deg_s"),
@@ -83,10 +87,11 @@ def main():
     with open(out + ".tmp", "w", encoding="utf-8", newline="\n") as fh:
         json.dump({"variant": args.variant, "generated_by": "export_curb_config.py", "config": cfg}, fh, indent=1)
     os.replace(out + ".tmp", out)
-    print("wrote %s: tables %d / %d / %d points, mass %.1f kg fixed (centre of mass %.1f cm ahead of the chassis origin) + 2 x %.1f kg "
-          "drive assemblies (%.1f cm from their hubs), frame clearance %.1f cm" % (
+    print("wrote %s: tables %d / %d / %d points, mass %.1f kg fixed (centre of mass %.1f cm ahead of the chassis origin, %.1f up, %.1f "
+          "right) + 2 x %.1f kg drive assemblies (%.1f cm from their hubs), frame clearance %.1f cm" % (
               os.path.basename(out), len(cfg["drive_table"]["angle_rad"]), len(cfg["front_table"]["angle_rad"]),
-              len(cfg["rear_table"]["angle_rad"]), fixed_mass, fixed_ahead * 100, drive_mass, assembly_ahead * 100, cx.belly * 100))
+              len(cfg["rear_table"]["angle_rad"]), fixed_mass, fixed_ahead * 100, cfg["fixed_com_up_cm"], cfg["fixed_com_right_cm"],
+              drive_mass, assembly_ahead * 100, cx.belly * 100))
 
 
 if __name__ == "__main__":

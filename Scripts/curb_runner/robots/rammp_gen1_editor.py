@@ -155,6 +155,15 @@ class Adapter(object):
             out["style"] = self.curb.get_editor_property("style").name
         except Exception:  # noqa: BLE001
             pass
+        # The mass model min_stability_margin_cm is measured with: the chassis-fixed mass's height over the chassis
+        # origin and its place across. Both were 0 before RammsCore 12337c8 (its height left out), where the margin's
+        # figure steps (Docs/curb-performance/README.md).
+        try:
+            cf = self.curb.get_editor_property("config")
+            out["fixed_com_up_cm"] = round(float(cf.get_editor_property("fixed_com_up_cm")), 3)
+            out["fixed_com_right_cm"] = round(float(cf.get_editor_property("fixed_com_right_cm")), 3)
+        except Exception:  # noqa: BLE001  (a build without them: the old mass model)
+            pass
         return out
 
     def lifts(self):
