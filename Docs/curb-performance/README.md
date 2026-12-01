@@ -49,6 +49,27 @@ RAMMP Gen1's physics step is 2 ms (its MJCF). Its controller, like the runner, a
 - **refusal expected, climbing**: S8 (taller than its 17 cm limit), and A15, A30, A30N and R_A40 (off square); their descents are explore;
 - **explore**: the other maps, run and recorded but not scored.
 
+## Where a figure steps
+
+A record's figures are comparable along a series only while their definitions hold. The shared measures carry their
+own version (`shared.version`; `Scripts/curb_runner/README.md` says what changed). A controller's own figures do not, so
+a step in one is noted here, with what tells the records apart.
+
+- **RAMMP Gen1, `controller.min_stability_margin_cm`: steps at RammsCore `12337c8`** (ramms-core#72, ramms-sim#157). The
+  controller's mass model had its chassis-fixed mass (the chassis, the seat, the rider and the arm: 216 kg of 246) at
+  the chassis origin's height, on its middle line. It is now where the MJCF has it: 33.7 cm higher and 1.1 cm to the
+  right (`FixedComUpCm`, `FixedComRightCm`). The model's centre of mass then matches MuJoCo's own to under 0.5 cm, where
+  before it was 30 cm low and 1 cm off to the left. On the same crossing the least margin reads less than before:
+  0.2 to 0.7 cm less on the flat maps (frame-locked, full stick, S0: 8.66 -> 8.20 up, 9.20 -> 8.53 down; S4: 8.67 ->
+  8.20 up, 8.97 -> 8.32 down), and more where the chassis is tilted, most across a slope (G6, a 6 deg grade along the
+  curb: 13.69 -> 11.43 up). The centre of mass is nearer the right-hand wheels, and tilted, its ground point moves with
+  its height (33.7 cm up: 3.5 cm across on a 6 deg roll). The new figure is the right one; the robot and its crossing
+  are the same (same phases, same times). Records made from that commit on carry `controller.fixed_com_up_cm` and
+  `controller.fixed_com_right_cm` (the rammp_gen1 adapter writes them); a record without them has the old figure. The
+  same commit moves the rear-lift rule's figure (the centre of mass ahead of the drive axle, which must be 3 cm or
+  more) by about 0.88 x 33.7 sin(pitch) aft at the rear lift. The controller holds the chassis level there: on the
+  public maps it pitches at most 0.7 deg at that point, and the figure moved by at most 0.4 cm (7.7 cm or more left).
+
 ## Against the real robot
 
 The real RAMMP Gen1 was filmed crossing a 15 cm (6 in) curb, front at the edge to rear down. It took about 15 s up and 10 s down, and about 17 s and 13 s to stopped; the video climb includes a pause. On S0 (15.24 cm) the simulated `edge_to_last_down_s` comes to about 15 s up and 13 s down, and `edge_to_rest_s` about 18.5 s and 17.5 s. The climb matches. The descent is about a third slower than the video. The offline MuJoCo reference (`mujoco/rammp_gen1/curb_sequence.py --sequence blended`) shows the same gap, about 13 s, so it is in the model of the robot, not in how the crossing is measured.

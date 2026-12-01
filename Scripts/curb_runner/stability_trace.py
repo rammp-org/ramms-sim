@@ -10,7 +10,9 @@ mass, the points that bear at least 1% of its weight (over the last 50 ms) and t
 also carry the model's centre of mass with the seat at its zero pose (`model_seat0`); RAMMP Gen1's the mass model with
 its fixed mass at the chassis origin's height (`model_flat`).
 
-For each file this prints, over its rows (`--crossing`: the crossing's own rows only):
+For each file and each controller in it (its robot and kind: every curb controller in PIE writes to the same file),
+this prints, over its rows (`--crossing`: the crossing's own rows only; a partial last line, read while the editor
+writes, is left out):
   - the model's centre of mass less the physics', in the chassis frame (cm: x fore, y right, z up): mean, largest, rms,
     for each centre of mass the row carries;
   - the standing and the braking-or-speeding-up margins, model less physics, where the two agree on which wheels bear,
@@ -30,8 +32,28 @@ KEYS = ("model", "model_seat0", "model_flat")
 
 
 def rows_of(path):
+    """The file's rows. Its last line may be a partial one (read while the editor writes it): left out. A line that
+    does not parse anywhere else is an error."""
     with open(path, encoding="utf-8") as f:
-        return [json.loads(line) for line in f if line.strip()]
+        lines = [line for line in f if line.strip()]
+    rows = []
+    for i, line in enumerate(lines):
+        try:
+            rows.append(json.loads(line))
+        except ValueError:
+            if i == len(lines) - 1:
+                break
+            raise
+    return rows
+
+
+def by_robot(rows):
+    """The rows of each controller apart: (robot, kind) -> its rows, in the order they came. A trace holds a line a tick
+    from every curb controller in PIE (each robot, and a robot with both kinds of controller)."""
+    out = {}
+    for r in rows:
+        out.setdefault((r.get("robot", "?"), r.get("kind", "?")), []).append(r)
+    return out
 
 
 def to_chassis(row, w):
@@ -118,16 +140,19 @@ def main():
     ap.add_argument("--crossing", action="store_true", help="the crossing's own rows only")
     ap.add_argument("--windows", default=None, help="JSON rows [label, ..., t_from, t_to]")
     a = ap.parse_args()
+    windows = None
+    if a.windows:
+        with open(a.windows, encoding="utf-8") as f:
+            windows = json.load(f)
     for path in a.traces:
         rows = rows_of(path)
         if a.crossing:
             rows = [r for r in rows if r.get("crossing")]
-        report(path, rows)
-        if a.windows:
-            with open(a.windows, encoding="utf-8") as f:
-                for w in json.load(f):
-                    t1 = w[-1]
-                    report("  %s (the last second)" % w[0], [r for r in rows if t1 - 1.0 <= r["t"] <= t1])
+        for (robot, kind), mine in sorted(by_robot(rows).items()):
+            report("%s [%s, %s]" % (path, robot, kind), mine)
+            for w in windows or []:
+                t1 = w[-1]
+                report("  %s (the last second)" % w[0], [r for r in mine if t1 - 1.0 <= r["t"] <= t1])
 
 
 if __name__ == "__main__":

@@ -179,12 +179,15 @@ A course's event list may fire any action control with `{"do": "trigger", "id": 
 
 A curb controller's model of the robot -- the centre of mass, the contacts and the margins its crossing decides by,
 and its debug view draws and graphs -- can be held against the physics. Set the development console variable
-`Ramms.Curb.StabilityTrace <file>` in the editor (empty, `Ramms.Curb.StabilityTrace ""`, turns it off): each curb
-controller in PIE appends a line of JSON to the file every tick, debug view on or off -- the model's, and MuJoCo's whole
-robot centre of mass, the points that bear at least 1% of its weight and the margins from them.
-`python -I Scripts/curb_runner/stability_trace.py <file> [--crossing]` then gives the model's centre of mass less the
-physics' in the chassis frame and the margins compared. `Ramms.Curb.DebugPhysicsCom 1` draws the physics' beside the
-model's in the debug view and its graphs.
+`Ramms.Curb.StabilityTrace <file>` in the editor (empty, `Ramms.Curb.StabilityTrace ""`, turns it off and closes the
+file; a relative path is under the project's `Saved` folder): each curb controller in PIE appends a line of JSON to the
+file every tick, debug view on or off -- the model's, and MuJoCo's whole robot centre of mass, the points that bear at
+least 1% of its weight and the margins from them. Development and debug builds only (not Test or Shipping).
+`python -I Scripts/curb_runner/stability_trace.py <file> [--crossing]` then gives, for each controller in the file (its
+robot and kind), the model's centre of mass less the physics' in the chassis frame and the margins compared; a last
+line cut short (the file read while PIE writes it) is left out. `Ramms.Curb.DebugPhysicsCom 1` draws the physics'
+beside the model's in the debug view and its graphs. The view and the trace read the physics through the backend's
+`PeekGroundSupport`, which never changes what the drives, the level assist or a crossing read.
 
 ## Tests
 
@@ -195,6 +198,7 @@ python -I Scripts/curb_runner/tests/test_history.py
 python -I Scripts/curb_runner/tests/test_level_measures.py
 python -I Scripts/curb_runner/tests/test_course_session.py
 python -I Scripts/curb_runner/tests/test_svg_plot.py
+python -I Scripts/curb_runner/tests/test_stability_trace.py
 python -I Scripts/level_maps/tests/test_level_terrain.py
 ```
 
