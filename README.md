@@ -278,6 +278,20 @@ segmentation, the holonomic drive and the 5-bar position pad, and
 articulated SimReady cabinets, drawers and appliances in generated and
 hand-built homes.
 
+## Citation
+
+If you use RAMMS-Sim in your research, please cite it:
+
+```bibtex
+@misc{ramms_sim_2026,
+  title        = {{RAMMS-Sim}: Robotic Assistive Mobility and Manipulation Simulation},
+  author       = {{RAMMS-Sim Contributors}},
+  year         = {2026},
+  howpublished = {\url{https://github.com/rammp-org/ramms-sim}},
+  note         = {Physics-based Unreal Engine 5.8 simulator for wheelchair-mounted robots}
+}
+```
+
 ## License
 
 See LICENSE file for details.
