@@ -31,12 +31,13 @@ The PIE test runners under `Scripts/pie_tests/` drive the editor through it.
 ### Driving the arm from Python
 
 The arm's IK controller (`RammsMjEndEffectorController`) takes its targets in
-MuJoCo's convention: metres, relative to the arm's base frame, with y pointing
-left (Unreal's −Y), and it places the gripper's pinch point, not the wrist. The
-rest of the Python surface (`MjBody.get_world_position`, actor locations) is in
-Unreal world centimetres. The table, the call-by-call details and a
-world-to-target conversion are in
-[RammsMujocoSupport's README](../Plugins/RammsMujocoSupport/README.md#the-arms-target-frames-units-and-conversions).
+MuJoCo's convention: metres, relative to the arm's base frame (or the MuJoCo
+world with `track_base_frame` off), with y pointing left (Unreal's −Y), and it
+places the gripper's pinch point, not the wrist. The rest of the Python surface
+(`MjBody.get_world_position`, actor locations) is in Unreal world centimetres.
+The table, the call-by-call details and a world-to-target conversion are in
+[RammsMujocoSupport's README](https://github.com/rammp-org/ramms-mujoco-support#the-arms-target-frames-units-and-conversions)
+(`Plugins/RammsMujocoSupport/README.md` in a checkout).
 
 ### Recording a run for video
 
