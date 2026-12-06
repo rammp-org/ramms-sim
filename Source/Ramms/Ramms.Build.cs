@@ -26,6 +26,12 @@ public class Ramms : ModuleRules
 
 		PrivateDependencyModuleNames.AddRange(new string[] { "RammsUI" });
 
+		// Editor builds only: the robot pawn's tests build scratch Blueprints (FKismetEditorUtilities).
+		if (Target.bBuildEditor)
+		{
+			PrivateDependencyModuleNames.Add("UnrealEd");
+		}
+
 		// Pixel Streaming: RAMMS swaps the default streamer's video producer to
 		// the viewport MediaCapture path (see doc/PIXEL_STREAMING_PLAN.md).
 		// The stock backbuffer producer pushes EVERY Slate window's backbuffer,

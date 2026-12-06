@@ -2,6 +2,7 @@
 
 #include "RammsRobotPawn.h"
 
+#include "Ramms.h"
 #include "Components/ChildActorComponent.h"
 #include "Components/PrimitiveComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -146,3 +147,28 @@ void ARammsRobotPawn::ApplySelfCollisionChannel()
 		}
 	}
 }
+
+#if WITH_EDITOR
+void ARammsRobotPawn::RerunConstructionScripts()
+{
+	// An edit made while playing ends here: a Details-panel change, or a Python set_editor_property that changes a
+	// value. Each re-registers the edited component and then asks its owner to rerun the construction script, which
+	// destroys every component the script made and creates new ones: the robot's controllers lose their running
+	// state, its bodies are made again where the Blueprint puts them, and an actor it carries in a child actor
+	// component -- a MuJoCo arm -- is destroyed and spawned again, unbound from the running model. (URLab's
+	// AMjArticulation refuses the same for itself, which covers the robots that are articulations.)
+	//
+	// Refused, the edited component keeps its new value in place: what it reads as it runs takes the change at once;
+	// what it set up at BeginPlay waits for the next play.
+	const UWorld* World = GetWorld();
+	if (World != nullptr && World->IsGameWorld())
+	{
+		UE_LOG(LogRamms, Warning,
+			TEXT("'%s': not re-running the construction script while playing (it would replace the robot's components and the actors it carries). ")
+				TEXT("The edited value stays on its component; what was set up at BeginPlay takes it at the next play."),
+			*GetName());
+		return;
+	}
+	Super::RerunConstructionScripts();
+}
+#endif
