@@ -206,8 +206,9 @@ The names and types come from [rammp-rtps](https://github.com/rammp-org/rammp-rt
 
 To use it:
 1. Run `Plugins/RammsRtps/ThirdParty/build.ps1` once.
-2. Turn it on, in **Project Settings > Plugins > RAMMS RTPS** or with `-RammsRtps`.
-3. Point the robot software at domain 46 (`ROS_DOMAIN_ID=46`, or espp's `Config.domain_id`).
+2. Rebuild RammsEditor (or whichever target you run) and restart the editor. The plugin compiles RTPS out while the native install is missing; the rebuild after `build.ps1` compiles it back in, and the restart loads it. A simulator already built before step 1 has no RTPS until then.
+3. Turn it on, in **Project Settings > Plugins > RAMMS RTPS** or with `-RammsRtps`.
+4. Point the robot software at domain 46 (`ROS_DOMAIN_ID=46`, or espp's `Config.domain_id`).
 
 The real robots use domain 0, which the plugin warns about by default (`DomainZeroPolicy`). The plugin's README covers the settings and the `ramms_rtps_echo` check.
 
