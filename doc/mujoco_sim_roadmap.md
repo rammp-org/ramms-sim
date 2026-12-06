@@ -363,6 +363,10 @@ its Initialize fails (no articulation resolved).
 - The MuJoCo chair (`lift_drive_holonomic`) models **only the mobility base** —
   `base_link` on a freejoint + suspension/wheels/lift + the attached Gen3 arm.
   **No seat body, no occupant, no rider mass/inertia** anywhere in the MJCF.
+  *(Update 2026-12-05: no longer so. The RAMMP Gen1 and Gen2 MJCFs carry a seat
+  body that the arm is mounted on, and the rider as mass and inertia only, with
+  no collision shapes, so nothing keeps the arm out of the rider: see
+  ramms-sim#65.)*
 - Crowd is **UE Mass-Entity based** (ZoneGraph + StateTree + MassCrowd), agents
   posed by a blendspace `URammsCrowdAnimComponent` (no AnimBP). Crucially, a
   **robot/vehicle→Mass avatar bridge already exists** (`URammsPlayerAvatarTrait`
@@ -544,3 +548,46 @@ its Initialize fails (no articulation resolved).
 
 Deeper items (MuJoCo diff-drive MJCF, simulated occupant, batch-convert + mass
 authoring, episode/DR driver) follow once the cross-cutting decisions land.
+
+## Arm: gravity compensation (planned, 2026-12-05)
+
+The follow-up to ramms-sim#77. `URammsMjEndEffectorController` commands the arm's
+position servos with a proportional IK on the measured pose and no gravity
+compensation, so each servo holds its link up only by standing off its command
+(τ_gravity / kp). The end-effector site settles 1-2 cm below its target near full
+reach, every `ResyncTargetToCurrentPose` takes that sagged pose and lowers the
+arm again by the same amount, and a stow ends short of the home pose
+(`StowToleranceRad` 0.1 rad exists for that sag). The real Gen3's controller
+compensates gravity itself.
+
+**Plan.** A gravity feed-forward in the controller, MuJoCo only:
+- Each physics step, for each arm actuator, add `τ_ff / kp` to the position it
+  commands, where `τ_ff = qfrc_bias − qfrc_gravcomp` at the joint's dof (gravity
+  and velocity terms, less any passive gravity compensation the model already
+  applies) and kp is the servo's gain as bound (`ArmGain`). Applied to every
+  command the controller writes: the IK, the stow, the hold after a stop and the
+  commands it resumes on.
+- The weight stays on the robot. MuJoCo's body `gravcomp` would also hold the
+  arm up, but as an anti-gravity force on the arm's bodies, which takes the
+  arm's weight off the seat and chassis it is mounted on (and with it the curb
+  controller's ground-support and CoM numbers). `actuatorgravcomp` routes only
+  the arm joints' share through the actuators. The feed-forward makes the
+  servos produce the torque, within their force range.
+- No double counting: the door test's builder turns body `gravcomp` on for the
+  Gen3 at run time (`Scripts/pie_tests/simready_door/door_map.py`), and
+  subtracting `qfrc_gravcomp` keeps that working; the builder's line can then go.
+- A switch, `bGravityFeedForward` (default on, as on the real arm: an owner's
+  call), so a run can still compare against the old behaviour.
+- Not covered: a payload held in the gripper, whose weight reaches the arm
+  through contacts, not `qfrc_bias`. If that sag matters, a small integral term
+  on the Cartesian error (anti-windup, cleared at a re-sync, a stop and a stow)
+  is the next step.
+
+**Checks.** On `Map_GraspTestURL`: settle error and the drop per re-sync before
+and after (expect millimetres), the issue's successive 6-7 cm corrections, a
+stow ending within a tighter tolerance. The door test still passes; the
+RammsMujocoSupport stop and power-loss tests still pass. The arm's torques load
+the seat a little differently, so a few representative Gen1 and Gen2 curb
+crossings (S0 up and down, G6 up) compared with main.
+
+**Size.** About 60-100 lines in RammsMujocoSupport plus tests.
