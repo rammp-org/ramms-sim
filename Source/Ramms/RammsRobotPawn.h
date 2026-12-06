@@ -83,4 +83,10 @@ public:
 	 *  after spawning parts later. */
 	UFUNCTION(BlueprintCallable, Category = "Robot|Body")
 	void ApplySelfCollisionChannel();
+
+#if WITH_EDITOR
+	/** Not while playing: it would replace the robot's components and the actors it carries (see the definition).
+	 *  An edit made in play keeps its component and its new value instead. */
+	virtual void RerunConstructionScripts() override;
+#endif
 };
