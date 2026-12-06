@@ -45,3 +45,6 @@
 [submodule "Plugins/RammsWorldGen"]
 	path = Plugins/RammsWorldGen
 	url = git@github.com:rammp-org/ramms-worldgen
+[submodule "Plugins/RammsRtps"]
+	path = Plugins/RammsRtps
+	url = git@github.com:rammp-org/ramms-rtps
