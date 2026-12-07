@@ -196,25 +196,40 @@ interface and carries the same calls and property access.
 ## Robot software over RTPS
 
 The [RammsRtps](https://github.com/rammp-org/ramms-rtps#readme) plugin (`Plugins/RammsRtps`)
-runs an RTPS (DDS) participant inside the simulator. The possessed robot publishes the same
-base topics the real robot does:
-- `rt/base/odom`;
-- `rt/tf`;
-- `rt/base/imu`.
+lets the simulator join an RTPS (DDS) network. The plugin itself starts nothing; RAMMS starts it
+when asked to, and the possessed robot then publishes the same base topics the real robot does:
+
+| Topic | Type | From |
+| --- | --- | --- |
+| `rt/base/odom` | `nav_msgs/Odometry` (frame `odom`, child `base_link`) | the robot's base body (Gen1: `chassis`) |
+| `rt/tf` | `tf2_msgs/TFMessage` (`odom` -> `base_link`) | the same |
+| `rt/base/imu` | `sensor_msgs/Imu` (frame `base_imu_link`) | the robot's IMU sensor component |
+
+They match the real MIB's: reliable, 50 Hz (capped by the frame rate), REP-103/105 units and
+frames, wall-clock UTC stamps. When possession moves to another robot (the robot picker), the
+base topics move with it. Known gaps: odometry is the base body's true motion (no slip or drift
+model), and `base_link` is that body's origin (on Gen1 the MuJoCo chassis, not the wheel-axle
+centre, so turning in place shows a sideways velocity).
 
 The names and types come from [rammp-rtps](https://github.com/rammp-org/rammp-rtps), so code built on espp, or a ROS 2 node, connects to the simulator as it would to the robot. There is no bridge.
 
 To use it:
 1. Build its native library once for each platform you run or package: `Plugins/RammsRtps/ThirdParty/build.ps1` on Windows (`-Platform LinuxArm64` or `-Platform Linux` before packaging for those), `build.sh` on macOS, `build.sh --engine <UE_5.8>` on Linux. `ramms_rtps_selftest` in the install's `bin` folder checks it without Unreal. On macOS 15 and later, allow the editor **Local Network** access.
 2. Rebuild RammsEditor (or whichever target you run) and restart the editor. The plugin compiles RTPS out while the native install is missing; the rebuild after `build.ps1` compiles it back in, and the restart loads it. A simulator already built before step 1 has no RTPS until then.
-3. Turn it on, in **Project Settings > Plugins > RAMMS RTPS** or with `-RammsRtps`.
-4. Point the robot software at domain 46 (`ROS_DOMAIN_ID=46`, or espp's `Config.domain_id`).
+3. Turn it on, in **Project Settings > Game > RAMMS Robot RTPS > Start RTPS** or with `-RammsRtps` (`-NoRammsRtps` keeps it off).
+4. Point the robot software at domain 46 (`ROS_DOMAIN_ID=46`, or espp's `Config.domain_id`). The domain and network interface are the plugin's settings (**Project Settings > Plugins > RAMMS RTPS**, or `-RammsRtpsDomain=N`, `-RammsRtpsInterface=A.B.C.D`).
+
+What RAMMS does with it is in `Source/Ramms/RammsRobotRtps.h`:
+- `URammsRobotRtpsSubsystem` starts the participant when play begins, if asked to;
+- `URammsRobotRtpsWorldSubsystem` gives the possessed robot an **RTPS Interface** running the **Robot Profile** setting (empty: the RAMMP base profile, the bindings in `RammsRobotRtpsBindings.h`). **Publish Base Topics** off gives it none. A Robot Profile that is set but does not load (missing, or not cooked into a package: add its folder to **Additional Asset Directories to Cook**) gives the robot no interface, with an error in the log.
+
+Python, a level or a Blueprint can also stop and start it during play, and add endpoints of their own: the plugin's README shows how (`unreal.RammsRtpsSubsystem.get(world)`, `.stop()`, `.start(...)`).
 
 Beyond the base topics, robots and levels can have topics and services of their own:
 - **RTPS Publisher / Subscriber / Service Server** components and the **Call RTPS Service** node, on any actor, with a RAMMP message struct, your own C++ struct or a Blueprint struct (Python can use JSON);
-- **interface profiles**: a robot's endpoints as a data asset, each with a binding that moves data between the robot and the message, run on the robot by an **RTPS Interface** component (the base topics are the built-in profile).
+- **interface profiles**: a robot's endpoints as a data asset, each with a binding that moves data between the robot and the message, run on the robot by an **RTPS Interface** component (the base topics are RAMMS's base profile).
 
-The real robots use domain 0, which the plugin warns about by default (`DomainZeroPolicy`). On domain 0 nothing is filtered: the simulator's publishers and calls reach a real robot's command topics too, which is what a hardware-in-the-loop bench is for, so keep such a bench on an isolated network. The plugin's README covers the settings, the components and profiles, and the `ramms_rtps_echo` check.
+The real robots use domain 0, which the plugin warns about by default (`DomainZeroPolicy`). On domain 0 nothing is filtered: the simulator's publishers and calls reach a real robot's command topics too, which is what a hardware-in-the-loop bench is for, so keep such a bench on an isolated network. The plugin's README covers joining from C++, Blueprint and Python, its settings, the components and profiles, and the `ramms_rtps_echo` check.
 
 ## Pixel Streaming (Remote Browser Access)
 

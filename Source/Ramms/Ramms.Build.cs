@@ -26,6 +26,10 @@ public class Ramms : ModuleRules
 
 		PrivateDependencyModuleNames.AddRange(new string[] { "RammsUI" });
 
+		// RTPS: the simulator starts the RammsRtps participant and gives the possessed robot (RammsCore's robot base
+		// and IMU) its base topics (RammsRobotRtps.h).
+		PrivateDependencyModuleNames.AddRange(new string[] { "RammsCore", "RammsRtps", "DeveloperSettings" });
+
 		// Editor builds only: the robot pawn's tests build scratch Blueprints (FKismetEditorUtilities).
 		if (Target.bBuildEditor)
 		{
