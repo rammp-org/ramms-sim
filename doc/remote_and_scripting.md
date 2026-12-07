@@ -2,10 +2,11 @@
 
 <sub>[README](../README.md) · [Getting started](getting_started.md) · [Features](features.md) · [Scripting and remote control](remote_and_scripting.md) · [World generation](world_generation.md)</sub>
 
-Driving RAMMS-Sim from outside: Python in the editor, the ramms-tools CLIs over Remote Control, a browser over Pixel Streaming, and AI assistants over MCP.
+Driving RAMMS-Sim from outside: Python in the editor, the ramms-tools CLIs over Remote Control, robot software over RTPS, a browser over Pixel Streaming, and AI assistants over MCP.
 
 - [Python integration](#python-integration)
 - [ramms-tools (Remote Control API)](#ramms-tools-remote-control-api)
+- [Robot software over RTPS](#robot-software-over-rtps)
 - [Pixel Streaming (remote browser access)](#pixel-streaming-remote-browser-access)
 - [MCP server (AI assistants in the editor)](#mcp-server-ai-assistants-in-the-editor)
 
@@ -191,6 +192,29 @@ within 0.1 to 2 s whatever it is set to.
 Remote Control is reachable from the network: the HTTP server (:30010) binds
 localhost by default, but the WebSocket server (:30020) listens on every
 interface and carries the same calls and property access.
+
+## Robot software over RTPS
+
+The [RammsRtps](https://github.com/rammp-org/ramms-rtps#readme) plugin (`Plugins/RammsRtps`)
+runs an RTPS (DDS) participant inside the simulator. The possessed robot publishes the same
+base topics the real robot does:
+- `rt/base/odom`;
+- `rt/tf`;
+- `rt/base/imu`.
+
+The names and types come from [rammp-rtps](https://github.com/rammp-org/rammp-rtps), so code built on espp, or a ROS 2 node, connects to the simulator as it would to the robot. There is no bridge.
+
+To use it:
+1. Build its native library once for each platform you run or package: `Plugins/RammsRtps/ThirdParty/build.ps1` on Windows (`-Platform LinuxArm64` or `-Platform Linux` before packaging for those), `build.sh` on macOS, `build.sh --engine <UE_5.8>` on Linux. `ramms_rtps_selftest` in the install's `bin` folder checks it without Unreal. On macOS 15 and later, allow the editor **Local Network** access.
+2. Rebuild RammsEditor (or whichever target you run) and restart the editor. The plugin compiles RTPS out while the native install is missing; the rebuild after `build.ps1` compiles it back in, and the restart loads it. A simulator already built before step 1 has no RTPS until then.
+3. Turn it on, in **Project Settings > Plugins > RAMMS RTPS** or with `-RammsRtps`.
+4. Point the robot software at domain 46 (`ROS_DOMAIN_ID=46`, or espp's `Config.domain_id`).
+
+Beyond the base topics, robots and levels can have topics and services of their own:
+- **RTPS Publisher / Subscriber / Service Server** components and the **Call RTPS Service** node, on any actor, with a RAMMP message struct, your own C++ struct or a Blueprint struct (Python can use JSON);
+- **interface profiles**: a robot's endpoints as a data asset, each with a binding that moves data between the robot and the message, run on the robot by an **RTPS Interface** component (the base topics are the built-in profile).
+
+The real robots use domain 0, which the plugin warns about by default (`DomainZeroPolicy`). On domain 0 nothing is filtered: the simulator's publishers and calls reach a real robot's command topics too, which is what a hardware-in-the-loop bench is for, so keep such a bench on an isolated network. The plugin's README covers the settings, the components and profiles, and the `ramms_rtps_echo` check.
 
 ## Pixel Streaming (Remote Browser Access)
 
