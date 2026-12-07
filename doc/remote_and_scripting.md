@@ -205,7 +205,7 @@ base topics the real robot does:
 The names and types come from [rammp-rtps](https://github.com/rammp-org/rammp-rtps), so code built on espp, or a ROS 2 node, connects to the simulator as it would to the robot. There is no bridge.
 
 To use it:
-1. Run `Plugins/RammsRtps/ThirdParty/build.ps1` once.
+1. Build its native library once for each platform you run or package: `Plugins/RammsRtps/ThirdParty/build.ps1` on Windows (`-Platform LinuxArm64` or `-Platform Linux` before packaging for those), `build.sh` on macOS, `build.sh --engine <UE_5.8>` on Linux. `ramms_rtps_selftest` in the install's `bin` folder checks it without Unreal. On macOS 15 and later, allow the editor **Local Network** access.
 2. Rebuild RammsEditor (or whichever target you run) and restart the editor. The plugin compiles RTPS out while the native install is missing; the rebuild after `build.ps1` compiles it back in, and the restart loads it. A simulator already built before step 1 has no RTPS until then.
 3. Turn it on, in **Project Settings > Plugins > RAMMS RTPS** or with `-RammsRtps`.
 4. Point the robot software at domain 46 (`ROS_DOMAIN_ID=46`, or espp's `Config.domain_id`).
