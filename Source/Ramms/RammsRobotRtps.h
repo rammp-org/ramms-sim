@@ -64,9 +64,9 @@ public:
 /**
  * Gives the possessed robot its RTPS interface: while RTPS runs and URammsRobotRtpsSettings::bPublishBaseTopics, the
  * first local player's pawn, when it is a robot (it has a URammsRobotBaseComponent), gets a URammsRtpsInterfaceComponent
- * running the Robot Profile (the RAMMP base unless set) unless it already has one. A pawn given up (the robot picker)
- * loses the one added here, and one placed by hand pauses (URammsRtpsInterfaceComponent::bOnlyWhilePossessed), so one
- * robot plays the robot at a time, as one MIB does.
+ * running the Robot Profile (the RAMMP base unless set) unless it already has one with a Profile. A pawn given up (the
+ * robot picker) loses the one added here, and one placed by hand pauses (URammsRtpsInterfaceComponent::
+ * bOnlyWhilePossessed), so one robot plays the robot at a time, as one MIB does.
  */
 UCLASS()
 class RAMMS_API URammsRobotRtpsWorldSubsystem : public UTickableWorldSubsystem

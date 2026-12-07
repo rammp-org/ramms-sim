@@ -44,11 +44,9 @@ void URammsRobotRtpsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 		UE_LOG(LogRamms, Log, TEXT("RTPS: off (Project Settings > Game > RAMMS Robot RTPS, or -RammsRtps)"));
 		return;
 	}
-	// The plugin's options: its project settings (domain 46 unless set), with -RammsRtpsDomain= and the like applied.
-	if (!Rtps->Start(URammsRtpsSubsystem::GetDefaultOptions()))
-	{
-		UE_LOG(LogRamms, Warning, TEXT("%s"), *Rtps->GetStatusText());
-	}
+	// The plugin's options: its project settings (domain 46 unless set), with -RammsRtpsDomain= and the like applied. A
+	// refusal is in the log already, and in the plugin's status.
+	Rtps->Start(URammsRtpsSubsystem::GetDefaultOptions());
 }
 
 // --- The possessed robot's interface ---------------------------------------------------------------------------------
@@ -67,10 +65,21 @@ void URammsRobotRtpsWorldSubsystem::Tick(float DeltaTime)
 {
 	UWorld*					   World = GetWorld();
 	const URammsRtpsSubsystem* Rtps = URammsRtpsSubsystem::Get(World);
-	if (!Rtps || !Rtps->IsRunning() || !GetDefault<URammsRobotRtpsSettings>()->bPublishBaseTopics)
+	if (!Rtps || !Rtps->IsRunning())
 	{
 		// Not now (the interface added earlier stays: it drops its endpoints while RTPS is stopped, and makes them again
 		// when it starts).
+		return;
+	}
+	if (!GetDefault<URammsRobotRtpsSettings>()->bPublishBaseTopics)
+	{
+		// Turned off (during play too): the interface added here goes, and is added again if it is turned back on.
+		if (URammsRtpsInterfaceComponent* Previous = Added.Get())
+		{
+			Previous->DestroyComponent();
+		}
+		Added.Reset();
+		Robot.Reset();
 		return;
 	}
 
@@ -93,9 +102,15 @@ void URammsRobotRtpsWorldSubsystem::Tick(float DeltaTime)
 	{
 		return; // not a robot
 	}
-	if (Pawn->FindComponentByClass<URammsRtpsInterfaceComponent>())
+	// One placed by hand with a Profile runs that. One with no Profile runs nothing (the plugin's rule), so the robot gets
+	// this one as well, as such a robot did before the plugin left the choice to RAMMS.
+	TInlineComponentArray<URammsRtpsInterfaceComponent*> Placed(Pawn);
+	for (const URammsRtpsInterfaceComponent* Interface : Placed)
 	{
-		return; // placed by hand
+		if (Interface && Interface->Profile)
+		{
+			return;
+		}
 	}
 	// Empty: the RAMMP base. Set but not loaded (a missing asset, or one not cooked): no interface rather than the base
 	// one, which would publish topics nobody asked for.

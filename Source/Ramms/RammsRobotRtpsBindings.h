@@ -35,16 +35,18 @@ protected:
 	virtual bool Bind_Implementation(AActor* Robot, FString& Why) override;
 
 	/** The base body's pose in the odom frame, Unreal units. */
-	bool PoseInOdom(FTransform& Out) const;
+	bool PoseInOdom(FTransform& Out);
 
 	/** The time the base body's pose is from: the robot's physics clock when it has one, else game time. */
 	double PoseTime() const;
 
 	TWeakObjectPtr<USceneComponent>			 Body;
 	TWeakObjectPtr<URammsRobotBaseComponent> RobotBase;
-	/** odom: the world's for this body (URammsRobotRtpsWorldSubsystem::GetOdomOrigin, kept across the robot's
-	 *  possessions), or without one where the body was when bound (its heading only, gravity-aligned). */
-	FTransform OdomOrigin = FTransform::Identity;
+	/** odom, taken at the first sample (so a robot bound before it is possessed, or before physics has placed it, starts
+	 *  its odometry at zero): the world's for this body (URammsRobotRtpsWorldSubsystem::GetOdomOrigin, kept across the
+	 *  robot's possessions and RTPS restarts, and shared by its odometry and TF), or without one where it is then (its
+	 *  heading only, gravity-aligned). */
+	TOptional<FTransform> OdomOrigin;
 };
 
 /** nav_msgs/Odometry of the base body: pose in odom, twist in base_link (differenced between samples on the robot's

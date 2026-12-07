@@ -3,7 +3,8 @@
 // The simulator's RTPS robot interface, without a participant:
 // - Ramms.RobotRtps.BaseProfile: the RAMMP base profile is the real MIB's topics and types at its 50 Hz.
 // - Ramms.RobotRtps.Bindings: the bindings refuse the wrong message type and a missing robot; the odometry and TF
-//   bindings, run on a robot, give its pose in the odom frame in REP-103, and agree.
+//   bindings, run on a robot, give its pose in the odom frame in REP-103, and agree; odom is where the robot was at the
+//   first sample, not where it was bound.
 //
 // Run: Session Frontend > Automation, "Ramms.RobotRtps".
 
@@ -100,7 +101,7 @@ bool FRammsRobotRtpsBindingsTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("odometry refuses no robot"), NoRobot->Bind(nullptr, Why));
 	TestFalse(TEXT("and says why"), Why.IsEmpty());
 
-	// The odometry and TF bindings on a robot: its "chassis" is base_link, odom is where it was when they were bound
+	// The odometry and TF bindings on a robot: its "chassis" is base_link, odom is where it was at the first sample
 	// (heading only). The bindings read only component transforms, so the robot needs no world (making one would flush
 	// the editor's async loading into this test's log).
 	AActor*			 Robot = NewObject<AActor>(GetTransientPackage(), NAME_None, RF_Transient);
@@ -108,7 +109,7 @@ bool FRammsRobotRtpsBindingsTest::RunTest(const FString& Parameters)
 	Robot->SetRootComponent(Chassis);
 	const FVector  Start(1000.0, 2000.0, 30.0);
 	const FRotator StartHeading(0.0, 30.0, 0.0);
-	Robot->SetActorLocationAndRotation(Start, StartHeading);
+	Robot->SetActorLocationAndRotation(FVector(-500.0, 40.0, 80.0), FRotator(0.0, -70.0, 0.0)); // where it is bound
 
 	URammsRtpsInterfaceComponent* Interface = NewObject<URammsRtpsInterfaceComponent>(Robot, TEXT("RammsRtpsInterface"));
 	auto						  Copy = [&](int32 Index) {
@@ -126,6 +127,8 @@ bool FRammsRobotRtpsBindingsTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("the IMU does not: the robot has none"), Imu->Bind(Robot, Why));
 	TestTrue(FString::Printf(TEXT("and says so (%s)"), *Why), Why.Contains(TEXT("IMU")));
 
+	// Moved after it was bound, before its first sample (settled by physics, or driven before it was possessed).
+	Robot->SetActorLocationAndRotation(Start, StartHeading);
 	FInstancedStruct Message;
 	Message.InitializeAs(FRammpOdometry::StaticStruct());
 	if (TestTrue(TEXT("odometry fills at the start"), Odometry->Fill(Message)))
@@ -135,6 +138,11 @@ bool FRammsRobotRtpsBindingsTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("frame_id"), Odom.header.frame_id, FString(TEXT("odom")));
 		TestEqual(TEXT("child_frame_id"), Odom.child_frame_id, FString(TEXT("base_link")));
 		TestTrue(TEXT("stamped with the wall clock"), FMath::Abs(Odom.header.stamp.sec - FDateTime::UtcNow().ToUnixTimestamp()) <= 2);
+	}
+	Message.InitializeAs(FRammpTFMessage::StaticStruct());
+	if (TestTrue(TEXT("TF fills at the start"), Tf->Fill(Message)) && TestEqual(TEXT("one transform at the start"), Message.Get<FRammpTFMessage>().transforms.Num(), 1))
+	{
+		TestTrue(TEXT("TF at the odom origin too"), Near(Message.Get<FRammpTFMessage>().transforms[0].transform.translation, FVector::ZeroVector));
 	}
 
 	// 100 cm ahead and 50 cm to the right of where it started, turned 90 degrees right: in ROS's odom frame (x ahead,
@@ -150,7 +158,7 @@ bool FRammsRobotRtpsBindingsTest::RunTest(const FString& Parameters)
 		TestTrue(FString::Printf(TEXT("position (1, -0.5, 0) m: %s"), *Position.ToString()), Near(Position, FVector(1.0, -0.5, 0.0)));
 		TestTrue(FString::Printf(TEXT("heading -90 degrees: %s"), *Orientation.ToString()), SameRotation(Orientation, RightTurn));
 	}
-	// TF, filled for the first time only now, has the same odom frame: it was taken when the bindings were bound.
+	// TF agrees with odometry: the same odom frame.
 	Message.InitializeAs(FRammpTFMessage::StaticStruct());
 	if (TestTrue(TEXT("TF fills"), Tf->Fill(Message)) && TestEqual(TEXT("one transform"), Message.Get<FRammpTFMessage>().transforms.Num(), 1))
 	{

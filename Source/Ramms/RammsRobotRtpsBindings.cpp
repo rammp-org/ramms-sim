@@ -46,21 +46,24 @@ bool URammsBaseBodyBinding::Bind_Implementation(AActor* Robot, FString& Why)
 		UE_LOG(LogRamms, Log, TEXT("%s: %s has no component named %s: base_link is the actor's root (%s)"), *GetClass()->GetName(), *Robot->GetName(),
 			*BaseBodyName.ToString(), *Body->GetName());
 	}
-	// Taken now, so the odometry and TF bound together agree on it.
-	UWorld*						   World = Body->GetWorld();
-	URammsRobotRtpsWorldSubsystem* Worlds = World ? World->GetSubsystem<URammsRobotRtpsWorldSubsystem>() : nullptr;
-	OdomOrigin = Worlds ? Worlds->GetOdomOrigin(Body.Get()) : URammsRobotRtpsWorldSubsystem::OdomOriginAt(Body.Get());
+	OdomOrigin.Reset();
 	return true;
 }
 
-bool URammsBaseBodyBinding::PoseInOdom(FTransform& Out) const
+bool URammsBaseBodyBinding::PoseInOdom(FTransform& Out)
 {
 	const USceneComponent* Base = Body.Get();
 	if (!Base)
 	{
 		return false;
 	}
-	Out = Base->GetComponentTransform().GetRelativeTransform(OdomOrigin);
+	if (!OdomOrigin.IsSet())
+	{
+		UWorld*						   World = Base->GetWorld();
+		URammsRobotRtpsWorldSubsystem* Worlds = World ? World->GetSubsystem<URammsRobotRtpsWorldSubsystem>() : nullptr;
+		OdomOrigin = Worlds ? Worlds->GetOdomOrigin(Base) : URammsRobotRtpsWorldSubsystem::OdomOriginAt(Base);
+	}
+	Out = Base->GetComponentTransform().GetRelativeTransform(OdomOrigin.GetValue());
 	return true;
 }
 
