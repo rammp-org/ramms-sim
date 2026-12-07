@@ -11,6 +11,7 @@ What each part of the simulator does, with the components to look for and links 
 - [Sensor simulation](#sensor-simulation)
 - [Camera capture system](#camera-capture-system)
 - [Real-time streaming](#real-time-streaming)
+- [Robot software over RTPS](#robot-software-over-rtps)
 - [Control surface, UI and input](#control-surface-ui-and-input)
 - [Pedestrian crowds](#pedestrian-crowds)
 - [World generation](#world-generation-procedural-randomized-environments)
@@ -175,6 +176,35 @@ Binary streaming over TCP for external tools and controllers:
 **Components:** `URammsStreamSourceComponent`, `URammsStreamSinkComponent`,
 `URammsStreamingSubsystem`
 
+## Robot Software over RTPS
+
+The [RammsRtps](https://github.com/rammp-org/ramms-rtps#readme) plugin joins
+an RTPS (DDS) network with [espp](https://github.com/esp-cpp/espp)'s RTPS
+stack, using the RAMMP robots' own topic names and message types from
+[rammp-rtps](https://github.com/rammp-org/rammp-rtps). Code built on espp, or
+a ROS 2 node, connects to the simulator as it would to the robot, with no
+bridge.
+
+- **Base topics:** with RTPS on, the possessed robot publishes `rt/base/odom`
+  (`nav_msgs/Odometry`), `rt/tf` and `rt/base/imu` (`sensor_msgs/Imu`) at
+  50 Hz, as the real robot's base does, on DDS domain 46 (the real robots use
+  domain 0). When possession moves to another robot, the topics move with it.
+- **Your own endpoints:** RTPS Publisher, Subscriber and Service Server
+  components and the Call RTPS Service node, on any actor, with a RAMMP
+  message struct, your own C++ struct or a Blueprint struct (Python can use
+  JSON).
+- **Interface profiles:** a robot's endpoints as a data asset, each with a
+  binding that moves data between the robot and the message, run on the
+  robot by an RTPS Interface component.
+- **Who starts it:** the plugin starts nothing itself; RAMMS starts it
+  (`Source/Ramms/RammsRobotRtps.h`) when **Start RTPS** is on or with
+  `-RammsRtps`. Off by default.
+
+It needs its native library built per platform
+([Getting started](getting_started.md#3-build-the-rtps-plugins-native-library));
+setup, settings and the topics in detail are in
+[Robot software over RTPS](remote_and_scripting.md#robot-software-over-rtps).
+
 ## Control Surface, UI and Input
 
 A robot **describes** the controls it offers as a control surface (`RammsControl`):
@@ -296,4 +326,4 @@ detailed usage.
 This repository does not include all example environments to keep the
 repository size manageable. Additional environments and assets can be
 downloaded for free using the **Fab plugin** within Unreal Engine — see
-[Download content packs from Fab](getting_started.md#3-download-content-packs-from-fab).
+[Download content packs from Fab](getting_started.md#4-download-content-packs-from-fab).

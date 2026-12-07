@@ -12,6 +12,9 @@
 #             until the headless pipeline is fully proven; Shipping for scale.
 #   MAPS      Optional '+'-separated map list to cook (default: all maps).
 #             Example: MAPS="Map_GraspTest+Map_CurbTest+Map_CrowdTest"
+#   NO_RTPS   1: do not build the RammsRtps native library (built otherwise
+#             when missing or stale, by Scripts/build_rtps_native.sh); without
+#             it the package has no RTPS
 
 set -euo pipefail
 
@@ -31,6 +34,12 @@ RUNUAT="$UE_ROOT/Engine/Build/BatchFiles/RunUAT.sh"
 if [ ! -f "$RUNUAT" ]; then
 	log "ERROR: engine not found at '$UE_ROOT' (set UE_ROOT to your UE 5.8 root)"
 	exit 1
+fi
+
+# RammsRtps' native library for Linux, only when missing or stale: without it
+# the plugin compiles RTPS out and the package runs without RTPS.
+if [ "${NO_RTPS:-0}" != 1 ]; then
+	UE_ROOT="$UE_ROOT" bash "$REPO_ROOT/Scripts/build_rtps_native.sh" --platform Linux
 fi
 
 ARGS=(

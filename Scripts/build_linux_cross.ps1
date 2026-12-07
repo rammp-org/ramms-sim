@@ -3,7 +3,10 @@
 # target: Linux (x86_64, the default) or LinuxArm64 (aarch64).
 #
 # Usage:
-#   powershell -ExecutionPolicy Bypass -File Scripts\build_linux_cross.ps1 [-Platform Linux|LinuxArm64] [-Package] [-Config Development|Shipping] [-Maps "Map_A+Map_B"]
+#   powershell -ExecutionPolicy Bypass -File Scripts\build_linux_cross.ps1 [-Platform Linux|LinuxArm64] [-Package] [-Config Development|Shipping] [-Maps "Map_A+Map_B"] [-NoRtps]
+#
+#   -NoRtps  do not build the RammsRtps native library (below); without an
+#            install for the platform the build has no RTPS.
 #
 # Environment:
 #   UE_ROOT               UE 5.8 root (default: C:\Program Files\Epic Games\UE_5.8)
@@ -14,7 +17,11 @@
 #      -> install-linux/ for Linux, install-linuxarm64/ for LinuxArm64)
 #   2. This script.
 # Both scripts apply the URLab local patches automatically (idempotently)
-# via Scripts\setup_urlab.ps1, so no manual git apply step is needed.
+# via Scripts\setup_urlab.ps1, so no manual git apply step is needed. Both
+# also build the RammsRtps plugin's native library for the platform when its
+# install (Plugins\RammsRtps\ThirdParty\install\<Platform>) is missing or
+# stale (Scripts\build_rtps_native.ps1), so the build and the package have
+# RTPS: without the install the plugin compiles RTPS out.
 #
 # The packaged output lands in Packaged\<Platform>. Packaged\Linux is what
 # containers/ramms.def bundles - copy it to a Linux box / the cluster and run
@@ -25,7 +32,8 @@ param(
     [string]$Platform = "Linux",
     [switch]$Package,
     [string]$Config = "Development",
-    [string]$Maps = ""
+    [string]$Maps = "",
+    [switch]$NoRtps
 )
 
 $ErrorActionPreference = "Stop"
@@ -64,6 +72,13 @@ $InstallName = if ($Platform -eq "LinuxArm64") { "install-linuxarm64" } else { "
 $InstallLinux = Join-Path $RepoRoot "Plugins\unreal-robotics-lab\third_party\$InstallName"
 if (-not (Test-Path (Join-Path $InstallLinux "MuJoCo\INSTALLED_SHA.txt"))) {
     throw "$Platform third-party artifacts missing ($InstallLinux) - run Scripts\build_all_linux_cross.ps1 -Platform $Platform first."
+}
+
+# RammsRtps' native library for this platform, built only when missing or
+# stale: without it the plugin compiles RTPS out, and the build and package
+# run without RTPS.
+if (-not $NoRtps) {
+    & (Join-Path $PSScriptRoot "build_rtps_native.ps1") -Platform $Platform
 }
 
 Log "building Ramms $Platform $Config..."

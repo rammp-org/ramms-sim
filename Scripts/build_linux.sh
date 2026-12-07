@@ -7,7 +7,11 @@
 #   Ramms       — the game target that ships to cluster nodes
 #
 # Usage:
-#   Scripts/build_linux.sh [--game-only|--editor-only] [--skip-urlab]
+#   Scripts/build_linux.sh [--game-only|--editor-only] [--skip-urlab] [--no-rtps]
+#
+#   --no-rtps  do not build the RammsRtps native library (built otherwise when
+#              missing or stale, by Scripts/build_rtps_native.sh); without it
+#              the plugin compiles RTPS out
 #
 # Environment:
 #   UE_ROOT   Unreal Engine root (source or installed build)
@@ -24,11 +28,13 @@ CONFIG="${CONFIG:-Development}"
 BUILD_GAME=1
 BUILD_EDITOR=1
 RUN_URLAB_SETUP=1
+BUILD_RTPS=1
 for arg in "$@"; do
 	case "$arg" in
 		--game-only) BUILD_EDITOR=0 ;;
 		--editor-only) BUILD_GAME=0 ;;
 		--skip-urlab) RUN_URLAB_SETUP=0 ;;
+		--no-rtps) BUILD_RTPS=0 ;;
 		*) echo "unknown argument: $arg"; exit 2 ;;
 	esac
 done
@@ -49,7 +55,13 @@ fi
 # URLab third-party deps (MuJoCo/CoACD/libzmq) + local patches + project files.
 # Uses UE's bundled clang/libc++ on Linux (see setup_urlab.sh).
 if [ "$RUN_URLAB_SETUP" = 1 ]; then
-	UE_ROOT="$UE_ROOT" bash "$REPO_ROOT/Scripts/setup_urlab.sh"
+	UE_ROOT="$UE_ROOT" bash "$REPO_ROOT/Scripts/setup_urlab.sh" --no-rtps
+fi
+
+# RammsRtps' native library for the Linux targets built below, only when
+# missing or stale (also with --skip-urlab).
+if [ "$BUILD_RTPS" = 1 ]; then
+	UE_ROOT="$UE_ROOT" bash "$REPO_ROOT/Scripts/build_rtps_native.sh" --platform Linux
 fi
 
 if [ "$BUILD_EDITOR" = 1 ]; then
