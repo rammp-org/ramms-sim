@@ -71,9 +71,12 @@ Two supported build routes:
 
 **A. Native Linux** (build machine or container):
 - `Scripts/build_linux.sh` — URLab third-party (now passes `--engine` on
-  Linux: UE clang/libc++, avoids the ABI wall) + RammsEditor/Ramms builds.
-- `Scripts/package_linux.sh` — `BuildCookRun` → `Packaged/Linux` (optional
-  `MAPS=` cook list; `CONFIG=Shipping` once proven).
+  Linux: UE clang/libc++, avoids the ABI wall) + the RammsRtps native
+  library when missing or stale (`Scripts/build_rtps_native.sh`) +
+  RammsEditor/Ramms builds.
+- `Scripts/package_linux.sh` — the RammsRtps native library when missing or
+  stale, then `BuildCookRun` → `Packaged/Linux` (optional `MAPS=` cook list;
+  `CONFIG=Shipping` once proven; `NO_RTPS=1` leaves RTPS out).
 
 **B. Windows→Linux cross-compile** (standard UE workflow, needs the UE Linux
 cross-toolchain / `LINUX_MULTIARCH_ROOT`):
@@ -87,6 +90,9 @@ cross-toolchain / `LINUX_MULTIARCH_ROOT`):
   patch).
 - `Scripts/build_linux_cross.ps1 [-Package]` — UBT Linux build + optional
   `BuildCookRun -platform=Linux` (cooking runs the Windows editor).
+- Both build the RammsRtps native library for the platform when it is
+  missing or stale (`Scripts\build_rtps_native.ps1`; `-NoRtps` skips it), so
+  the package has RTPS.
 - Both take `-Platform LinuxArm64` for aarch64 targets; its libraries go to
   `third_party/install-linuxarm64/`, which `URLab.Build.cs` reads for a
   LinuxArm64 target on a Windows host.

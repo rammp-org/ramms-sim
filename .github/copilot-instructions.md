@@ -1,197 +1,41 @@
 # Copilot Instructions for RAMMS-Sim
 
-## Project Overview
+RAMMS-Sim (Robotic Assistive Mobility and Manipulation Simulation) is an Unreal Engine 5.8 C++ and Blueprint simulator for wheelchair-mounted robots: the RAMMP Gen1 powered wheelchair base, a Kinova Gen3 arm with a Robotiq 2F-85 gripper, GPU ray-traced ToF / sonar / IMU sensors, calibrated multi-camera EXR capture, RMSS TCP streaming, RTPS (DDS) networking with robot software, crowds and procedural worlds. It requires exactly UE 5.8.
 
-RAMMS-Sim (Robotic Assistive Mobility and Manipulation Simulation) is an Unreal Engine 5.8 project that provides a high-fidelity simulation environment for robotic assistive technologies. The project simulates:
+This file is a summary. The maintained guides, which win where they differ:
 
-- **RAMMP Gen1** - Mobile robotic wheelchair base with differential drive, articulated caster arms, and elevation systems
-- **Kinova Jaco Gen 3** - Robotic manipulator arm with skeletal mesh and joint constraints
-- **Accessible Van** - Van with controllable doors and articulated ramp system
-- **Camera Capture System** - Multi-camera RGB + depth + motion vector data capture
+- [`CLAUDE.md`](../CLAUDE.md): the rules, build and test commands, and when to ask before changing something.
+- [`doc/getting_started.md`](../doc/getting_started.md): prerequisites, installation, builds, packaging, configuration, tests and troubleshooting.
+- [`doc/features.md`](../doc/features.md): what each part does, with the plugin READMEs that go deeper.
 
-## Architecture
+## Layout
 
-### Plugin-Based Structure
+- `Source/Ramms/`: the game module (robot pawns, player controller, Pixel Streaming setup, the sim's RTPS in `RammsRobotRtps*`, automation tests in `Tests/`). `Source/*.Target.cs` define the `Ramms` (game) and `RammsEditor` targets.
+- `Plugins/`: almost all of the simulator, every plugin a git submodule with its own repository (`.gitmodules`): `RammsCore` (base, arm and gripper controllers, IK, sensors, URDF), `RammsControl` (control surface), `RammsUI`, `RammsAccess`, `RammsCrowd`, `RammsWorldGen`, `RammsMujocoSupport` and `unreal-robotics-lab` (MuJoCo, our URLab fork), `RammsStreaming` (RMSS), `RammsRtps` (RTPS), `CameraCapture`, `RammsAssets`, the experimental `RammsMujocoPhysics` / `RammsNewtonPhysics` / `RammsHumanPhysics`, and the private, optional `RammsPrivateAssets`.
+- `Content/`: maps (`Maps/`, default `Maps/Map_Demo`), robot Blueprints (`Robots/`), the default game mode `BP_RammpGen1GameMode`, the RAMMS UI (`UI/`), the van and door, `Python/` (editor startup and the MCP toolset).
+- `Config/`: project, renderer and plugin settings. `Scripts/`: build, packaging, remote execution and test scripts. `doc/`: guides and design notes.
 
-The project uses a modular plugin architecture with several plugins managed as git submodules; the main ones are:
+## Rules
 
-- **RammsCore** (`Plugins/RammsCore/`) - Core simulation components
-  - `RammsDifferentialDriveController` - Differential drive physics controller
-  - `RammpGen1ControllerComponent` - Linear/angular actuator control for wheelchair
-  - `KinovaGen3ControllerComponent` - Robotic arm controller
-  - `GripperControllerComponent` - End effector control
-  - `VanRampComponent` / `VanDoorComponent` - Vehicle accessibility components
-  - Blueprint function libraries for differential drive and IK calculations
+- **Plugin code is committed in the plugin's own repository**, then the submodule pointer is moved here; a plugin change committed only here is lost. Run `git submodule update --init --recursive` before building.
+- **Nothing public may reference `/RammsPrivateAssets/`** content or name the private robot; pre-commit checks it.
+- **Wire formats are cross-process contracts:** the RMSS header (`Plugins/RammsStreaming/.../RammsStreamProtocol.h`: 32 bytes, magic `RMSS`, `VERSION=1`, port 30030) and the RTPS topics, which use the real robots' names and types from `rammp-org/rammp-rtps`. Do not change them, or invent sim-only variants of robot topics, without asking.
+- **Sensors trace along their local +X axis.** GPU sensor shaders live in `Plugins/RammsCore/Shaders/Private/` and are included as `/RammsCore/...`.
+- **Keep `r.RayTracing` and `r.Lumen.HardwareRayTracing` on** (they populate the TLAS the sensors trace), and never set `r.RayTracing.ForceAllRayTracingEffects=1` (it breaks the frustum debug drawing).
+- **World-generation PCG graphs are built from code** (`Content/Python/ramms_worldgen/graphs.py` in `RammsWorldGen`): edit the builder, not the graph asset.
+- **Reflection changes** (`UPROPERTY`, `UFUNCTION`, `UCLASS`, `USTRUCT`, `UENUM`) need a full build, not Live Coding.
 
-- **CameraCapture** (`Plugins/CameraCapture/`) - Camera data acquisition
-  - `UIntrinsicSceneCaptureComponent2D` - Custom camera intrinsics support
-  - `CaptureComponent` - Automated multi-camera RGB/depth/motion capture
-  - Outputs `.raw` files with transformations and camera config CSVs
+## Build and test
 
-### Module Organization
+- Native libraries first (once, and after their submodules move): URLab's (`Plugins/unreal-robotics-lab/third_party/build_all.ps1`, then `protospec/build.ps1`; `Scripts/setup_urlab.sh` on macOS and Linux) and the RTPS plugin's (`Scripts/build_rtps_native.ps1` or `.sh`). The Linux build and packaging scripts build what they need.
+- Compile: `& "$UE\Engine\Build\BatchFiles\Build.bat" RammsEditor Win64 Development -Project="$PWD\Ramms.uproject" -WaitMutex` (`$UE` is the UE 5.8 root). A clean compile is the first gate.
+- Tests: C++ automation tests named `Ramms.*`, run with `UnrealEditor-Cmd.exe Ramms.uproject -ExecCmds="Automation RunTests Ramms;Quit" -unattended -nullrhi`.
+- Windows toolchain: Visual Studio 2026 (MSVC 14.50) or 2022 17.14 (MSVC 14.44). A library built with a newer toolset than Unreal's fails with `LNK2019: unresolved external symbol __std_min_element_8u`; see Troubleshooting in `doc/getting_started.md`.
 
-```
-Source/Ramms/           - Main game module (vehicle templates, game mode, player controller)
-Plugins/RammsCore/Source/
-  ├── RammsCore/        - Runtime components (C++ controllers, libraries)
-  └── RammsCoreEditor/  - Editor-only utilities
-Plugins/CameraCapture/Source/
-  └── CameraCapture/    - Runtime capture components
-Content/                - Blueprint assets, materials, meshes, levels
-  ├── Robots/          - RAMMP Gen1 pawns (BP_RammpGen1_Ramms, RammpGen1/)
-  ├── kinova/          - Kinova arm assets
-  ├── luci/            - Luci wheelchair assets
-  └── VehicleTemplate/ - Base vehicle templates
-py/                     - Python integration scripts
-```
+## Conventions
 
-## Key Conventions
-
-### Component Attachment Pattern
-
-Actor components find and configure child components by name or type:
-- `CaptureComponent` auto-detects all `UIntrinsicSceneCaptureComponent2D` children
-- `RammpGen1ControllerComponent` locates constraints by `ConstraintName` property
-- `RammsDifferentialDriveController` finds skeletal mesh via `SkeletalMeshComponentName` or auto-finds first
-
-### Physics Control Modes
-
-Controllers support multiple modes:
-- **TorqueControl** - Direct torque application to wheel bones
-- **VelocityControl** - Velocity-based control with PID feedback
-- **ForceControl** - Force-based movement (for non-skeletal components)
-
-Check `EDriveControlMode` enum in `RammsDifferentialDriveTypes.h` when modifying drive systems.
-
-### Camera Intrinsics System
-
-Two projection modes for cameras:
-1. **Custom Intrinsics** (`bUseCustomIntrinsics = true`) - Pixel-based camera parameters (fx, fy, cx, cy)
-2. **Maintain Y-Axis** (`bMaintainYAxis = true`) - Adjusts horizontal FOV to maintain vertical FOV
-
-Camera parameters can be:
-- Defined inline on component
-- Shared via `CameraIntrinsicsAsset` data assets (e.g., "DA_RealSense_D435")
-
-### Motor Configuration Pattern
-
-Components like `RammpGen1ControllerComponent` use configuration structs:
-```cpp
-USTRUCT(BlueprintType)
-struct FAngularMotorConfig {
-    FName ConstraintName;
-    EMotorAxis ControlAxis;
-    bool bEnabled;
-    bool bInvertDirection;
-    float TargetAngle;
-    // ... motor parameters
-};
-```
-
-Always check for `bEnabled` and `bInvertDirection` flags when adding motor types.
-
-### Coordinate Systems
-
-- UE uses left-handed Z-up coordinate system
-- CameraCapture outputs transformations as position (tx, ty, tz) + quaternion (qw, qx, qy, qz)
-- Python integration scripts (`py/external_connect.py`) use `upyrc` library for remote execution
-
-## Build & Development
-
-### Building the Project
-
-Open `Ramms.uproject` in Unreal Engine 5.8 or build via Visual Studio:
-
-```powershell
-# Generate project files
-& "C:\Program Files\Epic Games\UE_5.8\Engine\Build\BatchFiles\Build.bat" Ramms Win64 Development
-
-# Build in Visual Studio
-& "C:\Program Files\Microsoft Visual Studio\2022\Community\MSBuild\Current\Bin\MSBuild.exe" Ramms.sln /t:Build /p:Configuration=Development
-```
-
-### Plugin Development
-
-Plugins are git submodules. To update:
-```bash
-git submodule update --remote Plugins/RammsCore
-git submodule update --remote Plugins/CameraCapture
-git submodule update --remote Plugins/RammsStreaming
-git submodule update --remote Plugins/RammsAssets
-git submodule update --remote Plugins/RammsCrowd
-git submodule update --remote Plugins/RammsHumanPhysics
-git submodule update --remote Plugins/RammsNewtonPhysics
-git submodule update --remote Plugins/RammsMujocoPhysics
-```
-
-When adding new C++ classes to plugins:
-1. Add to appropriate `Public/` or `Private/` directory
-2. Update module's `.Build.cs` if adding new dependencies
-3. Regenerate project files via UE Editor or `GenerateProjectFiles.bat`
-
-### Python Integration
-
-Python scripts use `upyrc` library for remote execution:
-```bash
-cd py
-pip install -r requirements.txt
-python external_connect.py
-```
-
-Ensure Python plugin is enabled in `.uproject` and UE Editor has remote execution enabled.
-
-## Engine Plugins Used
-
-Key UE plugins this project depends on:
-- `ChaosModularVehicle` - Vehicle physics system
-- `PhysicsControl` - Advanced physics constraint control
-- `GeometryScripting` - Procedural geometry manipulation
-- `PCGPythonInterop` - Python integration
-- `DatasmithCADImporter` - CAD file import (Win64/Linux only)
-
-## Working with Assets
-
-### Asset Naming
-
-- Blueprints: `BP_<Name>` (e.g., `BP_RammpGen1GameMode`)
-- Materials: `M_<Name>` (e.g., `M_DmvCapture` for depth+motion capture)
-- Data Assets: `DA_<Name>` (e.g., `DA_RealSense_D435`)
-
-### Large File Management
-
-Project uses Git LFS for large assets. After cloning:
-```bash
-git lfs install
-git lfs pull
-```
-
-Additional environments downloaded via Fab plugin (within UE Editor), not committed to repo.
-
-## Common Patterns
-
-### Adding a New Controller Component
-
-1. Inherit from `UActorComponent`
-2. Add `UCLASS(ClassGroup=(Ramms), meta=(BlueprintSpawnableComponent))`
-3. Place in `Plugins/RammsCore/Source/RammsCore/Public/`
-4. Implement `BeginPlay()` to find/configure child components
-5. Use `TickComponent()` for physics updates
-6. Expose parameters as `UPROPERTY(EditAnywhere, BlueprintReadWrite)`
-
-### Skeletal Mesh Control
-
-When controlling skeletal meshes:
-```cpp
-USkeletalMeshComponent* SkelMesh = ...; // Find the mesh
-FName BoneName = FName("bone_name");
-FTransform BoneTransform = SkelMesh->GetBoneTransform(...);
-// Apply forces/torques via physics constraints
-```
-
-### Blueprint Function Libraries
-
-For reusable calculations, create static blueprint libraries:
-- `RammsDifferentialDriveLibrary` - Drive kinematics/odometry
-- `RammsIKLibrary` - Inverse kinematics utilities
-
-Mark functions as `UFUNCTION(BlueprintCallable, Category = "...")`.
+- C++ follows the Epic C++ Coding Standard, formatted with the repository's `.clang-format` (tabs, no column limit, left-aligned pointers). pre-commit formats `Source/` only: format plugin C++ by hand.
+- Prefer Unreal types and logging (`TArray`, `FString`, `UE_LOG`) over the STL.
+- New plugin classes go in the plugin's `Public/` (exported with its `*_API` macro) or `Private/`; add dependencies to the module's `.Build.cs`.
+- Asset names: `BP_` Blueprints, `M_` materials, `DA_` data assets (such as `DA_RammsInput_RammpGen1`).
+- Large Marketplace content under `Content/Fab/` is mostly not committed: each user claims the free Fab packs.

@@ -152,6 +152,14 @@
   a Python library over the Remote Control API, Pixel Streaming to any browser
   (WASD and touch), and an in-editor MCP server with a RAMMS toolset for AI
   assistants.
+- **Robot software over RTPS**: the [RammsRtps](https://github.com/rammp-org/ramms-rtps)
+  plugin joins an RTPS (DDS) network with the RAMMP robots' own topic names
+  and message types ([rammp-rtps](https://github.com/rammp-org/rammp-rtps)),
+  so code built on [espp](https://github.com/esp-cpp/espp), or a ROS 2 node,
+  connects to the simulator as it would to the robot, with no bridge. The
+  possessed robot publishes its base odometry, TF and IMU; robots and levels
+  add publishers, subscribers and services of their own from C++, Blueprint
+  or Python. Off by default.
 
 **Scale and testing**
 - Headless rendering builds for Linux, cross-compiled from Windows, with a
@@ -165,8 +173,10 @@ Each of these is described in more depth in [Features](doc/features.md).
 
 ## Quick start
 
-You need Unreal Engine 5.8, Visual Studio 2022 (Windows) or a C++ toolchain,
-CMake, and a GPU with ray tracing; see [Prerequisites](doc/getting_started.md#prerequisites).
+You need Unreal Engine 5.8 and the C++ toolchain it builds with (Windows:
+Visual Studio 2026, or 2022 17.14 kept up to date; macOS 14 or later: Xcode
+15.2 or later; Linux: the engine's bundled clang), CMake 3.24+, and a GPU
+with ray tracing; see [Prerequisites](doc/getting_started.md#prerequisites).
 
 ```bash
 git clone --recursive https://github.com/rammp-org/ramms-sim.git
@@ -181,9 +191,18 @@ cd Plugins/unreal-robotics-lab/third_party; ./build_all.ps1
 cd ../protospec; ./build.ps1
 ```
 
-On macOS or Linux, run the setup script from the repository root instead,
-with `UE_ROOT` pointing at your engine. It defaults to the macOS install path,
-so on Linux it has to be set:
+For RTPS (robot software talking to the sim), also build the RTPS plugin's
+native library; without it the project builds with RTPS left out. On
+Windows, from the repository root:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File Scripts\build_rtps_native.ps1
+```
+
+On macOS or Linux, run the setup script from the repository root instead of
+the Windows commands above, with `UE_ROOT` pointing at your engine; it builds
+the RTPS library too. It defaults to the macOS install path, so on Linux it has to be
+set:
 
 ```bash
 UE_ROOT="/Users/Shared/Epic Games/UE_5.8" Scripts/setup_urlab.sh   # macOS
@@ -194,15 +213,16 @@ Then claim the free Fab packs the crowd and example maps use (City Sample
 Crowds at least), and open `Ramms.uproject` in UE 5.8.
 
 [Getting started](doc/getting_started.md) has each step in full, plus
-command-line builds, packaging, Linux cross-compiles and configuration.
+command-line builds, packaging, Linux cross-compiles, configuration and
+[troubleshooting](doc/getting_started.md#troubleshooting) by error message.
 
 ## Documentation
 
 | Guide | What's in it |
 |-------|--------------|
-| [Getting started](doc/getting_started.md) | Prerequisites, installation, the URLab fork, Fab packs, command-line builds and packaging, Linux cross-compiles, repository layout, renderer and game settings, code style and submodule updates |
-| [Features](doc/features.md) | The RAMMP Gen1 base, Kinova Gen3 arm, physics backends, van, sensors, camera capture and segmentation, streaming, control surface and input, crowds, world generation and SimReady articulations, URDF |
-| [Scripting and remote control](doc/remote_and_scripting.md) | Python Remote Execution, recording runs for video, ramms-tools over the Remote Control API, Pixel Streaming, the MCP server and RAMMS toolset |
+| [Getting started](doc/getting_started.md) | Prerequisites, installation, the URLab fork, the RTPS native library, Fab packs, command-line builds and packaging, Linux cross-compiles, repository layout, renderer, game and RTPS settings, code style, submodule updates, automation tests, troubleshooting |
+| [Features](doc/features.md) | The RAMMP Gen1 base, Kinova Gen3 arm, physics backends, van, sensors, camera capture and segmentation, streaming, robot software over RTPS, control surface and input, crowds, world generation and SimReady articulations, URDF |
+| [Scripting and remote control](doc/remote_and_scripting.md) | Python Remote Execution, recording runs for video, ramms-tools over the Remote Control API, robot software over RTPS, Pixel Streaming, the MCP server and RAMMS toolset |
 | [World generation](doc/world_generation.md) | Presets, seeds, the manifest and the example levels |
 | [Pixel Streaming](doc/PIXEL_STREAMING.md) | Launch flags per platform, architecture and troubleshooting |
 
@@ -235,6 +255,7 @@ repository and a README that documents it in depth:
 | **RammsHumanPhysics** | Experimental human body physics | [README](https://github.com/rammp-org/ramms-human-physics#readme) |
 | **CameraCapture** | Calibrated multi-camera capture: intrinsics, RGB + depth + motion vectors as EXR, segmentation, frustum visualization | [README](https://github.com/finger563/unreal-camera-capture#readme) |
 | **RammsStreaming** | The RMSS binary protocol over TCP (port 30030): images, depth, motion vectors and point clouds | [README](https://github.com/rammp-org/ramms-streaming#readme) |
+| **RammsRtps** | Joins an RTPS (DDS) network with espp's RTPS stack: publishers, subscribers, services and robot interface profiles from C++, Blueprint and Python, with the RAMMP robots' message types. Starts nothing itself: RAMMS starts it and publishes the possessed robot's base topics. Needs its native library built (`Scripts/build_rtps_native`) | [README](https://github.com/rammp-org/ramms-rtps#readme) |
 | **RammsControl** | The control-surface model: how a robot describes its controls and how any input source drives them | [README](https://github.com/rammp-org/ramms-control#readme) |
 | **RammsUI** | Panels, joysticks, camera widgets, layouts and themes, projection decals | [README](https://github.com/rammp-org/ramms-ui#readme) |
 | **RammsAccess** | Alternative-access input (BCI, head mice, eye gaze, switches) as one intent stream | [README](https://github.com/rammp-org/ramms-access#readme) |

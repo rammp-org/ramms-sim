@@ -10,27 +10,48 @@ Installing, building and configuring RAMMS-Sim, and working on it.
 - [Repository layout](#repository-layout)
 - [Configuration](#configuration)
 - [Developing](#developing)
+- [Troubleshooting](#troubleshooting)
 
 ## Prerequisites
 
 - **Unreal Engine 5.8**
-- **Windows** with DirectX 12 (recommended) or **Linux** with Vulkan SM6
-- **Visual Studio 2022** (Windows) — with the *Game development with C++*
-  workload (MSVC toolchain), required both by UE 5.8 and to compile the
-  native third-party dependencies
-- **CMake** — On your `PATH`, for building the unreal-robotics-lab
-  third-party dependencies
+- **Windows** with DirectX 12 (recommended), **Linux** with Vulkan SM6, or
+  **macOS 14 (Sonoma) or later** with Metal (UE 5.8's minimum: the
+  `DeploymentTarget` in the engine's `Engine/Config/Mac/Mac_SDK.json`)
+- **The C++ toolchain UE 5.8 builds with**, which also builds the native
+  third-party libraries:
+  - **Windows:** Visual Studio 2026, or Visual Studio 2022 17.14 kept up to
+    date, with the *Game development with C++* workload. UE 5.8 compiles
+    with MSVC 14.50 (Visual Studio 2026; 14.50.35723 or later) when it is
+    installed, else 14.44 (Visual Studio 2022 17.14; 14.44.35211 or later).
+    It refuses 14.39 to 14.43 and the earlier 14.44 and 14.50 builds (the
+    engine's `Engine/Config/Windows/Windows_SDK.json`). The build log names
+    the toolset it uses, for example
+    `Using Visual Studio 14.44.35229 toolchain (...)`. A library built with a
+    newer toolset than that one does not link into the project:
+    [`LNK2019 __std_min_element_8u`](#lnk2019-unresolved-external-symbol-__std_min_element_8u).
+  - **macOS:** Xcode 15.2 or later, with its command-line tools
+    (`xcode-select --install`). UE 5.8 accepts Xcode 15.2 to 27.x; Epic's
+    main version is 26.1.1 (the engine's `Engine/Config/Apple/Apple_SDK.json`).
+  - **Linux:** the clang and libc++ bundled with UE 5.8, which the setup
+    scripts use for the native libraries (`UE_ROOT`).
+- **CMake 3.24 or later** and **git** on your `PATH`, plus **Ninja** on
+  Windows, for the native third-party libraries (URLab's and the RTPS
+  plugin's). Visual Studio's *C++ CMake tools for Windows* component
+  installs CMake and Ninja.
 - **GPU with ray tracing support** — Required for GPU-accelerated sensors;
   RT cores used when available, software ray tracing otherwise
 - **Python 3.10+** (optional) — For remote execution scripts
 
 ## Installation
 
-First-time setup is four steps: clone with submodules, build the
-`unreal-robotics-lab` native third-party dependencies, download the Fab
-content packs, and open the project. Steps 2 and 3 are required **before**
-the first build/launch — skipping step 2 makes the build fail outright, and
-skipping step 3 leaves example maps and the crowd system without their assets.
+First-time setup is five steps: clone with submodules, build the
+`unreal-robotics-lab` native third-party dependencies, build the RTPS
+plugin's native library, download the Fab content packs, and open the
+project. Step 2 is required **before** the first build: skipping it makes
+the build fail outright. Skipping step 3 builds the simulator without RTPS,
+and skipping step 4 leaves example maps and the crowd system without their
+assets.
 
 ### 1. Clone with submodules
 
@@ -47,6 +68,14 @@ If you've already cloned without `--recursive`, initialize the submodules:
 git submodule update --init --recursive
 ```
 
+`Plugins/RammsPrivateAssets` is private and optional: `update = none` in
+`.gitmodules` makes the recursive clone skip it. With access to
+`rammp-org/ramms-private-assets`:
+
+```bash
+git submodule update --init --checkout Plugins/RammsPrivateAssets
+```
+
 ### 2. Build the unreal-robotics-lab third-party dependencies
 
 The `URLab` module (pulled in via `unreal-robotics-lab` and
@@ -57,8 +86,8 @@ before the first project build, and again whenever the `unreal-robotics-lab`
 submodule pointer moves (each dependency's build script records the installed
 SHA, and the build system enforces a drift check against it).
 
-Requires **CMake** and a C++ toolchain (Visual Studio 2022 / MSVC on
-Windows, Xcode command-line tools on macOS) on your `PATH` — see
+Requires **CMake** and the C++ toolchain UE 5.8 builds with (Visual
+Studio's MSVC on Windows, Xcode's command-line tools on macOS) — see
 [Prerequisites](#prerequisites).
 
 **Windows (PowerShell):**
@@ -81,7 +110,8 @@ builds it in Release, and installs into `third_party/install/`.
 **macOS / Linux:** do **not** run `build_all.sh` directly. Run the setup
 script from the repository root instead; it verifies the submodule, applies the
 one nested patch that can't live on our fork, builds the third-party
-dependencies, and regenerates project files:
+dependencies and the RTPS plugin's native library (step 3), and regenerates
+project files:
 
 ```bash
 UE_ROOT="/Users/Shared/Epic Games/UE_5.8" Scripts/setup_urlab.sh   # macOS
@@ -103,8 +133,9 @@ our fork because we don't own CoACD's repo — so re-run `setup_urlab` after a
 `git submodule update --recursive`, which reverts that nested patch.
 
 The script is idempotent — re-run it any time. Flags: `--no-thirdparty` skips
-the dependency build, `--no-projectfiles` skips project file generation;
-`UE_ROOT` defaults to `/Users/Shared/Epic Games/UE_5.8`.
+the dependency builds (the RTPS library's too), `--no-rtps` skips only the
+RTPS library, `--no-projectfiles` skips project file generation; `UE_ROOT`
+defaults to `/Users/Shared/Epic Games/UE_5.8`.
 
 #### The unreal-robotics-lab fork
 
@@ -131,13 +162,49 @@ New recursive clones pick up the fork automatically from `.gitmodules`.
 > `build_all.ps1` (Windows) or `Scripts/setup_urlab.sh` (macOS/Linux) to
 > refresh the installs.
 
-### 3. Download content packs from Fab
+### 3. Build the RTPS plugin's native library
 
-Marketplace content under `Content/Fab/` is **not committed** to the
-repository (multi-GB size, and the Fab license requires each user to claim
-the free packs themselves). Without it the project still builds and runs, but
-example environments show missing assets and the crowd system falls back to
-proxy meshes.
+The [RammsRtps](https://github.com/rammp-org/ramms-rtps#readme) plugin lets
+the simulator join the RAMMP robots' RTPS (DDS) network, so robot software
+built on espp, or a ROS 2 node, talks to it as it would to the robot
+([Robot software over RTPS](remote_and_scripting.md#robot-software-over-rtps)).
+It links a native library, built per platform from espp and the plugin's own
+C++ facade into `Plugins/RammsRtps/ThirdParty/install/<Platform>`. Without
+it the project still builds and runs, with RTPS compiled out, and the build
+log says so:
+
+```
+RammsRtps: no native install for Win64 (...); run ThirdParty/build.ps1 -Platform Win64. Building without RTPS.
+```
+
+**Windows (PowerShell), from the repository root:**
+```powershell
+powershell -ExecutionPolicy Bypass -File Scripts\build_rtps_native.ps1
+```
+
+**macOS / Linux:** `Scripts/setup_urlab.sh` (step 2) has already built it,
+through `Scripts/build_rtps_native.sh`.
+
+Both build only when the install is missing or out of date (`-Force` /
+`--force` builds anyway, `-Check` / `--check` only reports). They run the
+plugin's own `ThirdParty/build.ps1` or `build.sh`, which fetch the pinned
+espp and rammp-rtps sources (network access) and, on Windows, build with
+the MSVC toolset Unreal builds with. Run them again after a
+`Plugins/RammsRtps` bump: when the plugin's pins (`ThirdParty/versions.txt`)
+or its facade (`ThirdParty/ramms_rtps_native/`) change, the build stops with
+`RammsRtps: the native install is stale (...)`. After building the library,
+rebuild `RammsEditor` and restart the editor. The Linux build and packaging
+scripts build it for the platform they build
+([Building from the command line](#building-from-the-command-line)).
+
+### 4. Download content packs from Fab
+
+Most marketplace content under `Content/Fab/` is **not committed** to the
+repository (`.gitignore` excludes the folder: multi-GB size, and the Fab
+license requires each user to claim the free packs themselves; a few small
+packs the example maps use are committed). Without it the project still
+builds and runs, but example environments show missing assets and the crowd
+system falls back to proxy meshes.
 
 - **City Sample Crowds** (required for the crowd system) — claim and install
   via **Epic Games Launcher → Fab Library → City Sample Crowds → Add to
@@ -154,7 +221,7 @@ proxy meshes.
   under `Content/Fab/`. A map that references a pack you haven't installed
   simply shows missing-asset placeholders for those actors.
 
-### 4. Open the project
+### 5. Open the project
 
 Open `Ramms.uproject` in Unreal Engine 5.8. The plugins are automatically
 detected and compiled (or build from the command line — see the next
@@ -173,6 +240,7 @@ generating IDE project files is optional (see the last subsection).
 > Prerequisites: submodules initialized and the unreal-robotics-lab
 > third-party dependencies built (see [Installation](#installation)), plus a
 > full UE 5.8 installation. The required .NET toolchain ships with the engine.
+> For RTPS in what you build, the RTPS plugin's native library too (step 3).
 
 The project defines two targets:
 
@@ -182,7 +250,8 @@ The project defines two targets:
 | `Ramms` | Standalone game/runtime — build this for packaged or `-game` runs. |
 
 Valid build configurations: `Debug`, `DebugGame`, `Development` (default),
-`Test`, `Shipping`. Platform tokens: `Win64`, `Mac`, `Linux`.
+`Test`, `Shipping`. Platform tokens: `Win64`, `Mac`, `Linux`, `LinuxArm64`
+(the last two also cross-compiled from Windows, [below](#cross-compile-for-linux-from-windows)).
 
 ### Locate your engine installation
 
@@ -249,10 +318,13 @@ and platform `Mac` / `Linux`.
 ### Package the project
 
 To cook content and produce a runnable build (not just compile), use the
-Unreal Automation Tool (`RunUAT`):
+Unreal Automation Tool (`RunUAT`). The package has RTPS only if the RTPS
+plugin's native library is built for its platform (Installation step 3), so
+run its script first; it does nothing when the library is current.
 
 **Windows (PowerShell):**
 ```powershell
+powershell -ExecutionPolicy Bypass -File Scripts\build_rtps_native.ps1
 & "$UE\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun `
   -Project="$PWD\Ramms.uproject" -NoP4 `
   -Platform=Win64 -ClientConfig=Development `
@@ -261,12 +333,18 @@ Unreal Automation Tool (`RunUAT`):
 
 **macOS / Linux:**
 ```bash
+UE_ROOT="$UE" Scripts/build_rtps_native.sh
 "$UE/Engine/Build/BatchFiles/RunUAT.sh" BuildCookRun \
   -Project="$PWD/Ramms.uproject" -NoP4 \
   -Platform=Mac -ClientConfig=Development \
   -Build -Cook -Stage -Pak -Archive -ArchiveDirectory="$PWD/Packaged"
 ```
 (Use `-Platform=Linux` on Linux.) The packaged output lands in `Packaged/`.
+
+On Linux, `Scripts/build_linux.sh` (URLab setup, RTPS library, `RammsEditor`
+and `Ramms`) and `Scripts/package_linux.sh` (RTPS library, then
+`BuildCookRun` into `Packaged/Linux`) do this for you; both read `UE_ROOT`
+(default `$HOME/UnrealEngine`), and `--no-rtps` / `NO_RTPS=1` leave RTPS out.
 
 ### Cross-compile for Linux from Windows
 
@@ -290,14 +368,18 @@ using Epic's standard Windows→Linux cross-compilation workflow. This needs a
    # -> C:\UnrealToolchains\v26_clang-20.1.8-rockylinux8\
    ```
 
-With the toolchain in place, build and package with the repo scripts (they
+With the toolchain in place, build and package with the repo scripts. They
 apply the required URLab patches automatically and cross-compile the
 MuJoCo/CoACD/libzmq third-party libraries, plus URLab's own MjShim and
-ProtoSpec libraries, into `third_party/install-linux/` before the UBT build):
+ProtoSpec libraries, into `third_party/install-linux/` before the UBT build.
+Both also build the RTPS plugin's native library for the platform, into
+`Plugins/RammsRtps/ThirdParty/install/Linux`, when it is missing or out of
+date (`Scripts\build_rtps_native.ps1`), so the build and the package have
+RTPS; `-NoRtps` leaves it out.
 
 ```powershell
-# 1. Cross-compile URLab's native libraries (once, and after any
-#    unreal-robotics-lab submodule bump)
+# 1. Cross-compile URLab's native libraries and the RTPS library (once, and
+#    after any unreal-robotics-lab or RammsRtps submodule bump)
 powershell -ExecutionPolicy Bypass -File Scripts\build_all_linux_cross.ps1
 
 # 2. Build the Linux game target; add -Package to cook/stage/pak
@@ -312,8 +394,9 @@ with install instructions if `LINUX_MULTIARCH_ROOT` is missing.
 **ARM64 Linux (`LinuxArm64`, e.g. a Jetson):** pass `-Platform LinuxArm64` to
 both scripts. The same toolchain covers it (its installer puts the aarch64
 target next to x86_64). The libraries go to `third_party/install-linuxarm64/`
-and the package to `Packaged\LinuxArm64`. Pixel Streaming doesn't ship for
-LinuxArm64, so that build leaves it out.
+and `Plugins/RammsRtps/ThirdParty/install/LinuxArm64`, and the package to
+`Packaged\LinuxArm64`. Pixel Streaming doesn't ship for LinuxArm64, so that
+build leaves it out.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File Scripts\build_all_linux_cross.ps1 -Platform LinuxArm64
@@ -349,14 +432,17 @@ The plugins are listed, with links to their own READMEs, in the [README](../READ
 ramms-sim/
 ├── Config/                    Project configuration (.ini files)
 ├── Content/                   Blueprints, materials, meshes, levels
-│   ├── Blueprints/              Game logic (BP_RammpGen1GameMode, etc.)
+│   ├── BP_RammpGen1GameMode     The default game mode (next to BP_RammpGen1MujocoGameMode, BP_Gen3_GameMode, BP_Gen3_Mujoco_GameMode)
+│   ├── Blueprints/              Props and helpers (articulated furniture, Newton test bodies)
 │   ├── Maps/                    Test and demo levels (Map_Demo, Map_ArmTest, Map_RampTest, ...)
+│   │   ├── Curb/                Curb-crossing maps (ARammsRobotGameMode, the robot picker)
 │   │   └── Gen/                 Generated example worlds (Map_Gen_Downtown, _Park, _Office, ...)
 │   ├── Robots/                  Robot blueprints (BP_RammpGen1_Ramms, BP_RammpGen1_Mujoco, BP_Kinova_Gen3, ...; pawns: robot_pawn.md)
+│   ├── UI/                      RAMMS UI widgets and their MAP_UI level
 │   ├── Vehicles/                Accessible van with ramp
 │   ├── ada_door/                Accessible door system
 │   ├── Python/                  init_unreal.py and the RAMMS MCP toolset
-│   └── Fab/                     Fab marketplace packs (not committed; see Installation)
+│   └── Fab/                     Fab marketplace packs (mostly not committed; see Installation)
 ├── Plugins/                   Plugin submodules (see the README's plugin table)
 │   ├── RammsCore/               Robot base, controllers, IK, sensors, GPU ray tracing, URDF
 │   ├── RammsControl/            Control-surface model
@@ -365,13 +451,14 @@ ramms-sim/
 │   ├── RammsCrowd/              Pedestrian crowds
 │   ├── CameraCapture/           Calibrated cameras and EXR capture
 │   ├── RammsStreaming/          RMSS TCP streaming
+│   ├── RammsRtps/               RTPS (DDS) networking with espp: robot software talks to the sim
 │   ├── RammsAccess/             Alternative-access input
 │   ├── unreal-robotics-lab/     URLab (MuJoCo), our fork
-│   ├── RammsMujoco*/            MuJoCo integration and support
+│   ├── RammsMujoco*/            MuJoCo integration and support (ARammsRobotGameMode)
 │   ├── RammsNewtonPhysics/      Newton worker bridge
 │   └── ...
-├── Source/Ramms/              Main game module (robot pawns, player controller, game mode)
-├── Scripts/                   Build, packaging, editor remote execution, worldgen and PIE test scripts
+├── Source/Ramms/              Main game module (robot pawns, player controller, Pixel Streaming setup, the sim's RTPS: RammsRobotRtps*)
+├── Scripts/                   Build, packaging (build_rtps_native, the Linux scripts), editor remote execution, worldgen and PIE test scripts
 ├── containers/                Apptainer definition for headless cluster runs
 ├── doc/                       These guides, design notes, plans and images (README media in doc/images/readme/)
 └── Ramms.uproject             Project file
@@ -401,9 +488,36 @@ global illumination. Key settings in `Config/DefaultEngine.ini`:
 
 ### Game Settings
 
-- **Default map:** `Maps/Map_Demo`
-- **Default game mode:** `BP_RammpGen1GameMode` (pawn `BP_RammpGen1_Ramms`, controller `ARammsPlayerController`)
+- **Default map:** `/Game/Maps/Map_Demo`, both the editor's startup map and
+  a game's (`EditorStartupMap` and `GameDefaultMap` in `Config/DefaultEngine.ini`)
+- **Default game mode:** `BP_RammpGen1GameMode` (`Content/BP_RammpGen1GameMode`:
+  pawn `BP_RammpGen1_Ramms`, controller `ARammsPlayerController`); a level can
+  set its own
+- **Robot picker:** a level started through `ARammsRobotGameMode` (the curb
+  maps) spawns the robot named by `?Robot=` on the map URL, `-RammsRobot=` or
+  `ramms.Robot`, else the level's default, else `DefaultRobotId`
+  (`rammp_gen1`) under `[/Script/RammsCore.RammsRobotSettings]` in
+  `Config/DefaultGame.ini`
 - **Splitscreen:** Enabled (2-player horizontal, 3-player top-favored)
+
+### RTPS
+
+Off by default: the simulator joins no network until asked to. The settings
+are on two pages of **Project Settings**, stored in `Config/DefaultGame.ini`;
+[Robot software over RTPS](remote_and_scripting.md#robot-software-over-rtps)
+covers using them.
+
+| Setting | Where | Default |
+|---------|-------|---------|
+| Start RTPS | Game > RAMMS Robot RTPS, or `-RammsRtps` / `-NoRammsRtps` | Off |
+| Publish Base Topics | Game > RAMMS Robot RTPS | On: the possessed robot publishes `rt/base/odom`, `rt/tf` and `rt/base/imu` |
+| Robot Profile | Game > RAMMS Robot RTPS | Empty: the RAMMP base profile |
+| Domain Id | Plugins > RAMMS RTPS, or `-RammsRtpsDomain=N` | 46 (the real robots use domain 0) |
+| Interface Address, Interface Netmask | Plugins > RAMMS RTPS, or `-RammsRtpsInterface=A.B.C.D` | Empty: the first non-loopback IPv4 interface |
+| Domain Zero Policy | Plugins > RAMMS RTPS, or `-RammsRtpsDomainZero=Allow\|Warn\|Refuse` | Warn |
+
+The native library has to be built for RTPS to start at all
+([Installation step 3](#3-build-the-rtps-plugins-native-library)).
 
 ## Developing
 
@@ -419,7 +533,20 @@ Follow the [Epic C++ Coding Standard](https://dev.epicgames.com/documentation/en
 pre-commit install
 ```
 
+Its clang-format hook formats `Source/` only (`.pre-commit-config.yaml`
+excludes `^Plugins/`): format plugin C++ by hand with the repository's
+`.clang-format`. The RTPS plugin's native facade
+(`Plugins/RammsRtps/ThirdParty/ramms_rtps_native`) has its own
+`.clang-format`, espp's style. The other hooks keep private content out:
+public `Config`, `Content` and `Source` name nothing under
+`/RammsPrivateAssets/`, and the public curb and level history names no
+private robot.
+
 ### Updating Plugin Submodules
+
+Each plugin is its own repository: commit plugin changes there, then move
+the pointer here. Committing plugin changes only in this repository loses
+them.
 
 Check every plugin out at the commit this repository pins (after a pull):
 
@@ -435,9 +562,100 @@ git submodule update --remote Plugins/RammsCore
 git add Plugins/RammsCore
 ```
 
+Dependabot opens a pull request each Tuesday when `rammp-org/ramms-rtps`'s
+main moves past the commit `Plugins/RammsRtps` pins
+(`.github/dependabot.yml`); the other plugins are moved by hand. After a
+`Plugins/RammsRtps` bump, run `Scripts\build_rtps_native.ps1` (Windows) or
+`Scripts/build_rtps_native.sh` again: it rebuilds the native library only
+when the bump changed what it is built from.
+
+### Running the Automation Tests
+
+The C++ automation tests are named `Ramms.*` (`Ramms.RobotPawn`,
+`Ramms.RobotRtps`, and the plugins' `Ramms.Rtps`, `Ramms.Curb`,
+`Ramms.Drive`, ...). Run them from the command line with the editor closed:
+
+```powershell
+& "$UE\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "$PWD\Ramms.uproject" `
+  -ExecCmds="Automation RunTests Ramms.Rtps+Ramms.RobotRtps;Quit" `
+  -unattended -nullrhi -ReportExportPath="$PWD\Saved\AutomationReports"
+```
+
+`Automation RunTests Ramms` runs all of them. The report's `index.json` holds
+each test's messages; the console of a running editor (or **Tools > Session
+Frontend > Automation**) runs them too, but logs only the result. A clean
+compile of `RammsEditor` is the first gate for any C++ change.
+
 ### Adding C++ Classes to Plugins
 
 1. Add the class to the appropriate `Public/` or `Private/` directory in the
    plugin's Source folder
 2. Update the module's `.Build.cs` if adding new dependencies
 3. Regenerate project files via UE Editor or `GenerateProjectFiles.bat`
+
+## Troubleshooting
+
+Build errors by their text, with the fix.
+
+### `LNK2019: unresolved external symbol __std_min_element_8u`
+
+```
+espp_pc.lib(rtps_participant.cpp.obj) : error LNK2019: unresolved external symbol __std_min_element_8u
+```
+
+The same error with another `__std_*` symbol, or from another prebuilt
+`.lib`, has the same cause: the library was built with a newer MSVC toolset
+than the one Unreal compiles the project with, and its STL calls helpers the
+older toolset's runtime does not have. It happens once Visual Studio has
+installed a second, newer toolset next to the one UE 5.8 uses (14.51 next to
+14.50): CMake and Developer prompts take the newest, Unreal takes the one
+`Engine/Config/Windows/Windows_SDK.json` prefers. The build log names
+Unreal's: `Using Visual Studio 14.50.xxxxx toolchain (...)`.
+
+Rebuild the library with Unreal's toolset. For the RTPS library (`-Force`,
+because its pins and sources are current; only the toolset was wrong):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File Scripts\build_rtps_native.ps1 -Force
+```
+
+The plugin's `ThirdParty/build.ps1` picks the toolset as UnrealBuildTool
+does and records it in the install's `INSTALLED.txt` as `MSVC_TOOLSET`. To
+choose one by hand, run it with `-VcToolsVersion <folder>`, a folder under
+Visual Studio's `VC\Tools\MSVC` (for example `14.50.35717`). Then build
+`RammsEditor` again.
+
+### `RammsRtps: the native install is stale (...)`
+
+The RTPS plugin moved to other pins or another facade since its native
+library was built. Run `Scripts\build_rtps_native.ps1` (Windows; add
+`-Platform Linux` or `-Platform LinuxArm64` for those) or
+`Scripts/build_rtps_native.sh` (macOS, Linux), then build again.
+
+### `RammsRtps: no native install for <Platform> (...). Building without RTPS.`
+
+Not an error: the build succeeds, without RTPS. Build the library
+([Installation step 3](#3-build-the-rtps-plugins-native-library)), then
+rebuild and restart the editor.
+
+### `MuJoCo install is missing '...INSTALLED_SHA.txt'`
+
+URLab's native dependencies are not built, or the `unreal-robotics-lab`
+submodule moved since: run `build_all.ps1` (Windows) or
+`Scripts/setup_urlab.sh` (macOS, Linux) again
+([Installation step 2](#2-build-the-unreal-robotics-lab-third-party-dependencies)).
+
+### `C1083: Cannot open include file: 'protospec/profile.h'` (or `'types.h'`)
+
+ProtoSpec is not built: `build_all.ps1` does not cover it. Run
+`Plugins/unreal-robotics-lab/protospec/build.ps1` after `build_all.ps1` (it
+builds against the MuJoCo install). The same missing ProtoSpec also turns
+`URLabEditor.cpp` into `C4702: unreachable code`. For a Linux target built
+from Windows, `'types.h' file not found` in `MuJoCo/Gen` means ProtoSpec is
+missing from `install-linux/`: run `Scripts\build_all_linux_cross.ps1`.
+
+### macOS: every RTPS send fails with "No route to host"
+
+macOS 15 and later block local-network traffic from an app until it is
+allowed: allow the editor (or the packaged app) under **System Settings >
+Privacy & Security > Local Network**.

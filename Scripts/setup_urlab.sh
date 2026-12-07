@@ -2,12 +2,17 @@
 # Sets up the Plugins/unreal-robotics-lab submodule for building RAMMS on
 # macOS/Linux: applies the one nested patch upstream does not carry, builds
 # its third-party dependencies (plus, on Linux, ProtoSpec and the runtime
-# library staging), and regenerates project files.
+# library staging), builds the RammsRtps plugin's native library when it is
+# missing or stale (Scripts/build_rtps_native.sh; without it the plugin
+# compiles RTPS out), and regenerates project files.
 #
 # Idempotent — safe to re-run any time.
 #
 # Usage:
-#   Scripts/setup_urlab.sh [--no-thirdparty] [--no-projectfiles]
+#   Scripts/setup_urlab.sh [--no-thirdparty] [--no-rtps] [--no-projectfiles]
+#
+#   --no-thirdparty    skip every native build (URLab's and RammsRtps')
+#   --no-rtps          skip only the RammsRtps native library
 #
 # Environment:
 #   UE_ROOT   Unreal Engine install root
@@ -43,10 +48,12 @@ UPROJECT="$REPO_ROOT/Ramms.uproject"
 UE_ROOT="${UE_ROOT:-/Users/Shared/Epic Games/UE_5.8}"
 
 BUILD_THIRDPARTY=1
+BUILD_RTPS=1
 GEN_PROJECTFILES=1
 for arg in "$@"; do
 	case "$arg" in
 		--no-thirdparty) BUILD_THIRDPARTY=0 ;;
+		--no-rtps) BUILD_RTPS=0 ;;
 		--no-projectfiles) GEN_PROJECTFILES=0 ;;
 		*) echo "unknown argument: $arg"; exit 2 ;;
 	esac
@@ -159,6 +166,14 @@ fi
 if [ "$(uname -s)" = Linux ] && [ -d "$SUBMODULE/third_party/install" ]; then
 	mkdir -p "$SUBMODULE/Binaries/Linux"
 	bash "$SUBMODULE/Scripts/setup_runtime_linux.sh"
+fi
+
+# --- 3d. RammsRtps' native library ---
+# espp's RTPS stack and the RammsRtps facade, built by the plugin's own
+# ThirdParty/build.sh (Unreal's clang and libc++ on Linux) for this host's
+# platform, only when missing or stale. Without it the plugin compiles RTPS out.
+if [ "$BUILD_THIRDPARTY" = 1 ] && [ "$BUILD_RTPS" = 1 ]; then
+	UE_ROOT="$UE_ROOT" bash "$REPO_ROOT/Scripts/build_rtps_native.sh"
 fi
 
 # --- 4. regenerate project files ---

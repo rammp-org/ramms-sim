@@ -2,7 +2,9 @@
 # and URLab's own native libraries (MjShim, ProtoSpec) for LINUX from a
 # WINDOWS machine, using the same UE Linux cross-toolchain that UBT uses for
 # Windows->Linux game builds. -Platform picks the target: Linux (x86_64,
-# the default) or LinuxArm64 (aarch64).
+# the default) or LinuxArm64 (aarch64). Then builds the RammsRtps plugin's
+# native library for the same platform, when its install is missing or stale
+# (Scripts\build_rtps_native.ps1; -NoRtps skips it).
 #
 # Output goes to Plugins/unreal-robotics-lab/third_party/install-linux/
 # (Linux) or install-linuxarm64/ (LinuxArm64) - deliberately separate from
@@ -25,7 +27,7 @@
 # compile with clang 20, and the Build.cs fix makes UBT read install-linux/.
 #
 # Usage:
-#   powershell -ExecutionPolicy Bypass -File Scripts\build_all_linux_cross.ps1 [-Platform Linux|LinuxArm64]
+#   powershell -ExecutionPolicy Bypass -File Scripts\build_all_linux_cross.ps1 [-Platform Linux|LinuxArm64] [-NoRtps]
 #
 # NOTE: mirrors third_party/build_all.sh's `--engine` flags (libc++,
 # -fuse-ld=lld, warning suppressions for TBB/OpenVDB under clang 20). This
@@ -34,7 +36,8 @@
 
 param(
     [ValidateSet("Linux", "LinuxArm64")]
-    [string]$Platform = "Linux"
+    [string]$Platform = "Linux",
+    [switch]$NoRtps
 )
 
 $ErrorActionPreference = "Stop"
@@ -270,5 +273,12 @@ New-Item -ItemType Directory -Force -Path $TinyXml | Out-Null
 Copy-Item -Force (Join-Path $PsSrc "third_party\tinyxml2\tinyxml2.h") $TinyXml
 $PsLibs | ForEach-Object { Copy-Item -Force $_ (Join-Path $PsInstall "lib") }
 Log "ProtoSpec - staged $(@($PsLibs).Count) libraries in $PsInstall"
+
+# --- RammsRtps' native library (espp's RTPS stack + the plugin's facade) ---
+# Built by the plugin's own ThirdParty\build.ps1 into
+# Plugins\RammsRtps\ThirdParty\install\<Platform>, only when missing or stale.
+if (-not $NoRtps) {
+    & (Join-Path $PSScriptRoot "build_rtps_native.ps1") -Platform $Platform
+}
 
 Log "done - $Platform third-party artifacts in $InstallRoot"
