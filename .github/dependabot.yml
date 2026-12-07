@@ -1,0 +1,14 @@
+# Dependabot: a pull request when rammp-org/ramms-rtps' main moves past the commit Plugins/RammsRtps
+# pins (the RTPS plugin, whose own weekly bump-espp workflow brings espp's fixes into it). Tuesdays,
+# the day after that. Only this submodule: the others are moved by hand, with their own changes.
+version: 2
+updates:
+  - package-ecosystem: gitsubmodule
+    directory: /
+    schedule:
+      interval: weekly
+      day: tuesday
+    allow:
+      - dependency-name: Plugins/RammsRtps
+    commit-message:
+      prefix: RammsRtps
