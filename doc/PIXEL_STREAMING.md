@@ -148,6 +148,15 @@ and is immune to extra windows. This happens automatically at startup
 given; it is a no-op in editor/PIE and on platforms without the plugin.
 Packaged builds were never affected (the toast is editor-module-only).
 
+In the editor, Pixel Streaming 2 logs `LogPixelStreaming2RTC: Error: Cannot
+set target window - GEngine is not valid.` every time it creates a streamer
+(the editor's own streamer at startup, and the PIE streamer on each Play):
+its input handler looks for the game viewport through `UGameEngine`, and the
+editor's engine is a `UEditorEngine`. The streamers pick their window later,
+so the error is harmless. RAMMS mutes that log category only while those
+streamers are created and then restores it (`InstallEditorStreamerLogFilter`
+in the same file); `-game` and packaged runs are untouched.
+
 ## Troubleshooting
 
 **"WebRTC connected, waiting for video" (input works, screen black):**
