@@ -17,6 +17,7 @@ public:
 	{
 		FDefaultGameModuleImpl::StartupModule();
 		RammsPixelStreaming::InstallViewportProducerSwap();
+		RammsPixelStreaming::InstallEditorStreamerLogFilter();
 		EnableGameInputBackgroundInput();
 	}
 

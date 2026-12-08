@@ -21,4 +21,12 @@ namespace RammsPixelStreaming
 	 * connection URL was given (no streaming intended).
 	 */
 	void InstallViewportProducerSwap();
+
+	/**
+	 * Editor only: keep Pixel Streaming's "Cannot set target window - GEngine
+	 * is not valid." error (logged whenever an editor or PIE streamer is
+	 * created, because the editor's GEngine is not a UGameEngine) out of the
+	 * log. No-op outside the editor and in commandlets.
+	 */
+	void InstallEditorStreamerLogFilter();
 } // namespace RammsPixelStreaming
