@@ -218,6 +218,8 @@ command-line builds, packaging, Linux cross-compiles, configuration and
 
 ## Documentation
 
+The guides and design notes in [`doc/`](doc) are also published, with search, on the RAMMP docs site at <https://rammp-org.github.io/ramms/>.
+
 | Guide | What's in it |
 |-------|--------------|
 | [Getting started](doc/getting_started.md) | Prerequisites, installation, the URLab fork, the RTPS native library, Fab packs, command-line builds and packaging, Linux cross-compiles, repository layout, renderer, game and RTPS settings, code style, submodule updates, automation tests, troubleshooting |

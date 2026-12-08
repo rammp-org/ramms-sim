@@ -1,0 +1,23 @@
+# RAMMS-Sim
+
+RAMMS-Sim (Robotic Assistive Mobility and Manipulation Simulation) is a physics-based Unreal Engine 5.8 simulator for wheelchair-mounted robots. It simulates the RAMMP Gen1 powered wheelchair base with its lift and articulated casters, a Kinova Gen3 arm with a Robotiq 2F-85 gripper, and the sidewalks, curb ramps, parks, homes, offices and stores they have to work in. It runs on Windows, Linux and macOS.
+
+<p align="center">
+  <img src="images/readme/hero.webp" width="100%" alt="RAMMP Gen1, with its rider and Kinova arm, climbing a 15 cm curb by itself on a generated downtown street">
+</p>
+
+Robot software can run against it unchanged: the simulator publishes over RTPS with the real robots' topic names and types. It can also be driven from Python, from the command line over Unreal's Remote Control API, from a web browser over Pixel Streaming, and from AI assistants over MCP.
+
+## Guides
+
+- [Getting started](getting_started.md): prerequisites for each platform, installation, building and packaging, settings, the automation tests and troubleshooting.
+- [Features](features.md): what each part of the simulator does, with the components to look for.
+- [Scripting and remote control](remote_and_scripting.md): Python in the editor, the ramms-tools command-line tools, robot software over RTPS, Pixel Streaming and the MCP server.
+- [World generation](world_generation.md): presets, seeds, the ground-truth manifest and the example levels.
+- [Pixel Streaming](PIXEL_STREAMING.md): viewing and driving the simulator from a browser.
+
+The design notes and plans after these record how parts of the simulator were designed and what is planned next.
+
+## Source
+
+RAMMS-Sim is [rammp-org/ramms-sim](https://github.com/rammp-org/ramms-sim) on GitHub, where its [README](../README.md) has the quick start. Most of the simulator lives in plugins, each in its own repository: the README's [plugin table](../README.md#plugins) lists them.

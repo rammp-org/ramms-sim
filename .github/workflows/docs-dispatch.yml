@@ -1,0 +1,29 @@
+name: docs dispatch
+
+# doc/ is published on the RAMMP docs site (rammp-org/rammp-org.github.io).
+# A change to it asks the site to rebuild, instead of waiting for the site's
+# six-hourly scheduled build.
+
+on:
+  push:
+    branches: [main]
+    paths: ['doc/**']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    # DOCS_DISPATCH_TOKEN (an org secret that may dispatch on the site repo)
+    # is not provisioned yet; skip cleanly until it exists. `secrets` cannot be
+    # read in an `if:`, so it goes through `env:` first.
+    env:
+      DOCS_DISPATCH_TOKEN: ${{ secrets.DOCS_DISPATCH_TOKEN }}
+    steps:
+      - if: ${{ env.DOCS_DISPATCH_TOKEN != '' }}
+        uses: peter-evans/repository-dispatch@v3
+        with:
+          token: ${{ env.DOCS_DISPATCH_TOKEN }}
+          repository: rammp-org/rammp-org.github.io
+          event-type: docs-updated
