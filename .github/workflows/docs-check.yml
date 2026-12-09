@@ -15,7 +15,6 @@ permissions:
 
 jobs:
   docs:
-    uses: rammp-org/rammp-org.github.io/.github/workflows/check-source-docs.yml@ci/source-docs-check
+    uses: rammp-org/rammp-org.github.io/.github/workflows/check-source-docs.yml@main
     with:
       path: doc
-      site-ref: ci/source-docs-check
