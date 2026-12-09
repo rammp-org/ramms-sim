@@ -22,12 +22,10 @@ in more depth.
 The Fab and Quixel Bridge plugins come with the engine
 (`Engine\Plugins\Fab`, `Engine\Plugins\Bridge`) and are on by default.
 
-## 2. Install Visual Studio, CMake and git
+## 2. Install Visual Studio and git
 
-**Visual Studio 2022**, version 17.14, kept up to date (the Community edition
-is fine). UE 5.8 also builds with Visual Studio 2026, but URLab's CoACD build
-asks CMake for Visual Studio 2022's generator, so 2022 has to be installed in
-any case; the two install side by side. In the **Visual Studio Installer**,
+**Visual Studio 2026**, or **Visual Studio 2022** version 17.14, kept up to
+date (the Community edition is fine). In the **Visual Studio Installer**,
 select:
 
 - the **Desktop development with C++** and **Game development with C++**
@@ -40,16 +38,13 @@ These are the components the engine suggests, in
 `Engine\Config\Windows\Windows_SDK.json`. UE 5.8 compiles with MSVC
 14.44.35211 or later (Visual Studio 2022) or 14.50.35723 or later (Visual
 Studio 2026), and takes 14.50 when both are installed; the build log names
-it (`Using Visual Studio 14.xx.xxxxx toolchain`). If Visual Studio later adds
-a newer toolset beside it, libraries built with that one fail to link:
-[`LNK2019 __std_min_element_8u`](../getting_started.md#lnk2019-unresolved-external-symbol-__std_min_element_8u).
-
-**CMake 3.24 or later on PATH.** URLab's build scripts run `cmake` from
-PATH. Install it from <https://cmake.org/download/> and let the installer add
-it to PATH, or run step 4 in a **Developer PowerShell for VS 2022** (Start
-menu), which puts Visual Studio's CMake on PATH. The RTPS script needs
-neither: it runs in Visual Studio's build environment, CMake and Ninja
-included.
+it (`Using Visual Studio 14.xx.xxxxx toolchain`). A library built with a
+newer toolset than that one fails to link
+([`LNK2019 __std_min_element_8u`](../getting_started.md#lnk2019-unresolved-external-symbol-__std_min_element_8u)),
+so the native libraries' build scripts in step 4 pick the same toolset and
+build in its environment, with the CMake and Ninja that **C++ CMake tools for
+Windows** installs. Nothing has to be on PATH for them: run them from a plain
+PowerShell (in a Developer PowerShell they use that prompt's toolset).
 
 **Git for Windows**, from <https://git-scm.com/download/win>.
 
@@ -77,15 +72,19 @@ URLab's dependencies (MuJoCo, CoACD and libzmq), then its ProtoSpec, which
 `build_all.ps1` does not cover:
 
 ```powershell
-cd Plugins\unreal-robotics-lab\third_party
-.\build_all.ps1
-cd ..\protospec
-.\build.ps1
-cd ..\..\..
+.\Plugins\unreal-robotics-lab\third_party\build_all.ps1
+.\Plugins\unreal-robotics-lab\protospec\build.ps1
 ```
 
-If PowerShell refuses with "running scripts is disabled on this system", run
-each script as `powershell -ExecutionPolicy Bypass -File .\build_all.ps1`.
+Both scripts find everything from their own folder, so they run from any
+folder. The first to run in a PowerShell session names the toolset they build
+with (`MSVC toolset 14.xx.xxxxx (...), as Unreal builds with`); the whole run
+takes a few minutes the first time. If PowerShell refuses with "running
+scripts is disabled on this system", run each one as
+`powershell -ExecutionPolicy Bypass -File <script>`, for example
+`powershell -ExecutionPolicy Bypass -File .\Plugins\unreal-robotics-lab\third_party\build_all.ps1`.
+A copy of `build_all.ps1` outside a complete checkout stops and says how to run
+it.
 
 Then the RTPS plugin's native library, which robot software needs to talk to
 the simulator ([Robot software over RTPS](../remote_and_scripting.md#robot-software-over-rtps)).
