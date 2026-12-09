@@ -413,12 +413,26 @@ both scripts. The same toolchain covers it (its installer puts the aarch64
 target next to x86_64). The libraries go to `third_party/install-linuxarm64/`
 and `Plugins/RammsRtps/ThirdParty/install/LinuxArm64`, and the package to
 `Packaged\LinuxArm64`. Pixel Streaming doesn't ship for LinuxArm64, so that
-build leaves it out.
+build leaves it out. (On the Jetson, RammpUI streams with its own streamer:
+see [RammpUI](PIXEL_STREAMING.md#rammpui-the-operator-interface).)
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File Scripts\build_all_linux_cross.ps1 -Platform LinuxArm64
 powershell -ExecutionPolicy Bypass -File Scripts\build_linux_cross.ps1 -Platform LinuxArm64 -Package
 ```
+
+No RAMMS package has run on a Jetson yet. RammpUI's LinuxArm64 packages, built
+with the same toolchain, run on the chair's Jetson AGX Orin, and its
+[Jetson guide](https://github.com/rammp-org/rammp-ui/blob/main/doc/jetson.md#one-time-setup)
+covers what a UE 5.8 build needs there:
+- **A newer Vulkan loader** than Ubuntu 22.04's (1.3.204). Without one the app
+  stops at "Unable to initialize Vulkan".
+- **`r.Vulkan.AllowDynamicRendering=0`.** The Orin's driver lacks
+  `VK_KHR_dynamic_rendering_local_read`, so without it UE 5.8 crashes in the
+  RHI thread at the first frame. RammpUI sets it in
+  `Config/LinuxArm64/LinuxArm64Engine.ini`; RAMMS's config doesn't set it yet.
+- **`-norelativemousemode`** on a touchscreen. Without it, taps need a long
+  press and drags don't arrive.
 
 ### Regenerate IDE project files (optional)
 

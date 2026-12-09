@@ -103,6 +103,10 @@ and update the page it links.
 
 ([Parallel simulation](PARALLEL_SIM_PLAN.md), [Pixel Streaming](PIXEL_STREAMING.md))
 
+These are the simulator's. Streaming the operator's screen from the chair's Jetson is done, in
+RammpUI, and has been tested on the Jetson; see
+[RammpUI: the operator interface](PIXEL_STREAMING.md#rammpui-the-operator-interface).
+
 | Item | Status | Where |
 |---|---|---|
 | Phase 1: one headless instance on a Linux RT-core node, checked end to end, as a smoke test | not started (blocked) | [Phase 1](PARALLEL_SIM_PLAN.md#phase-1-one-headless-instance-checked-end-to-end) |
@@ -121,8 +125,8 @@ and update the page it links.
 | Question | Where |
 |---|---|
 | Does the HMI (rammp-ui) move from `IRammsRobotController` to the control surface, or does the interface get an adapter onto it? | [UI panels and input](ui_input_refactor_plan.md#left-open) |
-| Does any target need the LinuxArm64 RAMMS package (a simulator on a Jetson)? It builds, but has never run on a device | [Open questions](PARALLEL_SIM_PLAN.md#open-questions) |
-| Does a RammpUI on Windows enable Pixel Streaming 2, for independent caregiver sessions rather than a mirror of the driver's screen? | [Pixel Streaming](PIXEL_STREAMING.md#rammpui-the-operator-interface) |
+| Does any target need the LinuxArm64 RAMMS package (a simulator on a Jetson)? It builds, but has never run on a device. RammpUI's LinuxArm64 packages, from the same cross toolchain, run on the Jetson, and its guide lists what a UE 5.8 build needs there ([ARM64 Linux](getting_started.md#cross-compile-for-linux-from-windows)) | [Open questions](PARALLEL_SIM_PLAN.md#open-questions) |
+| Do caregivers or clinicians need sessions of their own, rather than the mirror of the operator's screen that RammpUI's UI stream gives? On Windows that could be Pixel Streaming 2 | [Pixel Streaming](PIXEL_STREAMING.md#rammpui-the-operator-interface) |
 | Remove `ChaosVehiclesPlugin` from `Ramms.uproject` again, or keep it on purpose? A branch merge re-enabled it after the vehicle template went, and nothing uses it | [Robot pawns and game modes](robot_pawn.md#the-chaos-chairs-physics-and-what-changed-from-the-vehicle-template) |
 | The arm gravity feed-forward's default (on, as on the real arm, is proposed) | [Arm: gravity compensation](mujoco_sim_roadmap.md#arm-gravity-compensation) |
 | The dataset format for collection (LeRobot, RLDS, zarr): pending the research team | [Open questions](PARALLEL_SIM_PLAN.md#open-questions) |
@@ -157,7 +161,6 @@ Small fixes outside the docs, found while reviewing them:
   was solved by making RammsControl its own plugin (rammp-org/ramms-ui#37). Its first step, input
   that drives the control surface rather than controller classes, landed in rammp-org/ramms-core#25
   and rammp-org/ramms-access#2.
-- **A separate `rammp-stream` repository** for the operator interface's remote streaming: RammpUI
-  streams its own screen ([RammpUI: the operator interface](PIXEL_STREAMING.md#rammpui-the-operator-interface)).
-- **Pixel Streaming on the Jetson**: Pixel Streaming 2 has no LinuxArm64 build and its WebRTC
-  library's source is not public.
+- **A separate `rammp-stream` repository** for streaming the operator's screen. RammpUI streams its
+  screen itself, from the Jetson to browsers on the robot's network, and that is done and tested on
+  the Jetson ([RammpUI: the operator interface](PIXEL_STREAMING.md#rammpui-the-operator-interface)).

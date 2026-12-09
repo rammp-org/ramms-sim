@@ -34,3 +34,5 @@ Robot software can run against it unchanged: the simulator publishes over RTPS w
 ## Source
 
 RAMMS-Sim is [rammp-org/ramms-sim](https://github.com/rammp-org/ramms-sim) on GitHub, where its [README](../README.md) has the quick start. Most of the simulator lives in plugins, each in its own repository: the README's [plugin table](../README.md#plugins) lists them.
+
+[RammpUI](https://github.com/rammp-org/rammp-ui), the operator's touchscreen on the real chair, shares several of those plugins. Its guides are on the RAMMP docs site too.
