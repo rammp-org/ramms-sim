@@ -35,6 +35,21 @@ A session gives up when PIE has not started the robot its adapter knows within 5
 
 Every time is the physics' own clock (the adapter's `sim_time`, `settings.clock`), so a frame the physics did not advance is not a sample.
 
+## Starts other than the standard one
+
+A rider does not ask for a crossing at rest: with curb assist on they hold the stick forward and the robot takes the curb as it reaches it, from wherever their stick has drifted it to. These options run that, to find what the standard start does not. None of their runs is standard: the history row's `start` is `assist`, or its stance, offset or yaw is not the standard one.
+
+- `--start assist`: at the ask, `curb.assist` goes On and the stick is held forward from then on, in the robot's drive mode. The assist starts the crossing on the move, and the stick is let go once that crossing ends. If no crossing has begun 30 s after the ask (`ASSIST_WAIT_S`), the run ends `NOT_STARTED`, with the status of the assist's last look.
+- `--stance spawn`: the robot's lifts are left as it spawned rather than put in its profile's stance. The rest of the setup (the style) is still applied.
+- `--start-offset-cm CM`: a climb's start this far ahead of the PlayerStart, instead of the profile's.
+- `--start-yaw-deg DEG`: a climb's start turned this far off square to the curb, positive to the left.
+
+```
+python -I Scripts/curb_runner/run_curb.py --robot rammp_gen1 --scenarios S4 --dirs up --start assist --stance spawn --start-yaw-deg 4 --no-history
+```
+
+This is the curb showcase tour's crossing (`Scripts/curb_showcase`), 4 deg off square. RAMMP Gen1 held at a 4 in curb's face there until RammsCore set its front omni wheels down sooner (2026-12-09).
+
 ## Frame-locked runs (`--locked-frame-s`)
 
 By default MuJoCo runs on its own, paced to the wall clock, and a controller reads whatever state it last published. How much physics happens between two of a controller's ticks then depends on the frame rate, and so do the figures. `--locked-frame-s S` sets URLab's `urlab.LockedFrameSeconds` for the session. MuJoCo then steps exactly `round(S / timestep)` steps per frame, between the frame's actor ticks, so every tick reads the state at the end of one whole batch and the figures no longer depend on the frame rate. The simulation then runs at `S` times the frame rate. `S` becomes the controllers' rate: 0.0625 is the same as RAMMP Gen1's standard 16 fps.

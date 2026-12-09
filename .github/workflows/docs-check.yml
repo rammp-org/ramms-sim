@@ -1,0 +1,20 @@
+name: docs check
+
+# doc/ is published on the RAMMP docs site (rammp-org/rammp-org.github.io). A
+# broken relative link or heading anchor in it, or an absolute link to the
+# site, would stop the whole site deploying at its next build; this check
+# fails the PR instead. It runs the site's own link resolution over the PR's
+# doc/ in a few seconds (no site build). It runs on every PR, not only those
+# that touch doc/: deleting or moving a file elsewhere that doc/ links to breaks
+# the site too.
+
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  docs:
+    uses: rammp-org/rammp-org.github.io/.github/workflows/check-source-docs.yml@main
+    with:
+      path: doc

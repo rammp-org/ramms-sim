@@ -14,6 +14,13 @@ run in the robot's history (its profile's history_file) unless --no-history.
 
 A climb starts at rest on the near road (the map's PlayerStart, start_offset_cm ahead), a descent on the sidewalk
 (curb_terrain's top start); each is asked for on the frame nearest 5 s of simulated time once the robot is at rest.
+
+--start assist drives at the curb instead, as a rider with curb assist on does (the curb showcase's tour): at that
+frame curb.assist goes On and the stick is held forward from then on, in the robot's drive mode, until the crossing
+the assist starts has ended (or ASSIST_WAIT_S without one). --stance spawn leaves the robot's lifts as it spawned
+rather than putting them in its profile's standard stance; --start-offset-cm moves a climb's start and
+--start-yaw-deg turns it off square to the curb (as a rider's stick drifts). None of these runs is a standard one (its
+history row's start is "assist", or its stance, offset or yaw is not the standard).
 Exit status: 1 when a crossing did not meet its expectation (or did not run), else 0. Only the standard library.
 """
 
@@ -43,6 +50,7 @@ SETUP_AT_S = 1.0
 POST_S = 2.0
 TIMEOUT_SIM_S = 90.0
 TIMEOUT_WALL_S = 900.0
+ASSIST_WAIT_S = 30.0  # --start assist: this long after curb.assist went on with no crossing begun, the run ends
 LIFT_RAD = 0.5 * 3.14159265 / 180.0  # a lift back within half a degree ...
 LIFT_CM = 0.5  # ... or half a centimetre (the translators)
 
@@ -135,7 +143,7 @@ def row_of(prof, sid, direction, trace, expect, start, ran_at):
         setup["stick"] = cfg["stick"]
     row = {
         "robot_id": prof["robot_id"], "history_robot": prof.get("history_robot"), "scenario": sid, "dir": direction,
-        "start": "standing", "descent_start": (cfg.get("start") if direction == "down" else None), "ran_at": ran_at,
+        "start": "assist" if cfg.get("assist") else "standing", "descent_start": (cfg.get("start") if direction == "down" else None), "ran_at": ran_at,
         "settings": {"max_fps": trace.get("max_fps_set", cfg.get("max_fps")), "frame_ms": fmed, "frame_max_ms": fmax, "frame_p99_ms": fp99,
                      "physics_step_ms": round(1000.0 / rate, 3) if rate else None, "maps": "public",
                      "ask_sim_s": cfg.get("ask_sim_s"), "steady": bool((ask.get("steady") or {}).get("steady")),
@@ -143,6 +151,7 @@ def row_of(prof, sid, direction, trace, expect, start, ran_at):
                      "plan_in_step": bool(trace.get("plan_in_step_set")) or None,
                      "late_s": ask.get("late_s"), "cvars": None,
                      "robot": {**setup, "start_offset_cm": cfg.get("start_offset_cm") if direction == "up" else None,
+                               "start_yaw_deg": cfg.get("start_yaw_deg") or None,
                                "start": start, "start_past_cm": (trace.get("start_placed") or {}).get("past_cm")}},
         "outcome": {"phase": phase, "status": end.get("status"), "why": trace.get("refused") or (trace.get("error") or None),
                     "expect": expect},
@@ -207,13 +216,26 @@ def write_results(d, rows):
     history.write_atomically(os.path.join(d, "summary.md"), lambda f: f.write("\n".join(lines) + "\n"))
 
 
-def run_one(prof, sid, direction, out_dir, max_fps, locked_frame_s=0.0):
+def run_setup(prof, stance):
+    """The setup a run puts the robot in: its profile's, without the stance for --stance spawn (the lifts left as the
+    robot spawned)."""
+    setup = dict(prof.get("setup") or {})
+    if stance == "spawn":
+        setup.pop("stance", None)
+    return setup
+
+
+def run_one(prof, sid, direction, out_dir, max_fps, locked_frame_s=0.0, assist=False, stance="standard", start_offset_cm=None,
+            start_yaw_deg=0.0):
     start = "top" if direction == "down" and prof.get("descent_start", "top") == "top" else "climb"
     trace_path = os.path.join(out_dir, "%s_%s.trace.json" % (sid, direction))
+    offset = prof.get("start_offset_cm", 0.0) if start_offset_cm is None else start_offset_cm
     cfg = {"robot_id": prof["robot_id"], "adapter": prof["editor"], "wheels": prof["wheels"], "rider_body": prof.get("rider_body"),
            "scenario": sid, "dir": direction, "start": start,
-           "start_offset_cm": prof.get("start_offset_cm", 0.0) if start == "climb" else 0.0,
-           "setup": prof.get("setup") or {}, "setup_at_s": SETUP_AT_S, "ask_sim_s": ASK_SIM_S,
+           "start_offset_cm": offset if start == "climb" else 0.0,
+           "start_yaw_deg": float(start_yaw_deg or 0.0) if start == "climb" else 0.0,
+           "assist": bool(assist), "assist_wait_s": ASSIST_WAIT_S,
+           "setup": run_setup(prof, stance), "setup_at_s": SETUP_AT_S, "ask_sim_s": ASK_SIM_S,
            "stick": (prof.get("setup") or {}).get("stick", 1.0), "max_fps": max_fps, "locked_frame_s": locked_frame_s,
            "post_s": POST_S,
            "timeout_sim_s": TIMEOUT_SIM_S, "timeout_wall_s": TIMEOUT_WALL_S, "trace_path": trace_path}
@@ -312,6 +334,15 @@ def main():
     ap.add_argument("--list", action="store_true", help="the robots there are, and exit")
     ap.add_argument("--rescore", default=None, metavar="DIR", help="make a run folder's rows again from its traces")
     ap.add_argument("--overwrite", action="store_true", help="run into an --out folder that holds an earlier run")
+    ap.add_argument("--start", choices=("ask", "assist"), default="ask",
+                    help="ask: the crossing asked for at rest (the standard); assist: curb.assist on and the stick held "
+                         "forward from rest, the assist starting the crossing as the robot drives at the curb")
+    ap.add_argument("--stance", choices=("standard", "spawn"), default="standard",
+                    help="standard: the profile's stance; spawn: the lifts as the robot spawned")
+    ap.add_argument("--start-offset-cm", type=float, default=None, help="a climb's start ahead of the PlayerStart "
+                    "(default: the profile's)")
+    ap.add_argument("--start-yaw-deg", type=float, default=0.0, help="a climb's start turned this far off square to the "
+                    "curb (+ to the left)")
     args = ap.parse_args()
     if args.rescore:
         rows = rescore(args.rescore)
@@ -384,7 +415,8 @@ def run_all(args, prof, scenarios, dirs, max_fps, out, all_rows):
                     continue
                 print("[%s %s %s%s]" % (prof["robot_id"], sid, direction, " rep %d" % rep if args.repeat > 1 else ""), flush=True)
                 try:
-                    row = run_one(prof, sid, direction, d, max_fps, args.locked_frame_s)
+                    row = run_one(prof, sid, direction, d, max_fps, args.locked_frame_s, assist=args.start == "assist",
+                                  stance=args.stance, start_offset_cm=args.start_offset_cm, start_yaw_deg=args.start_yaw_deg)
                 except Exception as exc:  # one broken crossing must not lose the others
                     row = error_row(prof, sid, direction, prof["expect"](sid, direction), str(exc).splitlines()[0])
                 rows.append(row)
