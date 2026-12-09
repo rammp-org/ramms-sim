@@ -30,6 +30,10 @@ public class Ramms : ModuleRules
 		// and IMU) its base topics (RammsRobotRtps.h).
 		PrivateDependencyModuleNames.AddRange(new string[] { "RammsCore", "RammsRtps", "DeveloperSettings" });
 
+		// The curb showcase (Showcase/): its game mode is ARammsRobotGameMode's, started at a station, and its controls
+		// are RammsControl's types.
+		PrivateDependencyModuleNames.AddRange(new string[] { "RammsMujocoSupport", "RammsControl" });
+
 		// Editor builds only: the robot pawn's tests build scratch Blueprints (FKismetEditorUtilities).
 		if (Target.bBuildEditor)
 		{

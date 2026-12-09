@@ -8,6 +8,7 @@ export default {
   getting_started: 'Getting started',
   features: 'Features',
   controls: 'Controls and input',
+  curb_showcase: 'Curb showcase',
   robot_pawn: 'Robot pawns and game modes',
   remote_and_scripting: 'Scripting and remote control',
   world_generation: 'World generation',

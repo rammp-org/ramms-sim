@@ -14,6 +14,7 @@ Robot software can run against it unchanged: the simulator publishes over RTPS w
 - [Getting started](getting_started.md): prerequisites for each platform, installation, building and packaging, settings, the automation tests and troubleshooting.
 - [Features](features.md): what each part of the simulator does, with the components to look for.
 - [Controls and input](controls.md): what each robot offers, keys and gamepad, the HUD, drive modes, curb and level assist, the stops, cameras and every control id.
+- [Curb showcase](curb_showcase.md): a map of nine stations for demoing curb crossings and level assist, by hand, as an unattended tour, or from its cameras.
 - [Robot pawns and game modes](robot_pawn.md): the robot pawns, the game modes and their maps, and choosing a robot at start.
 - [Scripting and remote control](remote_and_scripting.md): Python in the editor, the ramms-tools command-line tools, robot software over RTPS, Pixel Streaming and the MCP server.
 - [World generation](world_generation.md): presets, seeds, the ground-truth manifest and the example levels.
