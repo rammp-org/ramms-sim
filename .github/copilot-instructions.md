@@ -39,3 +39,4 @@ This file is a summary. The maintained guides, which win where they differ:
 - New plugin classes go in the plugin's `Public/` (exported with its `*_API` macro) or `Private/`; add dependencies to the module's `.Build.cs`.
 - Asset names: `BP_` Blueprints, `M_` materials, `DA_` data assets (such as `DA_RammsInput_RammpGen1`).
 - Large Marketplace content under `Content/Fab/` is mostly not committed: each user claims the free Fab packs.
+- `doc/` is also published on the RAMMP docs site at `/ramms/`. `doc/_meta.js` orders its sidebar. Link pages with relative `.md` links, never by the site's absolute URL. A relative link that resolves to nothing fails the site's link check and stops the whole site from deploying.

@@ -36,6 +36,7 @@ Unreal Engine 5.8 C++ simulation for robotic assistive mobility/manipulation: RA
 - Format C++ with the repo `.clang-format` (Epic C++ Coding Standard: tabs `UseTab: Always`, `ColumnLimit: 0`, `PointerAlignment: Left`, reflection macros treated as statement macros). Run `pre-commit install` once.
 - New plugin C++ classes go in the plugin's `Public/` (exported via `*_API`) or `Private/`; add deps to the module `.Build.cs`, then regenerate project files.
 - Prefer UE types/logging (`UE_LOG`, `TArray`, `FString`); do not introduce STL where an engine equivalent exists.
+- **`doc/` is published** on the RAMMP docs site at `/ramms/` (`rammp-org/rammp-org.github.io` composes it from `main` via its `sources.yml`, every six hours and on `.github/workflows/docs-dispatch.yml`). `doc/_meta.js` sets the sidebar order and titles; add a new page there. Link pages with relative `.md` links; a link leaving `doc/` becomes a GitHub link on the site. Never link the site by its absolute `https://rammp-org.github.io/` URL from `doc/`, and never leave a relative link that resolves to nothing: the site's link check fails on either, which stops the whole org site from deploying.
 
 ## When to ask
 - Changing the RMSS protocol, URDF naming/mapping, or any cross-process/wire format.
