@@ -6,16 +6,19 @@ mouse/keyboard/touch/gamepad all forward into the sim). Built on Unreal's
 with the GPU's hardware encoder and streams it to browsers; browser input
 streams back over the same connection.
 
-This is the practical how-to. Strategy, cluster deployment plans, and the
-debugging history live in [PIXEL_STREAMING_PLAN.md](PIXEL_STREAMING_PLAN.md).
+This is the practical how-to. Watching headless cluster instances is planned work in
+[Parallel simulation](PARALLEL_SIM_PLAN.md#live-viewing-of-cluster-instances). The operator
+interface, RammpUI, streams itself another way: see
+[RammpUI: the operator interface](#rammpui-the-operator-interface).
 
-Status by platform (2026-08-05):
+Status by platform (2026-12-09):
 
 | Platform | Status |
 |----------|--------|
-| Windows | **Validated end-to-end** (RTX / NVENC H264) |
-| macOS | Working (VideoToolbox); previously blocked by the toast bug — see [Hardening](#how-ramms-hardens-the-video-path) |
-| Linux | Expected working (Epic's daily-exercised container path); pending cluster bring-up (plan phase 2) |
+| Windows | **Checked end to end** 2026-08-05 (RTX, NVENC H264): view and drive, reconnects |
+| macOS | `-game` streaming confirmed 2026-08-19 with VP8 (`Scripts/ps_probe`). H264 through VideoToolbox was not confirmed. Packaged runs: see [Packaged-build gotchas](#packaged-build-gotchas-mac-test-campaign-2026-08-19) |
+| Linux | Not checked. Linux builds include Pixel Streaming, but no Linux run has been recorded |
+| LinuxArm64 | Not available: Pixel Streaming 2 has no LinuxArm64 build, so RAMMS leaves it out there |
 
 ## Architecture (30 seconds)
 
@@ -86,7 +89,8 @@ UE="/Users/Shared/Epic Games/UE_5.8"
 > UnrealEditor` stub fails with "Failed to find game directory"), and `-game`
 > logs go to `~/Library/Logs/Ramms/Ramms.log`, not the project's Saved dir.
 > The first `-game` boot compiles shaders for many minutes; later boots are
-> ~a minute.
+> ~a minute. If the video stays black on a Mac, add
+> `-PixelStreamingEncoderCodec=VP8`: the 2026-08-19 check streamed with VP8.
 
 **Linux (packaged build, headless):**
 
@@ -95,8 +99,10 @@ UE="/Users/Shared/Epic Games/UE_5.8"
   -PixelStreamingConnectionURL=ws://<signalling-host>:8888 -log
 ```
 
-`-RenderOffscreen` renders without a window — the cluster mode. (The
-`run_headless.sh` `RAMMS_PS_URL` hook lands with plan phase 2.)
+`-RenderOffscreen` renders without a window — the cluster mode. Not yet run on
+Linux. `Scripts/run_headless.sh` has no Pixel Streaming option of its own, but
+it passes extra arguments through:
+`Scripts/run_headless.sh Map_GraspTestURL 0 -PixelStreamingConnectionURL=ws://<signalling-host>:8888`.
 
 Successful connection shows in the sim log as
 `LogEpicRtcWebsocket: Websocket connection made to: ws://...`, and in the
@@ -109,8 +115,8 @@ producer` — see [Hardening](#how-ramms-hardens-the-video-path).
 Open **http://127.0.0.1:8080** and click into the page. Video streams out;
 mouse/keyboard/touch stream back in (WASD drives the chair). From other
 devices on the LAN use this machine's IP instead of `127.0.0.1`. More
-viewers = more tabs/devices pointed at the same URL (an SFU is only needed
-at scale — see the plan doc).
+viewers = more tabs/devices pointed at the same URL (see
+[Multiple viewers and demos](#multiple-viewers-and-demos)).
 
 The ⓘ button on the player page opens live session stats (codec, bitrate,
 RTT, resolution) — the first place to look when something seems off.
@@ -126,9 +132,23 @@ RTT, resolution) — the first place to look when something seems off.
 | `-PixelStreamingHudStats` | On-screen per-peer streaming stats in the sim |
 | `-PixelStreamingLogStats=true` | Per-second WebRTC stats to the log |
 
-Security defaults for shared/pipeline-watching pages: leave
-`-AllowPixelStreamingCommands` off and use the frontend's view-only /
-spectator configuration (see plan doc, use case A).
+Security defaults for shared or pipeline-watching pages: leave
+`-AllowPixelStreamingCommands` off, and give watch-only viewers a frontend
+with input turned off.
+
+## Multiple viewers and demos
+
+Each browser on the player page is its own WebRTC peer of the same streamer,
+so every extra tab or device gets the same view. For a booth or a demo you
+need a machine running the sim, the signalling server, and any number of
+screens, tablets or phones pointed at `http://<host>:8080`. Turn input off on
+the frontends of watch-only screens, so only one device drives.
+
+Beyond a handful of viewers, or on weak conference Wi-Fi, Epic's
+PixelStreamingInfrastructure includes an SFU (selective forwarding unit). It
+fans one stream out to many peers, with simulcast quality tiers for H264 and
+VP8. The SFU has not been set up or tested with RAMMS. There is no
+one-command booth kit (view-only frontend config, SFU and compose file) yet.
 
 ## How RAMMS hardens the video path
 
@@ -138,8 +158,8 @@ as the AssetGuideline "Missing Project Settings!" popup — alternates with
 the game viewport in the capture pipeline, forcing it to rebuild every frame.
 Result: signalling, input, and audio work but video stays **permanently
 black with zero errors logged**, on every platform. This bit both Mac and
-Windows dev runs of RAMMS before it was root-caused (full forensics in
-[PIXEL_STREAMING_PLAN.md](PIXEL_STREAMING_PLAN.md)).
+Windows dev runs of RAMMS before it was root-caused (see
+[Background](#background-why-the-video-went-black)).
 
 RAMMS therefore swaps the default streamer's video producer to the
 **viewport MediaCapture producer**, which captures only the scene viewport
@@ -184,7 +204,8 @@ the sim log shows the websocket connection.
 **No connection from other devices:** open TCP 8080/8888 on the host
 firewall; WebRTC media needs UDP reachability between browser and sim
 machine (on typical LANs this is direct; across networks a TURN relay may
-be needed — see plan doc, phase 2).
+be needed. For clusters that is an open question in
+[Parallel simulation](PARALLEL_SIM_PLAN.md#open-questions)).
 
 **NPCs T-posing in `-game` (historical):** unrelated to streaming — an anim
 graph node lived in an Editor-type module and broke crowd anim blueprints in
@@ -218,13 +239,78 @@ producer-side; note the engine does NOT retry capture after an error.
 
 - The Mac `-archive` output is a bare `.app` without staged content; run
   the real package from `Saved/StagedBuilds/Mac/Ramms.app`.
-- URLab's third-party dylibs (libzmq/mujoco/coacd) are **not staged** into
-  Mac packages — instant dyld abort on `libzmq.5.dylib`. The Linux
-  Build.cs branch stages its `.so` files via RuntimeDependencies; the Mac
-  branch needs the same treatment (patch TODO). Workaround: copy
-  `third_party/install/*/lib/*.dylib` into `Contents/MacOS/`.
+- URLab's third-party dylibs (libzmq/mujoco/coacd) were **not staged** into
+  Mac packages in that campaign: an instant dyld abort on `libzmq.5.dylib`.
+  Our URLab fork now adds them as runtime dependencies on Mac
+  (`URLab.Build.cs`, branch `ramms/v0.6.0-beta`, commit 41fd7cc,
+  2026-09-11). A Mac package has not been tested since. If the abort comes
+  back, copy `third_party/install/*/lib/*.dylib` into `Contents/MacOS/`.
 - Cooked Metal SM6 is hard-disabled on M1 chips (`MetalRHI`:
   `bSupportsSM6 = !AdapterName.Contains("M1")`, macOS 15+) and we cook
   SM6-only, so **packaged runs are impossible on M1 Macs** even windowed;
   the editor is unaffected. Do packaged validation on Linux/Windows (or an
   M2+ Mac).
+
+## RammpUI: the operator interface
+
+[RammpUI](https://github.com/rammp-org/rammp-ui), the operator interface on
+the chair's Jetson AGX Orin, does not use Pixel Streaming. Pixel Streaming 2
+cannot ship in a LinuxArm64 build:
+- its modules allow Win64, Linux (x86_64), Mac, Android and iOS only;
+- its WebRTC library, EpicRtc, ships no Linux aarch64 build, and its source
+  is not public;
+- its hardware encoders are the desktop NVENC/AMF paths, not the Jetson's.
+
+So RammpUI streams its own screen.
+- **Frames.** `rammpui-stream.sh` takes the frames RammpUI hands it over a
+  local link (`127.0.0.1:30040`), with or without a screen.
+- **Encode and send.** It encodes them with the Jetson's hardware H.264
+  encoder (`nvv4l2h264enc`) in GStreamer and sends them to each browser
+  through its own `webrtcbin`.
+- **Page and signalling** are served on port 8080.
+- **Control.** One viewer at a time can take control: fingers are applied as
+  touches, and mouse and scroll events as the mouse.
+
+How to run it: rammp-ui's
+[Streaming the UI to other devices](https://github.com/rammp-org/rammp-ui/blob/main/doc/jetson.md#streaming-the-ui-to-other-devices).
+
+| What | PR |
+|---|---|
+| The streamer: GStreamer, hardware H.264, viewer page, optional single-viewer control | rammp-org/rammp-ui#100 (2026-12-04) |
+| `/status` and the UI stream row in Settings › Connections | rammp-org/rammp-ui#101 |
+| Scrolling from the viewer | rammp-org/rammp-ui#102 |
+| Frames and input over a local link from inside RammpUI, also with no screen | rammp-org/rammp-ui#105 |
+| A phone's or tablet's fingers as touches (scroll, pinch) | rammp-org/rammp-ui#115 (2026-12-07) |
+
+A RammpUI on Windows does not enable Pixel Streaming 2 either
+(`RammpUI.uproject`). Independent caregiver or clinician sessions, as
+opposed to mirroring the driver's screen, have not been built.
+
+## Background: why the video went black
+
+Found 2026-08-05 on Windows and proven both ways. In `-game` launches of the
+editor binaries, the Fab CitySampleCrowd pack's AssetGuideline
+(`CitySampleCrowdAssetGuideline_VT_StaticLighting`) asks for
+`r.VirtualTextures=True`. This project sets it False on purpose, so the
+editor shows a persistent "Missing Project Settings!" toast: a second Slate
+window. UE 5.8's `FVideoProducerBackBuffer` pushes every Slate window's
+backbuffer. The 1146x161 toast then alternated with the 1280x720 viewport
+each frame, and `FVideoCapturer` took each alternation for a resolution
+change. It rebuilt the capture pipeline every frame: about five
+`PixelCaptureMediaCapture` objects destroyed per frame. The encoder's "no
+data yet" paths return success silently. The result: signalling, input and
+audio worked, the video stayed black, and nothing was logged. Minimizing the
+toast brought the video back within a second.
+
+The 2026-08-04 conclusion that Pixel Streaming did not work on a Mac was the
+same bug (confirmed 2026-08-19).
+
+- **The fix** is the viewport producer swap
+  ([How RAMMS hardens the video path](#how-ramms-hardens-the-video-path),
+  rammp-org/ramms-sim#34).
+- **Editor hygiene.** "Remove Guideline" on the toast strips the guideline
+  from your local copy of the pack, and "Dismiss" hides it for the session.
+  The pack is not in the repository, so each checkout has its own copy. Do
+  not flip `r.VirtualTextures` to quiet the toast.
+- **Upstream.** `FVideoProducerBackBuffer` needs a game-viewport window
+  filter. No report to Epic has been recorded.

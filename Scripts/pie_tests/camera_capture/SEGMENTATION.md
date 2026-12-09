@@ -5,8 +5,8 @@ pass (custom-depth stencil, see its README, "Segmentation") with RammsWorldGen's
 "Segmentation labels") and this project's class table (`Config/DefaultGame.ini`,
 `[/Script/CameraCapture.CameraCaptureSegmentationSettings]`: 149 fine classes rolling up to 29 coarse
 ones, pedestrians as `Person` (actors and the Mass visualizer's distant instances) and the robot as `Robot`).
-The pass needs `r.CustomDepth=3` (custom depth with stencil); the project leaves it at 1 and the capture
-raises it while segmentation is on.
+The pass needs `r.CustomDepth=3` (custom depth with stencil); the project sets it in
+`Config/DefaultEngine.ini` (the capture would raise it while segmentation is on if it were lower).
 
 ```
 segmentation_capture.py   the PIE run: a camera at the PlayerStart, colour + depth + class masks

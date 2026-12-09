@@ -15,7 +15,7 @@ namespace RammsPixelStreaming
 	 * notification toast) then forces the capture pipeline to rebuild every
 	 * frame and the stream stays black with no diagnostics. The viewport
 	 * MediaCapture producer captures only the scene viewport and is immune.
-	 * Details: doc/PIXEL_STREAMING_PLAN.md.
+	 * Details: doc/PIXEL_STREAMING.md, "Background: why the video went black".
 	 *
 	 * No-op in the editor, on platforms without Pixel Streaming, and when no
 	 * connection URL was given (no streaming intended).

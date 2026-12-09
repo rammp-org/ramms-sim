@@ -514,7 +514,8 @@ global illumination. Key settings in `Config/DefaultEngine.ini`:
   maps) spawns the robot named by `?Robot=` on the map URL, `-RammsRobot=` or
   `ramms.Robot`, else the level's default, else `DefaultRobotId`
   (`rammp_gen1`) under `[/Script/RammsCore.RammsRobotSettings]` in
-  `Config/DefaultGame.ini`
+  `Config/DefaultGame.ini`; see
+  [Robot pawns and game modes](robot_pawn.md#game-modes-and-robot-selection)
 - **Splitscreen:** Enabled (2-player horizontal, 3-player top-favored)
 
 ### RTPS

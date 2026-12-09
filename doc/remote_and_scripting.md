@@ -236,8 +236,14 @@ The real robots use domain 0, which the plugin warns about by default (`DomainZe
 View and drive the sim from any web browser — desktop, tablet, or phone —
 with no client install. Built on Unreal's Pixel Streaming 2 plugin (WebRTC):
 the sim hardware-encodes its viewport and streams it out; browser
-mouse/keyboard/touch input streams back in. Works for local dev sessions,
-watching headless cluster instances live, and multi-viewer demo setups.
+mouse/keyboard/touch input streams back in. It works for local dev sessions
+and multi-viewer demos. Watching headless cluster instances with it is planned
+([Parallel simulation](PARALLEL_SIM_PLAN.md#live-viewing-of-cluster-instances)).
+
+This is for the simulator. RammpUI, the operator interface on the chair's
+Jetson, does not use Pixel Streaming, which has no LinuxArm64 build: it
+streams its own screen to browsers with GStreamer and the Jetson's hardware
+encoder ([RammpUI: the operator interface](PIXEL_STREAMING.md#rammpui-the-operator-interface)).
 
 Quick start (two processes + a browser):
 
@@ -264,9 +270,8 @@ streamer to a viewport-only capture producer — stock UE 5.8 captures every
 window and goes silently black if e.g. a notification toast is open).
 
 See **[PIXEL_STREAMING.md](PIXEL_STREAMING.md)** for macOS/Linux
-launch commands, flags, architecture, and troubleshooting, and
-[PIXEL_STREAMING_PLAN.md](PIXEL_STREAMING_PLAN.md) for the cluster /
-remote-HMI / demo roadmap.
+launch commands, flags, architecture, troubleshooting, and multiple viewers
+and demos.
 
 ## MCP Server (AI assistants in the editor)
 

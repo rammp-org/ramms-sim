@@ -32,6 +32,22 @@ Complete simulation of the RAMMP Gen1 powered wheelchair base:
 **Components:** `URammsDifferentialDriveController`, `URammpGen1ControllerComponent`,
 `URammsDifferentialDriveLibrary`
 
+RAMMP Gen1 also runs on MuJoCo from its own MJCF (`BP_RammpGen1PoweredFront_Ramms`,
+`mujoco/rammp_gen1`), with the seat, its occupant and the Gen3 arm. That pawn adds:
+- **Curb crossings**: the `curb` drive mode climbs and descends a curb under the
+  rider's stick, in the real robot's rolling sequence or stop-and-step, with curb
+  assist starting a crossing as the robot drives up to a curb
+  (`URammsRammpGen1CurbController`; public maps in `/Game/Maps/Curb`).
+- **Level assist**: the lifts keep the rider level on sloping ground
+  (`URammsLevelAssistComponent`; maps in `/Game/Maps/Level`).
+- **The three stops**: the normal stop, the emergency stop and a simulated power
+  loss, on every robot with a robot base.
+
+Driving all of this, and the drive modes (differential, holonomic on bases that
+have omni wheels, low-level), is in [Controls and input](controls.md); which robot
+starts in a level, and how to pick another, in
+[Robot pawns and game modes](robot_pawn.md).
+
 ## Kinova Gen 3 Manipulator
 
 Physics-based 7-DOF Kinova Gen3 with a Robotiq 2F-85 gripper (the skeletal mesh
@@ -58,8 +74,9 @@ linkage controller then commands motors by id. The same controllers run on:
 
 - **Chaos** skeletal bodies (the default `BP_RammpGen1_Ramms`), with async physics
   at a fixed 10 ms step, constraint-motor brakes and slope holding.
-- **MuJoCo** through URLab (`BP_RammpGen1_Mujoco`, `BP_Gen3_Mujoco`), with MJCF
-  import, 40+ sensors and record/replay.
+- **MuJoCo** through URLab (`BP_RammpGen1PoweredFront_Ramms`, RAMMP Gen1 on its
+  own MJCF; `BP_Gen3_Mujoco`; and the Chaos chair with a MuJoCo arm,
+  `BP_RammpGen1_Mujoco`), with MJCF import, 40+ sensors and record/replay.
 - **Newton** (experimental): URLab's MuJoCo data model stepped by an
   out-of-process [Newton](https://github.com/newton-physics/newton) worker on
   NVIDIA Warp (`BP_Kinova_Gen3_Newton`).
@@ -77,10 +94,15 @@ the same controller on both engines
 
 <p align="center"><img src="images/chaos_backend/simready_showroom_mujoco_vs_chaos.webp" width="820" alt="Ten articulated SimReady assets opening and closing their doors, drawers and lids, on MuJoCo (left) and Chaos (right)"></p>
 
-See [base_component_controls.md](base_component_controls.md),
-[mujoco_sim_roadmap.md](mujoco_sim_roadmap.md),
-[robot_pawn.md](robot_pawn.md),
-[chaos_physics_backend_plan.md](chaos_physics_backend_plan.md) and the
+Not every robot feature runs on every engine yet: curb crossings, the stops'
+physics-rate holds and level assist are checked on MuJoCo only. The
+[Engine support](chaos_physics_backend_plan.md#engine-support) table says which run
+where.
+
+See [Robot base component: design](base_component_controls.md),
+[Robot pawns and game modes](robot_pawn.md),
+[Chaos physics backend](chaos_physics_backend_plan.md),
+[MuJoCo simulation: open work](mujoco_sim_roadmap.md) and the
 [RammsMujocoSupport README](https://github.com/rammp-org/ramms-mujoco-support#readme).
 
 ## Accessible Van with Ramp
@@ -227,8 +249,10 @@ arbitration, so nothing hard-codes a key map or a motor name:
 - **Remote clients**: ramms-tools over the Remote Control API, the MCP toolset,
   and Pixel Streaming.
 
-See [base_component_controls.md](base_component_controls.md) and
-[ui_input_refactor_plan.md](ui_input_refactor_plan.md).
+Keys, gamepad, the HUD, drive modes, curb and level assist, the stops and every
+control id: [Controls and input](controls.md). How it was designed:
+[UI panels and input](ui_input_refactor_plan.md) and
+[Holonomic drive and the position pad](holonomic_drive_and_position_pad.md).
 
 ## Pedestrian Crowds
 
@@ -289,6 +313,12 @@ generate --preset PRE_Downtown --seed 42`, `ramms-worldgen manifest --issues`,
 `ramms-worldgen batch --preset PRE_Park --seeds 1-50 --out data/park`).
 See [world_generation.md](world_generation.md) and the
 [RammsWorldGen README](https://github.com/rammp-org/ramms-worldgen#readme).
+
+A generated world runs on MuJoCo too: on a MuJoCo level its surfaces, curbs, ramps
+and props are exported exactly as MuJoCo world geoms (boxes, convex hulls and height
+fields), so a curb face stays a vertical step and each surface keeps its friction
+([design](worldgen_mujoco_export.md), and the RammsMujocoSupport README's
+[Generated worlds in MuJoCo](https://github.com/rammp-org/ramms-mujoco-support#generated-worlds-in-mujoco)).
 
 On the SimReady palette, articulated assets (cabinets, chests of drawers, ranges,
 vanities, washers, bins) are placed as URLab articulations whose doors and

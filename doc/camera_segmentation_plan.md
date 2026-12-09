@@ -1,108 +1,40 @@
-# Semantic class channel for CameraCapture — plan (built 2026-10-28)
+# Camera segmentation: class masks in CameraCapture
 
-> **Status: built**, with the differences below; see
-> `Scripts/pie_tests/camera_capture/SEGMENTATION.md`, CameraCapture's README ("Segmentation") and
-> RammsWorldGen's README ("Segmentation labels").
->
-> - The class mask is its own capture (lighting off, `M_SegStencil` reading the stencil into a float
->   target), not the motion pass's spare channel, so `M_DmvCapture` was left alone and the mask is on the
->   colour grid.
-> - `r.CustomDepth` stays at 1 in the project; the capture raises it to 3 while segmentation is on.
-> - Labels are `seg:<Class>` tags (RammsWorldGen writes them on generated worlds) plus actor-class rules;
->   the class table is `Config/DefaultGame.ini`; masks are 8-bit PNGs with the table beside them; the
->   camera capture panel shows fine and coarse class views (`M_SegmentationColormap`).
-> - Not done yet: the RMSS wire channel, and instance ids (planned from the class mask plus depth matched
->   against instance bounds, not from a material pass).
+**Status (2026-12-09): built, except instance ids.** A per-camera semantic class mask beside colour, depth and motion landed 2026-10-28; the RMSS mask stream landed 2026-11-15. The living references are CameraCapture's README, [Segmentation](https://github.com/finger563/unreal-camera-capture#segmentation), RammsWorldGen's README, [Segmentation labels](https://github.com/rammp-org/ramms-worldgen#segmentation-labels), [SEGMENTATION.md](../Scripts/pie_tests/camera_capture/SEGMENTATION.md) (the PIE run and its results) and, for the stream, [remote_and_scripting.md](remote_and_scripting.md#ramms-tools-remote-control-api).
 
-Recorded 2026-10-07. The plan as written then: Depth and motion are already
-decoupled (CameraCapture `feat/decouple-depth-and-motion`); this is the third
-plane.
+## Decisions
 
-## Shape
+- **Its own capture, not a spare channel of the motion pass.** The plan of 2026-10-07 put the class id in the B channel of `M_DmvCapture`, which cannot be edited safely (below). Instead each camera has a second, unlit capture whose `M_SegStencil` writes the custom-depth stencil to R and 1 to G (a frame where the material did not run is dropped) into an `RTF_RGBA16f` target, exact for 0 to 255. One cheap render per camera; the mask is on the colour grid.
+- **Labels are tags**: component tag `seg:<Class>`, else the actor's, else the first matching `ActorClassRules` entry, else `UntaggedClass`; otherwise 0, unlabelled. RammsWorldGen tags what it generates and does not depend on CameraCapture.
+- **The class table is project config** (`Config/DefaultGame.ini`, `[/Script/CameraCapture.CameraCaptureSegmentationSettings]`): 149 fine classes with pinned values, rolling up to 29 coarse ones, so masks from different runs agree.
+- **Exact values**: 8-bit PNG masks with `segmentation_classes.csv` / `.json` beside them, not float EXR. Nearest neighbour everywhere (render target, resampling, the RMSS sink), because interpolating a label invents classes; one colour per class in the UI (`M_SegmentationColormap`), never a ramp, because classes have no order.
+- **The stream uses existing RMSS types**: `FrameData` (0x11), `fmt` `mono8`, channel C+300, `mask/<name>`, the table in the metadata (`classes`, `reserved`, `NumSegmentIDs`). The plan expected a `VERSION` bump; none was needed.
+- **Custom depth with stencil** (`r.CustomDepth=3`): the subsystem raises it while segmentation is on. Since 2026-10-30 `Config/DefaultEngine.ini` sets it for the whole project (it came in with the UI branch), so in RAMMS it is always on.
+- **Shared stencil**: while segmentation is on, every primitive renders custom depth with its class value, overwriting other stencils until it turns off; values in `ReservedStencilValues` are never handed out or overwritten.
 
-The motion pass writes velocity to its render target and has a spare channel.
-A semantic class id read from the custom depth stencil goes in B, so the pass
-produces motion and labels for one render. Instance ids are explicitly out of
-scope — see "Why not instance ids".
+## Editing M_DmvCapture
 
-## Blockers, in dependency order
+Edit it in the material editor only. Three scripted attempts to move the velocity between channels produced structurally identical graphs that returned scene colour: `SceneTexture:Velocity` is valid at one point in the post-process stack, and a duplicate does not inherit whatever makes it valid there. **Acceptance test for any change:** a static camera must read `|velocity|` near 0. On 2026-10-07 the material gave 0.00031 static and 0.01264 rotating at 60 deg/s, uncorrelated with luminance; every broken variant gave 0.48 static, correlating +0.9 with luminance (it was showing the picture).
 
-### 1. `r.CustomDepth=3`, a renderer setting
+## Why not instance ids (yet)
 
-`Config/DefaultEngine.ini` has no `CustomDepth` entry, so the engine default
-applies: custom depth **without** stencil. `PPI_CustomStencil` reads zero until
-this is "Enabled with Stencil".
+A post-process material is a full-screen pass with no primitive being shaded, so `PerInstanceCustomData` and `CustomPrimitiveData` mean nothing in it. More than 255 ids would need a material function in every mesh's material, or a pass overriding materials scene-wide. The planned route is the class mask plus the depth plane, matched against each instance's bounds.
 
-Two consequences beyond enabling the feature:
+## What landed
 
-- It costs an extra depth pass over every primitive that opts in.
-- **It activates an existing code path.** `RammsCameraProjectorComponent` already
-  calls `SetRenderCustomDepth` / `SetCustomDepthStencilValue`, with
-  `PGMCustomStencilValue` defaulting to 1. That code is inert today because the
-  setting is off. Turning it on changes the behaviour of a shipped feature, so
-  that is a change to test, not a side effect to accept quietly.
+| Item | Where | PR |
+|---|---|---|
+| Segmentation pass, class table, tag labels, PNG masks | CameraCapture `UCameraCaptureSegmentationSubsystem`, `M_SegStencil` | finger563/unreal-camera-capture#15 |
+| Labels on generated worlds | RammsWorldGen `URammsSegmentationLabels` | rammp-org/ramms-worldgen#5 |
+| RAMMS class table, PIE run | `Config/DefaultGame.ini`, `Scripts/pie_tests/camera_capture/` | rammp-org/ramms-sim#94 |
+| Classes and Coarse views in the camera capture panel | RammsUI | rammp-org/ramms-ui#43 |
+| Mask over RMSS (`bStreamSegmentation`), sensor rigs, client | RammsStreaming, RammsCore, ramms-tools | rammp-org/ramms-streaming#7, rammp-org/ramms-core#62, rammp-org/ramms-tools#16 |
+| Received masks sampled nearest, drawn only where there is a mask | RammsStreaming, RammsUI | rammp-org/ramms-streaming#11, rammp-org/ramms-ui#69 |
 
-CLAUDE.md gates renderer and `Config/*.ini` changes behind asking, and the ToF /
-Sonar TLAS and Lumen want a before/after check.
+## Left open
 
-### 2. Nothing assigns stencil values
-
-This is the bulk of the work and none of it is in CameraCapture.
-
-- A class → id convention. What is 1? What is 7? Where does that table live so
-  that a consumer of the files can read it back?
-- A mechanism that applies it: every primitive to be labelled needs
-  `SetRenderCustomDepth(true)` and a stencil value, at BeginPlay and on spawn.
-- Coverage decisions for skeletal meshes, instanced static meshes, foliage and
-  landscape.
-- A defined value for "unlabelled". Stencil 0 is what anything opted out
-  returns, so 0 cannot also mean a real class.
-- **Range coordination.** There are 255 slots and the projector is already using
-  them. Mostly a RammpUI concern rather than this project's, but a shared
-  reserved range avoids the two features silently overwriting each other where
-  they do meet.
-
-### 3. The capture material, by hand
-
-`M_DmvCapture` needs `PPI_CustomStencil` into B. It must be edited in the
-material editor, not from a script: three scripted attempts to move the velocity
-between channels produced structurally identical graphs that returned scene
-colour where velocity belongs. `SceneTexture:Velocity` is only valid at one
-point in the post-process stack and a duplicate does not inherit whatever makes
-it valid there.
-
-**Acceptance test for any change to that material:** a STATIC camera must read
-`|velocity| ~0`. The current material gives 0.00031 static and 0.01264 while
-rotating at 60 deg/s, uncorrelated with scene luminance. Every broken variant
-gave 0.48 static, correlating +0.9 with luminance — it was showing the picture.
-
-## The rest, once labels exist
-
-- **Capture**: a segmentation plane on `FCaptureData`. It shares the motion
-  pass, so it inherits the motion grid and needs no geometry of its own — but
-  that grid is already distinct from both colour and depth.
-- **Resampling**: nearest neighbour, always. Interpolating a label is worse than
-  interpolating depth: it invents classes that were never in the scene.
-- **Serialisation**: EXR is float and a class id is an integer. Either write
-  float and require readers to round, or emit an 8-bit PNG where the value is
-  exact. The second is less convenient and harder to get wrong.
-- **Metadata**: `segmentation_width`/`height`, the unlabelled value, and the
-  class → name table. Without the table a consumer cannot tell what 7 means.
-- **Wire**: an RMSS channel, `VERSION` bump, source and sink together. External
-  Python clients on 30030 live outside this repo and have to land alongside.
-- **UI**: a fourth step in the panel's channel cycle. `M_MaskColormap` already
-  exists in RammsUI with `DataTexture`, `MaskScale` and class/index parameters,
-  and a discrete palette is what labels want — a continuous ramp would imply an
-  ordering between classes that does not exist.
-- **Tests**: assign known stencil values to known actors, assert the captured
-  ids land on the right pixels, and assert no id appears that was never
-  assigned. That last one is the nearest-neighbour check.
-
-## Why not instance ids
-
-A post-process material runs as a full-screen pass with no primitive being
-shaded, so `PerInstanceCustomData` and `CustomPrimitiveData` have no meaning in
-it. It can read scene textures and nothing per-object. More than 255 distinct
-ids therefore needs either a shared material function in every mesh's material
-or a dedicated pass that overrides materials scene-wide. Both are a larger
-decision than this plane.
+- Instance ids: not started.
+- Stencil coordination: the project reserves no values. RammsUI's `URammsCameraProjectorComponent` defaults to `TargetStencilValue` 200 and `PGMCustomStencilValue` 1, and 1 is the `Person` class.
+- No rendered automation test (known stencils on known actors land on their pixels; no unassigned value appears). Today: `CameraCapture.Segmentation.*`, `Ramms.Sensing.Streams.Conventions` and the manual PIE run.
+- Glass and water take the class of what is behind them.
+- The ToF/Sonar and Lumen before/after check the plan asked for with custom depth on is not recorded.

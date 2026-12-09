@@ -8,8 +8,9 @@ The lift-drive assets live in the optional `RammsPrivateAssets` plugin
 restart the editor); the MuJoCo builders/tests need it, the Chaos chair test
 doesn't. `move_private_assets.py` is the one-shot migration that put them there.
 
-- `make_assets.py` — creates the motor / 5-bar DataTables under
-  `/Game/Robots/Data`, adds `RobotBase` to `BP_RammpGen1_Ramms`, and builds
+- `make_assets.py` — creates the motor / 5-bar DataTables (RAMMP Gen1's under
+  `/Game/Robots/Data`, the lift-drive ones in the private plugin), adds
+  `RobotBase` to `BP_RammpGen1_Ramms`, and builds
   `BP_LiftDriveLinkage_Ramms` (child of the imported articulation) with the
   base, diff-drive and both centre 5-bar controllers. Idempotent.
 - `make_input_assets.py` — authors the Enhanced Input assets under

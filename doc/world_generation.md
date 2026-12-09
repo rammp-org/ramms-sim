@@ -171,5 +171,5 @@ Streets are axis-aligned grids; buildings are shells the robot does not
 enter; indoor and outdoor are separate presets; grades change only at street
 lines, curb ramps and the site's banks (no vertical curves or grade breaks
 part way along a block); generated geometry reaches MuJoCo through the exact
-export (`RammsMujocoSupport`, [worldgen_mujoco_export.md](worldgen_mujoco_export.md))
+export (RammsMujocoSupport's README, [Generated worlds in MuJoCo](https://github.com/rammp-org/ramms-mujoco-support#generated-worlds-in-mujoco))
 but not Newton; pedestrians and traffic come from `RammsCrowd`, not the generator.

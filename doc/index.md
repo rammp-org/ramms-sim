@@ -13,11 +13,16 @@ Robot software can run against it unchanged: the simulator publishes over RTPS w
 - [Setup by platform](setup/index.md): step-by-step setup on [Windows](setup/windows.md), [macOS](setup/macos.md) and [Linux](setup/linux.md), from installing the engine (and, on Linux, its Fab plugin) to the project open with its Fab content.
 - [Getting started](getting_started.md): prerequisites for each platform, installation, building and packaging, settings, the automation tests and troubleshooting.
 - [Features](features.md): what each part of the simulator does, with the components to look for.
+- [Controls and input](controls.md): what each robot offers, keys and gamepad, the HUD, drive modes, curb and level assist, the stops, cameras and every control id.
+- [Robot pawns and game modes](robot_pawn.md): the robot pawns, the game modes and their maps, and choosing a robot at start.
 - [Scripting and remote control](remote_and_scripting.md): Python in the editor, the ramms-tools command-line tools, robot software over RTPS, Pixel Streaming and the MCP server.
 - [World generation](world_generation.md): presets, seeds, the ground-truth manifest and the example levels.
 - [Pixel Streaming](PIXEL_STREAMING.md): viewing and driving the simulator from a browser.
 
-The design notes and plans after these record how parts of the simulator were designed and what is planned next.
+## Plans and design records
+
+- [Open work](open_work.md): everything planned or left open, in one list, with where each item's detail is. The plans with most still to do are [MuJoCo simulation](mujoco_sim_roadmap.md) and [Parallel simulation](PARALLEL_SIM_PLAN.md).
+- The design records after them describe built work: how and why it was designed, what landed, and what was left open.
 
 ## Source
 
