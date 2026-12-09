@@ -50,7 +50,7 @@ results, compared with MuJoCo on the same commands:
 
 | model | what the spike ran | Chaos against MuJoCo |
 |---|---|---|
-| Lift-drive base (RAMMP Gen2, private): a linkage base with closed loops | settle, stance changes, then drive on equal wheel torques | **Stances:** close to MuJoCo's chassis heights and tilt once the drive-force limit was calibrated (gotcha 5). **Driving:** much larger heading drift than MuJoCo (fixed in Phase 1). The figures are in the private plugin's README |
+| Lift-drive base (RAMMP Gen2, private): a linkage base with closed loops | settle, stance changes, then drive on equal wheel torques | measured; the results are in the private plugin's README |
 | SimReady refrigerator: 2 hinged doors, 3 drawers | push every joint open for 0.5 s, then coast | Doors and drawers swing and slide within their ranges. Joint damping is not applied yet (gotcha 7), so drawers run to their stops |
 | SimReady microwave: door, turntable, roller ring, sprung button | same | Door stops at its limit; the turntable spins freely; the button's spring is not applied yet (gotcha 7) |
 | Kinova Gen3 + Robotiq 2F-85: 15 hinges, tendon gripper with 2 loops | joint-space moves, then a grasp-and-tip | **Arm:** 0.01–0.08 rad RMS, over two runs. **Gripper:** closes, loops hold to under 0.04 mm. **Grasp:** held in MuJoCo (1.6 mm slip), dropped by Chaos in 4 of 4 runs |
@@ -65,7 +65,7 @@ and springs; and grasping. Grasping gets an assist rather than fidelity work.
 | Path | Body | Actuation backend | Used by |
 |---|---|---|---|
 | Skeletal Chaos | one skeletal mesh simulating a hand-authored physics asset; the URDF importer (`Plugins/RammsCore/Content/Python/urdf/`) writes its limits, masses and inertia | `FRammsChaosActuationBackend` (RammsCore) | `BP_RammpGen1_Ramms`, the RAMMP Gen1 chair: the default pawn of `BP_RammpGen1GameMode` |
-| Skeletal Chaos base, MuJoCo arm | the same chair, with the Gen3 + 2F-85 as a URLab articulation on its mount | `FRammsChaosActuationBackend` for the base; the arm through `URammsMjEndEffectorController` | `BP_RammpGen1_Mujoco` |
+| Skeletal Chaos base, MuJoCo arm | the same chair, with the Gen3 + 2F-85 as a URLab articulation on its mount | meant to be `FRammsChaosActuationBackend` for the base (`Backend = Chaos`), but by a reading of the code the Chaos articulation backend takes the child arm instead ([Robot base component](base_component_controls.md#the-three-backends)); the arm through `URammsMjEndEffectorController` | `BP_RammpGen1_Mujoco` |
 | URLab articulation on MuJoCo | the MJCF, compiled and stepped by URLab | `FRammsMujocoActuationBackend` (RammsMujocoSupport) | `BP_RammpGen1PoweredFront_Ramms` (RAMMP Gen1 from `mujoco/rammp_gen1`), the RAMMP Gen2 pawns (private), the Gen3, the SimReady objects |
 | URLab articulation on Chaos | Chaos bodies and constraints built from the compiled `mjModel` by `URammsChaosArticulationComponent` | `FRammsChaosArticulationBackend` (RammsMujocoSupport) | any articulation above, on a Chaos level or with `Backend = Chaos`. Measured with the SimReady objects, the Gen3 and the lift-drive base; not yet run with RAMMP Gen1 |
 
@@ -97,15 +97,16 @@ checked it on that engine.
 | Curb crossing (`URammsRammpGen1CurbController`, `URammsCurbNegotiationController`) | yes: RAMMP Gen1 on the public curb maps, and Gen2 | not run. Where the backend cannot report ground support, the controllers fall back to geometric checks (for example `URammsRammpGen1CurbController::DriveWheelsLoaded`) | not fitted |
 | The stops: normal, emergency, simulated power loss | yes, held in the backend every physics step (`SetMotorStops`), with MuJoCo's noslip pass while the stop brakes are closed | not run. The backend has no `SetMotorStops`, so the robot base carries a stop out with `SetCommand`, `SetMotorBrake` and `ReleaseMotor` once a tick | yes, through the same fallback; checked by `Scripts/pie_tests/base_component/chaos_safety.py` |
 | Level assist (`URammsLevelAssistComponent`) | yes: RAMMP Gen1 and Gen2 | not run; it reads ground support for the legs' loads where the backend has it | not fitted |
-| Velocity servo (`SetMotorVelocityServo`: the drive's speed loop at the physics rate) | yes | no: the caller closes its loop once a game tick. `SetMotorVelocityCommand` uses `SetVelocityDrive` (the joint's implicit velocity drive plus a physics-rate integral) | no: the loop closes once a game tick (the chair's differential drive runs velocity control at Kp 3 / Ki 6) |
+| Velocity servo (`SetMotorVelocityServo`: the drive's speed loop at the physics rate) | yes | no. `SetMotorVelocityCommand` uses `SetVelocityDrive`: on a single-joint wheel, the joint's implicit velocity drive with its integral updated once a game frame; only a tendon or reversed motor runs the whole loop in the physics-rate callback | no: the loop closes once a game tick (the chair's differential drive runs velocity control at Kp 3 / Ki 6) |
 | Ground support (`GetGroundSupport`: per-wheel loads, mass and centre of mass) | yes | no | no |
 | Brakes (`SetMotorBrake`) | yes, rated by the motor's `BrakeTorque` | yes: the joint constraint holds the joint, up to the motor's torque | yes |
 | Physics IMU (`URammsPhysicsImuSubsystem`) | yes: MuJoCo body state every step | yes: the Chaos body that carries the URLab body | yes: Chaos rigid-body state every step |
 | URLab sensors, recording, ZMQ bridge | yes | no: a Chaos level removes the `AAMjManager` (Phase 5) | n/a |
 
-The MuJoCo-only backend features also include per-direction torque limits, physics-rate position profiles,
-the leg follow of a wheel's speed loop, brake load and `GetTransformTime`. Each needs a Chaos version, or a
-documented "MuJoCo only", before a robot that uses it is run on Chaos.
+The backend features MuJoCo has and Chaos does not, in full: the velocity servo, the stops held at the
+physics rate, per-direction torque limits, physics-rate position profiles, ground support, motor effort
+readback (`GetMotorEffort`), brake load, the leg follow of a wheel's speed loop and `GetTransformTime`.
+Each needs a Chaos version, or a documented "MuJoCo only", before a robot that uses it is run on Chaos.
 
 ## What Chaos offers (UE 5.8, from the engine headers)
 
@@ -194,8 +195,9 @@ its results are in the private plugin's README.
 
 The gains are MuJoCo's, copied 1:1, and Chaos runs at 100 Hz against MuJoCo's 500 Hz. Runs vary
 because the spike sets targets and reads angles on the game thread against async physics. The
-remaining 0.05–0.09 rad steady-state offsets on joints 4 and 6 were the first tuning item; Phase 2's
-solver settings addressed most of it.
+remaining 0.05–0.09 rad steady-state offsets on joints 4 and 6 were the first tuning item. Phase 2's
+solver settings cut the shoulder's gravity sag ([below](#phase-2-robots-through-their-own-controllers));
+the tracking offsets have not been measured again.
 
 **Gripper.** It closes, and its loops hold. Its passive second degree of freedom lands on either branch
 from run to run: in run 2 the left finger matched MuJoCo's closed pose and the right one did not.
@@ -231,9 +233,10 @@ level.
 4. **Asymmetric hinge limits need `AngularRotationOffset`,** and every target then has mid-range
    subtracted. Without that, the gripper's drivers rested at 0.4 rad and its linkage folded into the
    other branch.
-5. **Drive max force does not carry over 1:1.** With the MJCF's force limit converted as is, the lift-drive
-   base's stance servos did not move at all, although MuJoCo holds the stances well inside that limit. ×10
-   was enough, and so was unlimited. The cause was the solver, not the limit ([Phase 2](#phase-2-robots-through-their-own-controllers)).
+5. **Drive max force does not carry over 1:1.** With the MJCF's force limit converted as is, a linkage
+   base's stance servos did not move on Chaos, although MuJoCo held the stances inside that limit
+   (measured on the private lift-drive base). ×10 was enough, and so was unlimited. The cause was the
+   solver, not the limit ([Phase 2](#phase-2-robots-through-their-own-controllers)).
 6. **Slides:**
    - The three linear axes share one limit size, so lock Y and Z before sizing X; otherwise the slide is
      locked.
@@ -251,8 +254,8 @@ level.
 ## Gaps and risks (as of the spike, with their status)
 
 1. **Grasp fidelity.** Decided: an assist, not fidelity work. Not built (Phase 3).
-2. **Mass ratios.** The lift-drive base's heavy chassis on light links was fine. A model with omni-wheel
-   rollers as bodies, many light bodies on many hinges, is the stress case. The levers are mass
+2. **Mass ratios.** A heavy chassis on light links has run (the private lift-drive base). A model with
+   omni-wheel rollers as bodies, many light bodies on many hinges, is the stress case. The levers are mass
    conditioning, projection, mass and inertia floors, or collapsing rollers into a friction-anisotropic
    wheel. Not tried.
 3. **MJCF features with no Chaos equivalent:**
@@ -283,7 +286,7 @@ the mapping it applies.
 | | Result |
 |---|---|
 | SimReady fridge and microwave | doors, drawers, turntable and the sprung release button agree with MuJoCo to within ~10 % in travel. Damping and springs now work, through the callback. Doors stop at their limit rather than bouncing |
-| Lift-drive base | stances and driving close to MuJoCo's. The spike's heading drift came from friction, inertia and damping, and went with per-body MJCF friction (combined by max) with no restitution, the MJCF inertia and physics-rate wheel damping. The figures are in the private plugin's README |
+| Lift-drive base (private) | measured; the results are in the private plugin's README. The spike's heading drift came from friction, inertia and damping, so the builder uses per-body MJCF friction (combined by max) with no restitution, the MJCF inertia and physics-rate wheel damping |
 | Gen3 arm | joint tracking as in the spike (0.01–0.09 rad RMS). Large keyframe moves overshoot (3.33 against 3.14 rad); Phase 2's solver settings removed the overshoot |
 
 ## Phase 2: robots through their own controllers
@@ -319,11 +322,11 @@ The defaults are now `SolverPositionIterations` 64, `SolverVelocityIterations` 8
 which was 10 in Phase 1). With these defaults:
 - the arm reaches its keyframes without the Phase 1 overshoot;
 - the fridge doors open within 5 % of MuJoCo's travel;
-- the lift-drive base's drive with all its wheels down, which Phase 1 got badly wrong, covers MuJoCo's distance and holds its heading better.
+- the lift-drive base was measured again (results in the private plugin's README).
 
 **Also fixed on the way:**
-- **Self-collision.** When MuJoCo's rules leave no pair of parts that can collide (the usual robot MJCF: contype 1, conaffinity 0), the parts ignore each other on the RobotSelf channel, instead of getting a collision-only constraint per pair. With stiff drives, those per-pair constraints spun the lift-drive base in place.
-- **URLab's components get no collision on Chaos.** Moving their query shapes every frame cost most of the lift-drive base's frame time.
+- **Self-collision.** When MuJoCo's rules leave no pair of parts that can collide (the usual robot MJCF: contype 1, conaffinity 0), the parts ignore each other on the RobotSelf channel, instead of getting a collision-only constraint per pair. With stiff drives, those per-pair constraints spun a robot in place.
+- **URLab's components get no collision on Chaos.** Moving their query shapes every frame cost most of a robot's frame time.
 
 `Backend = Chaos` on the robot base component then switched a URLab robot's articulation to Chaos (decision
 5). A robot with no articulation still falls back to the skeletal backend.
@@ -335,7 +338,7 @@ which was 10 in Phase 1). With these defaults:
 [Choosing the engine per level](https://github.com/rammp-org/ramms-mujoco-support#choosing-the-engine-per-level)
 describes each mode. It was checked on:
 - a scratch Chaos level;
-- the lift-drive base's test level (Phase 2's figures unchanged on Chaos; the base stands on MuJoCo);
+- the private lift-drive base's test level;
 - the SimReady showroom;
 - a generated home.
 
@@ -402,8 +405,9 @@ puppet-style, so URLab's sensors, recording and bridge report the Chaos robot. A
 
 ### Left open
 
-- **Chaos versions of the backend features added on MuJoCo after 2026-10-28** ([Engine support](#engine-support)): the velocity servo, the stops held in the backend, torque limits, physics-rate position profiles, ground support, brake load, leg follow.
-- **Contact and scrub.** Turning and straight-line speed differ from MuJoCo on the lift-drive base; this has not been revisited since 2026-10-28.
+- **Chaos versions of the backend features added on MuJoCo after 2026-10-28** (the list under [Engine support](#engine-support)): the velocity servo, the stops held at the physics rate, per-direction torque limits, physics-rate position profiles, ground support, motor effort readback, brake load, leg follow, `GetTransformTime`.
+- **Contact and scrub.** A wheeled base turns and drives straight at different speeds on Chaos and MuJoCo (measured on the private lift-drive base); not revisited since 2026-10-28.
+- **`BP_RammpGen1_Mujoco` with `Backend = Chaos`** most likely drives its child arm instead of the chair (see the physics paths table); to check in PIE.
 - **Linkage end stops.** A linkage's top-of-range stop is soft on MuJoCo and hard on Chaos.
 - **Untested:** ball joints and welds between moving bodies, and `<velocity>` actuators; no model in the repository uses them.
 - **SimReady.**

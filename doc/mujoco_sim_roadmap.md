@@ -2,7 +2,7 @@
 
 **Status (2026-12-09): plan. Most of the 2026-09-11 roadmap is built or was superseded.**
 
-These landed between 2026-09-14 and 2026-11-15 ([What was built](#what-was-built)):
+These landed between 2026-09-14 and 2026-11-21 ([What was built](#what-was-built)):
 - the robot base component and its MuJoCo actuation backend;
 - the drive, linkage and holonomic controllers;
 - RAMMP Gen1's MJCF, carrying the seat, the rider's mass and the Gen3 arm;
@@ -26,8 +26,10 @@ simulator provides.
 
 A robot actor carries one `URammsRobotBaseComponent`. It loads a motor registry (`FRammsMotorSpec` rows) and resolves an `IRammsActuationBackend` once. There are three backends:
 - RammsCore's skeletal Chaos backend;
-- RammsMujocoSupport's `FRammsMujocoActuationBackend`, registered through `RammsActuationBackends`, so RammsCore never depends on URLab;
-- the Chaos articulation backend ([Chaos physics backend](chaos_physics_backend_plan.md)).
+- RammsMujocoSupport's `FRammsMujocoActuationBackend`;
+- its Chaos articulation backend ([Chaos physics backend](chaos_physics_backend_plan.md)).
+
+RammsMujocoSupport registers one `FRammsArticulationActuationBackend` through `RammsActuationBackends`, so RammsCore never depends on URLab; it hands each call to the MuJoCo or the Chaos backend, whichever engine simulates the articulation.
 
 Controllers command motors by id, and every input source drives a robot through its control surface. On MuJoCo the backend runs these at the physics rate: the wheels' speed loops, position profiles, brakes, the stops, and the ground-support readout.
 
@@ -36,7 +38,7 @@ More detail:
 - MuJoCo and Chaos specifics: the [RammsMujocoSupport README](https://github.com/rammp-org/ramms-mujoco-support#readme);
 - the pawns: [robot_pawn.md](robot_pawn.md).
 
-The September design log (motor tables, the first PIE validation, pawn cameras) is in this file's git history, up to rammp-org/ramms-sim#42.
+The September design log (motor tables, the first PIE validation, pawn cameras) is in this file's git history: its version before rammp-org/ramms-sim#175 (commit 2bb8fc8).
 
 | Item | Where | PR |
 |---|---|---|
@@ -48,7 +50,7 @@ The September design log (motor tables, the first PIE validation, pawn cameras) 
 | Staged controls written before an articulation controller, so a base and an arm share one articulation | URLab fork (`ramms/v0.6.0-beta`) | rammp-org/UnrealRoboticsLab#8 |
 | RAMMP Gen1's MJCF (`mujoco/rammp_gen1`) and its MuJoCo pawn `BP_RammpGen1PoweredFront_Ramms` | ramms-sim | rammp-org/ramms-sim#113, rammp-org/ramms-sim#114 |
 | Seat body, rider mass and inertia, seated occupant (`RammsSeat`, a `URammsSeatComponent` on the seat body) and Gen3 arm on that pawn; `mujoco/rammp_seat_arm.py` shares them with RAMMP Gen2 | ramms-sim | rammp-org/ramms-sim#116, rammp-org/ramms-sim#118 |
-| Seeded generated worlds, exported to MuJoCo exactly | RammsWorldGen, RammsMujocoSupport ([world generation](world_generation.md), [the export](worldgen_mujoco_export.md)) | rammp-org/ramms-tools#10, rammp-org/ramms-mujoco-support#19 |
+| Seeded generated worlds, exported to MuJoCo exactly | RammsWorldGen, RammsMujocoSupport ([world generation](world_generation.md), [the export](worldgen_mujoco_export.md)) | rammp-org/ramms-sim#68 (RammsWorldGen), rammp-org/ramms-worldgen#11, rammp-org/ramms-mujoco-support#19, rammp-org/ramms-sim#141; the `ramms-worldgen` CLI: rammp-org/ramms-tools#10 |
 | Crowds keep out of the robot's footprint | RammsCrowd | rammp-org/ramms-crowd#6 |
 
 ## Decisions (2026-09-11) and how they turned out

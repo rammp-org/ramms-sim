@@ -2,7 +2,8 @@
 
 **Status (2026-12-09): built.** The plan was agreed on 2026-09-15 and landed from 2026-09-15 to
 2026-09-22 (rammp-org/ramms-ui#34, rammp-org/ramms-core#23, rammp-org/ramms-sim#43, rammp-org/ramms-core#25,
-rammp-org/ramms-ui#37; the full list is in [What landed](#what-landed)). A few cleanups are left
+rammp-org/ramms-ui#37), with follow-ups through 2026-11-30; the full list is in
+[What landed](#what-landed). A few cleanups are left
 ([Left open](#left-open)). The living reference is [Controls and input](controls.md), with the
 [RammsControl README](https://github.com/rammp-org/ramms-control#readme) for the model itself and
 [Robot base component: design](base_component_controls.md) for the base the controllers drive. This
@@ -72,7 +73,7 @@ an external source holds its axis for a timeout.
 As built (`RammsControlTypes.h`, `RammsControlSink.h` in RammsControl): `FRammsControlAxis` also
 carries `bReadOnly`, `Order`, `PairedAxis` (two axes rendered as one joystick or pad; the lower
 `Order` is the vertical one), `RegionOutline` (see
-[Holonomic drive and the position pad](holonomic_drive_and_position_pad.md)) and `EnumLabels`. The
+[Holonomic drive and position pad](holonomic_drive_and_position_pad.md)) and `EnumLabels`. The
 kinds gained `Enum` (2026-09-21, for `drive.mode`) and `Text` (2026-11-14, words the robot reports,
 with a severity). `ERammsControlSource` gained `Script`. The provider reports changes by a version
 number (`GetControlSurfaceVersion`) rather than an event, and a panel rebuilds when it moves. The
@@ -178,15 +179,19 @@ submodule of ramms-sim.
 - **Assets** come from `Scripts/pie_tests/base_component/make_input_assets.py`: `IMC_RammsRobot`,
   the `IA_Ramms_*` actions and the per-family maps `DA_RammsInput_*`, one place to see and change
   every key. The current key table is in [Controls and input](controls.md).
-- **Retiring the polling.** The pawns carry `ControlInput`; the polled `URammsKeyboardTeleopComponent`
-  stands down on a pawn whose `ControlInput` carries a map (rammp-org/ramms-core#57); the camera's
-  key polling is gone; both arm teleops' key polling is off by default
-  (`bEnableKeyboardMouseTeleop`). The camera's mouse orbit and wheel zoom stay polled by design:
+- **Retiring the polling.** The robot pawns carry `ControlInput`, all but `BP_RammpGen1_Mujoco`; the
+  polled `URammsKeyboardTeleopComponent` stands down on a pawn whose `ControlInput` carries a map
+  (rammp-org/ramms-core#57); the camera's key polling is gone; both arm teleops' key polling is off
+  by default (`bEnableKeyboardMouseTeleop` on the Chaos `URammsEndEffectorTeleopComponent`,
+  `bEnableKeyPolling` on the MuJoCo `URammsMjArmTeleopComponent`), and only the stand-alone
+  `BP_Kinova_Gen3_Pawn` turns it on. The camera's mouse orbit and wheel zoom stay polled by design:
   per-frame mouse deltas do not map onto rate axes. Deleting the legacy code is
   [left open](#left-open).
-- **URLab hotkeys (decision 4).** RAMMS game modes disable `UMjInputHandler` and the simulate
-  widget's Tab toggle rather than patching the fork (`ARammsMujocoTestGameMode::bDisableUrlabHotkeys`,
-  inherited by `ARammsRobotGameMode`). What those keys did comes back as the `sim.*` controls, so it
+- **URLab hotkeys (decision 4).** The game modes built on `ARammsMujocoTestGameMode`
+  (`BP_RammpGen1PoweredFrontGameMode`, `ARammsRobotGameMode`) disable `UMjInputHandler` and the
+  simulate widget's Tab toggle rather than patching the fork (`bDisableUrlabHotkeys`).
+  `BP_RammpGen1MujocoGameMode` and `BP_Gen3_Mujoco_GameMode` are plain game modes and leave them on.
+  What those keys did comes back as the `sim.*` controls, so it
   is reachable from the panel, the input map and Remote Control.
 - **Gamepads and HID devices** came later on the same path: gamepad source, held buttons and the
   drive-mode cycle (rammp-org/ramms-core#48, rammp-org/ramms-sim#112), and non-XInput pads through
@@ -259,7 +264,9 @@ Two findings from the try-outs still shape the HUD:
 - **Legacy components.** `URammsKeyboardTeleopComponent` (marked legacy, "kept for one release"
   since 2026-09-15) and the arm teleops' key polling are still in the code. The keyboard teleop is
   still on `BP_RammpGen1_Ramms`, `BP_RammpGen1_Mujoco` and teleop test pawns in the private assets,
-  and `Scripts/pie_tests/teleop/` tests it. Phase 4's goal of no `IsInputKeyDown` in RammsCore and
+  and `Scripts/pie_tests/teleop/` tests it. `BP_Kinova_Gen3_Pawn` has no control surface, so its
+  `URammsEndEffectorTeleopComponent` still polls the arm keys; it needs a surface and a
+  `ControlInput` before that polling can go. Phase 4's goal of no `IsInputKeyDown` in RammsCore and
   RammsMujocoSupport (outside the camera's mouse) is met once they go.
 - **Per-robot constructor defaults.** `URammsDifferentialDriveController` still defaults its motor
   ids and wheel bones to `left_motor` / `right_motor`, `URammpGen1ControllerComponent` its six

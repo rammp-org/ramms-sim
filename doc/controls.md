@@ -1,15 +1,16 @@
 # Controls and input
 
-<sub>[README](../README.md) · [Getting started](getting_started.md) · [Features](features.md) · [Controls and input](controls.md) · [Scripting and remote control](remote_and_scripting.md)</sub>
+<sub>[README](../README.md) · [Getting started](getting_started.md) · [Features](features.md) · [Controls and input](controls.md) · [Scripting and remote control](remote_and_scripting.md) · [World generation](world_generation.md)</sub>
 
 How to drive the simulated robots: what each public robot offers, the keys and gamepad buttons,
 the HUD, the drive modes, curb and level assist, the stops, the cameras, and every control id.
 
 Every robot describes what it can do as a **control surface**
 (`URammsRobotControlSurfaceComponent`, "ControlSurface" on the pawn): a list of controls with an id,
-a kind, units and a range. Every input reaches the robot through that surface, never through a
-controller class or a motor name: the keyboard and gamepad (Enhanced Input), the HUD, RammsAccess
-devices, Remote Control clients such as ramms-tools, Python in the editor and the MCP toolset. For
+a kind, units and a range. On a robot with a surface, every input reaches the robot through it,
+never through a controller class or a motor name: the keyboard and gamepad (Enhanced Input), the
+HUD, RammsAccess devices, Remote Control clients such as ramms-tools, Python in the editor and the
+MCP toolset. For
 scripted control see [Scripting and remote control](remote_and_scripting.md); for how the motors
 behind the surface work see [Robot base component: design](base_component_controls.md).
 
@@ -33,8 +34,8 @@ behind the surface work see [Robot base component: design](base_component_contro
 |---|---|---|---|
 | `/Game/Robots/BP_RammpGen1_Ramms`, the RAMMP Gen1 chair with the Kinova arm | `Map_Demo` and every map on the default game mode | Chaos | the differential drive, the lifts and caster arms (`lift.*`), the arm and gripper, the cameras, the stops; RammsAccess devices |
 | `/Game/Robots/RammpGen1/BP_RammpGen1PoweredFront_Ramms`, RAMMP Gen1 on its own MJCF, with the seat, its occupant and the Gen3 arm | `Map_RammpGen1Curb_URL`, and the public curb and level maps (`/Game/Maps/Curb`, `/Game/Maps/Level`) as robot `rammp_gen1` | MuJoCo | the differential drive, the curb crossing (the `curb` drive mode), level assist, the lifts, the arm (`arm.*`, `arm.stow`) and gripper, the simulation (`sim.*`), the cameras, the stops |
-| `/Game/Robots/BP_RammpGen1_Mujoco`, the Chaos chair carrying a MuJoCo arm | `Map_RammpTest_URL` | Chaos (arm: MuJoCo) | the drive and lifts through its surface; it has no `ControlInput`, so its keys come from the legacy polled `RammsKeyboardTeleopComponent` (W / S, A / D) |
-| `BP_Kinova_Gen3_Pawn` and `BP_Gen3_Mujoco`, the arm alone | `Map_ArmTest`, `Map_GraspTest`; `Map_GraspTestURL` | Chaos; MuJoCo | no control surface. The Chaos one polls the arm keys of the table below itself (`URammsEndEffectorTeleopComponent`) |
+| `/Game/Robots/BP_RammpGen1_Mujoco`, the Chaos chair carrying a MuJoCo arm | `Map_RammpTest_URL` | Chaos (arm: MuJoCo) | the drive and lifts through its surface; it has no `ControlInput`, so its keys come from the legacy polled `RammsKeyboardTeleopComponent` (W / S, A / D). By a reading of the code its base most likely drives the arm's articulation instead of the chair ([to check](base_component_controls.md#the-three-backends)) |
+| `BP_Kinova_Gen3_Pawn` and `BP_Gen3_Mujoco`, the arm alone | `Map_ArmTest`, `Map_GraspTest`; `Map_GraspTestURL` | Chaos; MuJoCo | no control surface, so no HUD. The Chaos one polls the arm keys of the table below itself (`URammsEndEffectorTeleopComponent`); the MuJoCo one has no RAMMS input at all (its teleop's key polling is off), only URLab's own simulate widget and hotkeys |
 | The RAMMP Gen2 lift-drive pawns, in the private `RammsPrivateAssets` plugin | the curb and level maps, when the plugin is mounted | MuJoCo | differential and holonomic drive modes, the curb crossing, level assist, the seat mechanism, the arm, the stops |
 
 Which robot a level starts with, and how to choose another, is in
@@ -96,49 +97,50 @@ of it and is the place to change a key.
 
 | Map | Used by | Binds |
 |---|---|---|
-| `DA_RammsInput_RammpGen1` | both RAMMP Gen1 pawns with a `ControlInput` | drive, modes, curb, cameras, arm, gripper, stops, and motor groups A to C for the lifts. No `sim.*`: on the Gen1 MuJoCo pawn pause, reset, step and the debug toggles are on the HUD only |
-| `DA_RammsInput_Rider` | a rider's chair | drive, modes, curb, seat, cameras, arm, gripper, stops and the simulation; no motor groups |
+| `DA_RammsInput_RammpGen1` | both RAMMP Gen1 pawns with a `ControlInput` | drive, modes, curb, cameras, arm, gripper, stops, and motor groups A to C for the lifts (also the seat bindings of the shared set, which no Gen1 pawn has). No `sim.*`: on the Gen1 MuJoCo pawn pause, reset, step and the debug toggles are on the HUD only |
+| `DA_RammsInput_Rider` | the RAMMP Gen2 pawns in the private plugin, which carry a rider | drive, modes, curb, seat, cameras, arm, gripper, stops and the simulation; no motor groups |
 | `DA_RammsInput_LiftDriveLinkage`, `DA_RammsInput_LiftDriveHolonomic` | the lift-drive base pawns in the private plugin | the rider's set plus the legs as motor groups |
 
 Binding modes: **Axis** (the action's value times Scale sets the control; Completed releases it;
 2-D and 3-D actions feed `ControlId`, `ControlIdY`, `ControlIdZ`), **Stick** (as Axis, but X feeds
 whatever the surface pairs with the Y control: `drive.turn` in a differential or curb mode,
 `drive.strafe` in a holonomic one; Z feeds only what X and Y do not, so a twist turns a holonomic
-base and does nothing on a differential one; a stick held off centre while a mode switch changes
-what it drives sends nothing until it is back at centre), **Action** (fires once per press; a Hold
+base and does nothing on a differential one; in a RAMMP Gen2 curb crossing X keeps the pairing of
+the mode the crossing came from; a stick held off centre while a mode switch changes what it drives
+sends nothing until it is back at centre), **Action** (fires once per press; a Hold
 trigger makes a button need holding; on an Enum control such as `drive.mode` it steps to the next
 choice) and **Increment at rate** (a held key moves a Position target at `RatePerSecond`, clamped
 to the range; the motor holds where you let go). Ids may be wildcards (`linkage.*.height`), so one
-map serves a robot family. An action a gamepad key drives (and no keyboard key) is reported as
-source `Gamepad`, otherwise `Keyboard`.
+map serves a robot family. Each press is reported with the source of the device whose key is down:
+`Gamepad` for a gamepad's, otherwise `Keyboard`.
 
 `IMC_RammsRobot`, the one mapping context every map uses:
 
 | Keys | Action | Binds to |
 |---|---|---|
-| W / S, A / D, Q / E; left stick, RB + right stick X | `IA_Ramms_DriveStick` (3-D, Stick) | `drive.forward` (W / S, stick Y); X (A / D, stick X) the mode's pair: `drive.turn` in a differential mode, `drive.strafe` in a holonomic one; Z (Q / E, RB + right stick X: a twist) `drive.turn` where X does not turn |
-| right stick (no shoulder button held) | `IA_Ramms_CameraLook` (2-D) | `camera.orbit_yaw` / `camera.orbit_pitch`: orbits the active camera, or looks around with a first-person one |
-| LB, RB | `IA_Ramms_PadLift` / `IA_Ramms_PadTwist` | nothing themselves: held, they move the right stick off the camera onto the lifts (LB) or the twist (RB) |
-| Tab, View | `IA_Ramms_DriveMode` | `drive.mode` (the next mode in the selector's `CycleModeIds`) |
-| Enter, A | `IA_Ramms_CurbCross` | `curb.assist` (on / off) |
-| End held, B held (0.5 s) | `IA_Ramms_CurbStop` | `curb.abort` |
-| d-pad | `IA_Ramms_SeatJog` (2-D) | `seat.jog_fore_aft` / `seat.jog_up` |
-| X held (0.5 s) | `IA_Ramms_SeatReset` | `seat.reset` |
+| W / S, A / D, Q / E; left stick, pad RB + right stick X | `IA_Ramms_DriveStick` (3-D, Stick) | `drive.forward` (W / S, stick Y); X (A / D, stick X) the mode's pair: `drive.turn` in a differential mode, `drive.strafe` in a holonomic one; Z (Q / E, RB + right stick X: a twist) `drive.turn` where X does not turn |
+| pad right stick (no shoulder button held) | `IA_Ramms_CameraLook` (2-D) | `camera.orbit_yaw` / `camera.orbit_pitch`: orbits the active camera, or looks around with a first-person one |
+| pad LB, pad RB | `IA_Ramms_PadLift` / `IA_Ramms_PadTwist` | nothing themselves: held, they move the right stick off the camera onto the lifts (LB) or the twist (RB) |
+| Tab; pad View | `IA_Ramms_DriveMode` | `drive.mode` (the next mode in the selector's `CycleModeIds`) |
+| Enter; pad A | `IA_Ramms_CurbCross` | `curb.assist` (on / off) |
+| End held; pad B held (0.5 s) | `IA_Ramms_CurbStop` | `curb.abort` |
+| pad d-pad | `IA_Ramms_SeatJog` (2-D) | `seat.jog_fore_aft` / `seat.jog_up` |
+| pad X held (0.5 s) | `IA_Ramms_SeatReset` | `seat.reset` |
 | E / Q | `IA_Ramms_LinkageHeight` | `linkage.*.height` (6 cm/s), only in a map that binds it; Q / E's twist turns nothing on a differential drive |
-| Y / H, T / B, Z / X, C / V; LB + right stick Y (A), RT / LT (B), LB + right stick X (C) | `IA_Ramms_MotorGroupA..D` | per family: on RAMMP Gen1 the drive-wheel elevators (A, 30 deg/s), the translators (B, 10 cm/s) and the caster arms (C, 30 deg/s) |
-| N / Y, Home / right stick click | `IA_Ramms_CameraNext` / `CameraReset` | `camera.next` / `camera.reset` |
+| Y / H, T / B, Z / X, C / V; pad LB + right stick Y (A), pad RT / LT (B), pad LB + right stick X (C) | `IA_Ramms_MotorGroupA..D` | per family: on RAMMP Gen1 the drive-wheel elevators (A, 30 deg/s), the translators (B, 10 cm/s) and the caster arms (C, 30 deg/s) |
+| N; pad Y / Home; pad right stick click | `IA_Ramms_CameraNext` / `CameraReset` | `camera.next` / `camera.reset` |
 | I / K, J / L, U / O | `IA_Ramms_ArmMove` (3-D) | `arm.forward` / `arm.strafe` / `arm.up` |
 | Left / Right, Up / Down, M / . | `IA_Ramms_ArmRotate` (3-D) | `arm.yaw` / `arm.pitch` / `arm.roll` |
 | R | `IA_Ramms_ArmResync` | `arm.resync` |
 | [ , ] , G | `IA_Ramms_Gripper*` | `gripper.open` / `close` / `toggle` |
-| P / Menu, Backspace, / | `IA_Ramms_SimPause` / `SimReset` / `SimStep` | `sim.pause` / `sim.reset` / `sim.step` |
+| P or pad Menu; Backspace; / (slash) | `IA_Ramms_SimPause` / `SimReset` / `SimStep` | `sim.pause` / `sim.reset` / `sim.step` |
 | 1 to 7 | `IA_Ramms_SimDebug1..7` | `sim.debug.*` |
-| F, left stick click | `IA_Ramms_EStop` | `safety.estop` |
+| F; pad left stick click | `IA_Ramms_EStop` | `safety.estop` |
 | = held (1 s) | `IA_Ramms_EStopReset` | `safety.reset` |
 | Page Down | `IA_Ramms_PowerLoss` | `safety.power_loss` (Cut power) |
 | Page Up held (1 s) | `IA_Ramms_PowerRestore` | `safety.power_restore` |
 
-Gamepad buttons use their Xbox names (PlayStation: A Cross, B Circle, X Square, Y Triangle, View
+"pad" marks a gamepad button; gamepad buttons use their Xbox names (PlayStation: A Cross, B Circle, X Square, Y Triangle, View
 Create, Menu Options, LB L1, RB R1). The shoulder buttons are chords: Enhanced Input's
 `ChordAction` trigger on the lift and twist mappings and a `ChordBlocker` on the camera's, so while
 one is held the right stick moves what it names and not the camera. The sticks carry their own dead
@@ -158,10 +160,14 @@ over and the camera spun.
 Since UE 5.7 a mapping context keeps its keys in `DefaultKeyMappings`; one saved since then with
 keys only in the deprecated `Mappings` array has none. `make_input_assets.py` writes the former.
 
-In the RAMMS MuJoCo game modes (`bDisableUrlabHotkeys` on `ARammsMujocoTestGameMode`) URLab's
-`UMjInputHandler` and its simulate widget are off, so R, P, O, F, Tab and 1 to 7 are the project's;
-the simulation's functions come back as the `sim.*` controls. The robot pawn classes bind no input
-of their own ([Robot pawns and game modes](robot_pawn.md)).
+In the game modes built on `ARammsMujocoTestGameMode` (`BP_RammpGen1PoweredFrontGameMode` and
+`ARammsRobotGameMode`: `Map_RammpGen1Curb_URL` and the curb and level maps), URLab's hotkeys are
+off: `bDisableUrlabHotkeys` turns off its `UMjInputHandler` and the simulate widget's Tab toggle,
+and `bHideSimulateWidget` hides the widget once the simulation runs. So R, P, O, F, Tab and 1 to 7
+are the project's, and the simulation's functions come back as the `sim.*` controls.
+`BP_RammpGen1MujocoGameMode` (`Map_RammpTest_URL`) and `BP_Gen3_Mujoco_GameMode`
+(`Map_GraspTestURL`) are plain game modes, so there URLab's hotkeys and simulate widget stay on. The
+robot pawn classes bind no input of their own ([Robot pawns and game modes](robot_pawn.md)).
 
 ## The HUD
 
@@ -223,10 +229,11 @@ The holonomic drive solves a body twist (forward, strafe, yaw) into omni-wheel r
 kinematics and how it was built are in
 [Holonomic drive and position pad](holonomic_drive_and_position_pad.md).
 
-**Switching.** The mode button (Tab, View) steps through the selector's `CycleModeIds` in order;
-empty means every mode. A mode left out of the list is never cycled into, and while it is active
-the button refuses: that is how a mode button stays clear of a curb crossing and of the low-level
-mode. Setting `drive.mode` to a choice (the HUD's segmented control, a script) selects that mode,
+**Switching.** The mode button (Tab, pad View) steps through the selector's `CycleModeIds` in
+order; empty means every mode. A mode left out of the list is never cycled into, and while it is
+active the button refuses: that is how a mode button stays clear of a curb crossing and of the
+low-level mode. With an empty list the button also steps out of the curb mode, which aborts a
+crossing. Setting `drive.mode` to a choice (the HUD's segmented control, a script) selects that mode,
 in the cycle or not.
 Selecting another mode aborts a curb crossing wherever its wheels are.
 
@@ -270,23 +277,24 @@ The RAMMP Gen1 lifts (`URammpGen1ControllerComponent`) are plain Position contro
 
 Both curb controllers are drive modes (`curb`) with the same operator controls:
 
-- **`curb.assist`** (Enter, A; "Curb assist" on the HUD), Off / On. On, driving forward at a curb
+- **`curb.assist`** (Enter, pad A; "Curb assist" on the HUD), Off / On. On, driving forward at a curb
   the controller can cross (square enough, within its height range) starts the crossing once the
   edge is within the trigger distance (80 cm by default, sooner at speed), on the move. It does not
   steer: a curb it would refuse is not taken, and the robot drives on as the rider steers.
-- **`curb.negotiate`** ("Cross the curb ahead") starts a crossing at a curb ahead without the
-  assist. Selecting the curb mode by hand does the same.
+- **`curb.negotiate`** ("Cross the curb ahead" on RAMMP Gen1, "Cross curb ahead" on Gen2) starts a
+  crossing at a curb ahead without the assist. Selecting the curb mode by hand does the same.
 - **The stick drives the crossing**: it goes on only while forward is held and pauses when the
   stick is let go. Held back before any wheel has lifted for the curb, it cancels. After a
   crossing the assist started that did not finish, the assist waits for the stick to be let go
   before it starts another.
-- **`curb.abort`** (End or B, held 0.5 s) stops the crossing. On RAMMP Gen1 the robot is handed
+- **`curb.abort`** (End or pad B, held 0.5 s) stops the crossing. On RAMMP Gen1 the robot is handed
   back to the differential mode once both drive wheels are on the ground; stopped with them up, the
   controller holds the wheels and leaves the lifts to the operator until they are down.
 - **`curb.status`** says what the crossing is doing, or how the last one ended, and why; a paused
   or faulted crossing shows as a prompt. `curb.phase` is the step it is on (a status chip).
-- **The curb view** (`curb.view.*`: terrain, robot, plan, sensing, graphs, labels) draws what the
-  controller sees and its strip charts, in the HUD's "Curb view" panel or over the viewport.
+- **The curb view** (`curb.view.*`: terrain, robot, graphs and labels on both; plan and sensing on
+  RAMMP Gen2 only) draws what the controller sees and its strip charts, in the HUD's "Curb view"
+  panel or over the viewport.
 
 On RAMMP Gen1, `curb.style` picks how the next crossing moves: **Rolling** (the default, as the real
 robot's own sequence crosses; it needs the powered front omni wheels) or **Stop and step**. A Gen1
@@ -354,10 +362,10 @@ chase camera ([Robot pawns and game modes](robot_pawn.md)).
 
 | Input | What it does |
 |---|---|
-| **N**, gamepad Y | the next camera; `CameraNames` lists the cycle in order and `[0]` is the start camera (without it: authored cameras first, runtime-added last) |
-| right-drag (or left-drag, `bAlsoOrbitWithLeftDrag`), right stick | orbit the active camera's spring arm (`OrbitSensitivity` deg/px; the stick at `ControlOrbitRateDegPerSec`, 90 deg/s), pitch within [`MinPitch`, `MaxPitch`] = [-85, 15] deg. A first-person camera (on an arm of no length) looks around instead, within [`FirstPersonMinPitch`, `FirstPersonMaxPitch`] = [-70, 50] deg, and does not zoom |
+| **N**, pad Y | the next camera; `CameraNames` lists the cycle in order and `[0]` is the start camera (without it: authored cameras first, runtime-added last) |
+| right-drag or left-drag (`bAlsoOrbitWithLeftDrag`, on by default), pad right stick | orbit the active camera's spring arm (`OrbitSensitivity` deg/px; the stick at `ControlOrbitRateDegPerSec`, 90 deg/s), pitch within [`MinPitch`, `MaxPitch`] = [-85, 15] deg. A first-person camera (on an arm of no length) looks around instead, within [`FirstPersonMinPitch`, `FirstPersonMaxPitch`] = [-70, 50] deg, and does not zoom |
 | mouse wheel | zoom: one wheel click is one step of `ZoomStepFraction` (8 %) of the arm length (or a fixed `ZoomStep` with `bZoomProportional` off) times `ZoomSensitivity`, eased at `ZoomInterpSpeed` (10/s) within [`MinArmLength`, `MaxArmLength`] = [60, 1500] cm. A burst of wheel events (macOS smooth scrolling) counts as one step: a new step starts after the wheel was idle for `ZoomIdleGap` (0.08 s) or `ZoomRepeatDelay` (0.3 s) after the last one |
-| **Home**, right stick click | reset the active arm to its authored rotation and length |
+| **Home**, pad right stick click | reset the active arm to its authored rotation and length |
 
 The same is callable on the component: `NextCamera()`, `ActivateCamera(Name)`,
 `Orbit(DeltaYawDeg, DeltaPitchDeg)`, `Zoom(DeltaCm)`, `ResetOrbit()`, `GetActiveCamera()`.
@@ -370,7 +378,8 @@ fallback; the raw `MouseX` / `MouseY` axes are used whenever they moved.
 ## Other ways in
 
 - **Remote Control and ramms-tools.** Only allow-listed functions (`Config/DefaultRemoteControl.ini`)
-  can be called on a running PIE or `-game` instance: for driving, the surface's `SetControl`,
+  can be called on a running PIE or `-game` instance (outside the editor the web server starts only
+  with `-RCWebControlEnable` on the command line): for driving, the surface's `SetControl`,
   `TriggerControl`, `ReleaseControl` and its readers. ramms-tools (`ramms-control`, `ramms-curb`,
   ...) is the supported client; it re-sends held commands for the deadman. See
   [ramms-tools (Remote Control API)](remote_and_scripting.md#ramms-tools-remote-control-api). Object
@@ -379,12 +388,13 @@ fallback; the raw `MouseX` / `MouseY` axes are used whenever they moved.
   ([Python integration](remote_and_scripting.md#python-integration)). Each command runs on the game
   thread: keep scripts short and sequence them from outside.
 - **RammsAccess** (`URammsAccessInputComponent`, UDP port 30040): BCI, head mice, eye gaze and
-  switches as a versioned intent stream, driving `drive.*`, the `arm.*` rate controls,
+  switches as a versioned intent stream, driving `drive.forward` and `drive.turn`, the `arm.*` rate controls,
   `gripper.*` and `arm.resync` with `Source = Autonomy`; its watchdog and e-stop release everything.
   `Scripts/pie_tests/base_component/access_send.py` streams test packets.
 - **Pixel Streaming.** Keyboard events from the player page reach Enhanced Input like local ones,
   after a click on the video focuses the game viewport ([Pixel Streaming](PIXEL_STREAMING.md)).
-- **Robot software over RTPS** commands the base as it would the real robot
+- **Robot software over RTPS** reads the base's odometry, TF and IMU on the real robot's topics; the
+  simulator publishes them and takes no drive commands over RTPS yet
   ([Robot software over RTPS](remote_and_scripting.md#robot-software-over-rtps)).
 - **Touch panels and tests**: `ControlInput.InjectActionByName("IA_Ramms_DriveStick", (0, 1, 0), hold_s)`
   feeds an action as if a key were held.
@@ -397,7 +407,7 @@ held), Position and Velocity (targets), Enum, Action, Text, and read-only readin
 | Control ids | Contributor | Kind and units | Notes |
 |---|---|---|---|
 | `drive.forward`, `drive.turn` | the active drive mode | Continuous, -1 to 1 | paired (the stick) |
-| `drive.strafe` | `URammsHolonomicDriveController`; a curb crossing | Continuous, -1 to 1 | only where the base can move sideways |
+| `drive.strafe` | `URammsHolonomicDriveController`; both curb controllers while a crossing has the robot | Continuous, -1 to 1 | strafes a holonomic base; a crossing reads it only as a sideways push, which pauses it |
 | `drive.mode` | `URammsDriveModeSelector` | Enum: `differential`, `holonomic`, `curb`, `low_level` (those on the robot) | the mode button steps through `CycleModeIds` |
 | `lift.<constraint>` | `URammpGen1ControllerComponent` | Position, deg or cm | groups Lift and Casters; range from the registry, else the constraint's limits |
 | `linkage.<name>.height`, `.translation` | `URamms5BarLinkageController` | Position, cm | paired, with the reachable region (a position pad) |
@@ -410,7 +420,7 @@ held), Position and Velocity (targets), Enum, Action, Text, and read-only readin
 | `curb.assist` | both curb controllers | Off / On | |
 | `curb.negotiate`, `curb.abort` | same | Action | |
 | `curb.phase`; `curb.status` | same | read; Text | |
-| `curb.view.terrain`, `.robot`, `.plan`, `.sensing`, `.graphs`, `.labels` | same | Off / On | the debug view; allowed while stopped |
+| `curb.view.terrain`, `.robot`, `.graphs`, `.labels`; `.plan`, `.sensing` | same; `URammsCurbNegotiationController` only | Off / On (`.sensing`: Off, Live, Live + trail) | the debug view; allowed while stopped |
 | `curb.style` | `URammsRammpGen1CurbController` | Enum: Stop and step, Rolling | the next crossing's |
 | `curb.pref.speed`, `.smoothness`, `.tilt`, `.seat` | `URammsCurbNegotiationController` | Position, 0 to 1 | shape the next crossing planned |
 | `level.assist` | `URammsLevelAssistComponent` | Off / On | |
@@ -423,7 +433,7 @@ held), Position and Velocity (targets), Enum, Action, Text, and read-only readin
 | `gripper.open`, `gripper.close`, `gripper.toggle`; `gripper.closed` | the arm teleop, when a gripper is present | Action; read, 0 / 1 | change `gripper.closed` through the actions |
 | `camera.next`, `camera.reset` | `URammsRobotCameraComponent` | Action | |
 | `camera.orbit_yaw`, `camera.orbit_pitch`, `camera.zoom` | same | Continuous | integrated per tick |
-| `sim.reset`, `sim.pause`, `sim.step`; `sim.running` | `URammsMjSimControlComponent` (MuJoCo scenes) | Action; read, 0 / 1 | what URLab's R / P hotkeys do (`AMjManager` reset, pause, step) |
+| `sim.reset`, `sim.pause`, `sim.step`; `sim.running` | `URammsMjSimControlComponent` (MuJoCo scenes) | Action; read, 0 / 1 | what URLab's R / P hotkeys do (`AMjManager` reset, pause), and a single step, which URLab has no hotkey for |
 | `sim.debug.contacts`, `.visuals`, `.collisions`, `.joints`, `.quick_convert_collisions`, `.shader_mode`, `.tendons` | same | Action | URLab's 1 to 7 debug toggles |
 | `sim.frame_lock`; `sim.frame_lock.state` | same | Enum: Off, Matched, 1/16 s; Text | URLab's frame-locked stepping (`urlab.LockedFrameSeconds`) |
 | `sim.robot`, `sim.robot.load`; `sim.robot.active` | `URammsRobotSelectComponent` (added by `ARammsRobotGameMode`, and on the picker) | Enum, Action; Text | stage a robot, then load the level with it |

@@ -2,7 +2,8 @@
 
 **Status (2026-12-09): Phase 0 built; Phases 1 to 4 not started.** Linux packages (x86_64 and
 LinuxArm64), a headless launcher and a container definition exist (2026-07-28 to 2026-12-07,
-rammp-org/ramms-sim#23, #124, #125, #169). No headless instance has yet been run and checked on
+rammp-org/ramms-sim#23, rammp-org/ramms-sim#124, rammp-org/ramms-sim#125,
+rammp-org/ramms-sim#169). No headless instance has yet been run and checked on
 a Linux GPU node. Nothing exists yet for multi-instance orchestration, SLURM, data collection or
 training-loop integration. A packaged MuJoCo scene with meshes does not compile, which blocks
 Phase 1 (see [Blockers](#blockers)).
@@ -65,7 +66,7 @@ SLURM job array
 | Scenarios | A map per scenario. The robot is picked with `-RammsRobot=<id>` or `?Robot=` (`ARammsRobotGameMode`). Seeded procedural worlds come from RammsWorldGen; ramms-tools' `wg.batch` writes one manifest per seed ([World generation](world_generation.md)). |
 | Clients | `urlab_bridge` (separate repo, URLab-Sim/urlab_bridge): typed client, single-env `gymnasium.Env`, policy runner. ramms-tools: Remote Control and RMSS, in the editor and in `-game` or packaged builds with `-RCWebControlEnable` ([Scripting and remote control](remote_and_scripting.md)). No RAMMS script uses the URLab bridge yet. |
 | Robot software | RTPS with the real robots' topics, off by default, domain 46 ([Robot software over RTPS](remote_and_scripting.md#robot-software-over-rtps)). |
-| Live viewing | Pixel Streaming 2 on Win64, Linux and Mac ([Pixel Streaming](PIXEL_STREAMING.md)). The `Scripts/ps_probe` health check counts the video packets received. |
+| Live viewing | Pixel Streaming 2 ([Pixel Streaming](PIXEL_STREAMING.md)): checked on Win64 (2026-08-05) and in a Mac `-game` run with VP8 (2026-08-19); built into the Linux packages, never run there. The `Scripts/ps_probe` health check counts the video packets received. |
 
 How to build and package: [Package the project](getting_started.md#package-the-project) and
 [Cross-compile for Linux from Windows](getting_started.md#cross-compile-for-linux-from-windows) in
@@ -94,7 +95,7 @@ native Linux.
 - **Background work taken on wall-clock frames.** The curb planner (`RammsCurbPlanTask`, run on
   UE::Tasks) is taken on whichever frame finds it done. `Ramms.Curb.PlanInStep 1` holds the
   frame until the plan is done, so frame-locked runs repeat exactly. The curb runner sets both
-  ([Frame-locked runs](https://github.com/rammp-org/ramms-sim/blob/main/Scripts/curb_runner/README.md#frame-locked-runs---locked-frame-s)).
+  ([Frame-locked runs](../Scripts/curb_runner/README.md#frame-locked-runs---locked-frame-s)).
 - **Chaos-based content** (RammsCrowd pedestrians, vehicle dynamics) runs headless but is not
   deterministic. Use it for data diversity, not for reproducible evaluation.
 
@@ -120,10 +121,10 @@ native Linux.
 
 | Item | Where | PR |
 |---|---|---|
-| Native Linux build and package scripts | `Scripts/build_linux.sh`, `Scripts/package_linux.sh`, `Scripts/setup_urlab.sh` | rammp-org/ramms-sim#23 (2026-07-28), #41 (2026-09-17) |
+| Native Linux build and package scripts | `Scripts/build_linux.sh`, `Scripts/package_linux.sh`, `Scripts/setup_urlab.sh` | `setup_urlab.sh`: rammp-org/ramms-sim#17 (2026-07-12); the build and package scripts: rammp-org/ramms-sim#23 (2026-07-28); fixes: rammp-org/ramms-sim#41 (2026-09-17) |
 | Headless launcher, container | `Scripts/run_headless.sh`, `containers/ramms.def` | rammp-org/ramms-sim#23 |
 | URLab per-instance ports (native) | URLab v0.6.0-beta; `run_headless.sh` passes index, base and stride | rammp-org/ramms-sim#36 (2026-09-11) |
-| Windows to Linux cross-compile | `Scripts/build_all_linux_cross.ps1`, `Scripts/build_linux_cross.ps1` | rammp-org/ramms-sim#23, #124 (2026-11-03) |
+| Windows to Linux cross-compile | `Scripts/build_all_linux_cross.ps1`, `Scripts/build_linux_cross.ps1` | rammp-org/ramms-sim#23, rammp-org/ramms-sim#124 (2026-11-03) |
 | LinuxArm64 | `-Platform LinuxArm64` | rammp-org/ramms-sim#125, rammp-org/UnrealRoboticsLab#10 (2026-11-03) |
 | RTPS in packages | `Scripts/build_rtps_native.ps1` / `.sh` | rammp-org/ramms-sim#169 (2026-12-07) |
 
@@ -184,7 +185,7 @@ native Linux.
 
 ### Live viewing of cluster instances
 
-**Not started.** Needs Phase 1. Any instance can be watched in a browser with Pixel Streaming 2 ([Pixel Streaming](PIXEL_STREAMING.md)),
+**Not started.** Needs Phase 1. Any instance could then be watched in a browser with Pixel Streaming 2 ([Pixel Streaming](PIXEL_STREAMING.md)),
 without touching the job, to spot-check collection and evaluation rollouts. Pixel Streaming 2
 accepts `-RenderOffscreen`; this has not been run with RAMMS on Linux. Launch throughput runs
 without a connection URL, and attach streaming only to debug launches.

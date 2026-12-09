@@ -142,7 +142,8 @@ does not need it.
 
 ## 7. Check the setup
 
-Press **Play** in `Map_Demo` to start the simulation. With the editor closed,
+Press **Play** in `Map_Demo` to start the simulation; how to drive is in
+[Controls and input](../controls.md). With the editor closed,
 the automation tests check the build:
 
 ```powershell

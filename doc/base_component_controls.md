@@ -62,15 +62,19 @@ that cannot drive the robot is discarded; with none resolved, motor commands are
 | MuJoCo (`FRammsMujocoActuationBackend`) | RammsMujocoSupport, registered at module startup | `Mujoco`, or `Auto` with an articulation on the actor or attached under it | Motors are MJCF actuators; reads are the actuator's joint (slides in cm). Speed loops and position profiles run at the physics rate |
 | Chaos articulation (`FRammsChaosArticulationBackend`) | RammsMujocoSupport | `Chaos` on a robot whose URLab articulation `URammsChaosArticulationComponent` simulates | Motors addressed by MJCF actuator name, in MuJoCo's units, so the same registry drives the robot on either engine |
 
-RammsCore depends on no physics engine: the two articulation backends reach it through
+RammsCore depends on neither MuJoCo nor URLab: the two articulation backends reach it through
 `RammsActuationBackends` (`RammsActuationBackendRegistry.h`). A level picks the engine for its
 articulations with `ARammsPhysicsSettings` (overridable by `-RammsPhysics=` or
 `ramms.Physics.Engine`); see the
 [RammsMujocoSupport README](https://github.com/rammp-org/ramms-mujoco-support#choosing-the-engine-per-level).
 
-`Auto` looks for an articulation on the owner or attached under it, never elsewhere in the level.
-A Chaos robot that carries a MuJoCo articulation as a child actor (`BP_RammpGen1_Mujoco`, a Chaos
-chair with a MuJoCo arm) therefore sets `Backend = Chaos` explicitly: `Auto` would take the arm.
+The articulation backends look for an articulation on the owner or attached under it, never
+elsewhere in the level. `BP_RammpGen1_Mujoco`, a Chaos chair carrying a MuJoCo arm as a child
+actor, sets `Backend = Chaos` so that `Auto` would not take the arm. Since the Chaos articulation
+backend arrived (rammp-org/ramms-core#40, 2026-10-29), though, `Chaos` tries that backend first,
+and it finds the same child articulation: by a reading of the code, the chair's motors are routed
+to the arm, which is switched to Chaos, and the skeletal backend is never reached. This has not
+been checked in PIE ([Left open](#left-open)).
 
 **Units differ by backend.** The skeletal backend reproduces the differential drive's original
 Chaos path exactly: a torque command is scaled by 100 and applied as an acceleration change
@@ -121,8 +125,9 @@ default on). Each entry maps to the registry motor whose `ChaosName` is its cons
 explicit `MotorId`; the interpolated target becomes a `SetMotorCommand` (radians or cm) and the
 getters read the base. The same API therefore drives the Chaos chair's constraint drives and the
 MuJoCo Gen1 pawn's position actuators. An entry the registry does not list keeps driving its
-constraint directly, and the skeletal backend disables an entry on the first base command to its
-constraint so the two never fight over a drive target.
+constraint directly. A lift controller that does not route through the base (`bUseRobotBase` off)
+would fight the base over a drive target, so the skeletal backend disables that controller's entry
+on the first base command to its constraint.
 
 ## Turn mixing and joint signs
 
@@ -178,7 +183,11 @@ the base's motors keep their commands under it.
 
 - The Chaos skeletal backend is marked deprecated in the code (`RammsRobotBaseComponent.cpp`, the
   backend resolution) in favour of the Chaos articulation backend, but the Chaos chair
-  (`BP_RammpGen1_Ramms`) still runs on it and no migration is planned in writing.
+  (`BP_RammpGen1_Ramms`) still runs on it. Moving the chair onto the articulation backend is
+  Phase 4 of the [Chaos physics backend plan](chaos_physics_backend_plan.md#plan-what-is-left).
+- `BP_RammpGen1_Mujoco` with `Backend = Chaos` most likely drives its child arm instead of the
+  chair (see [The three backends](#the-three-backends)): to check in PIE, then fix (for example by
+  letting a robot name the articulation it drives).
 - Motors on `PhysicsConstraintComponent`s between separate parts (a robot built from parts, see
   [Robot pawns and game modes](robot_pawn.md#building-a-robot-from-parts)) need a
   constraint-component backend; none exists.

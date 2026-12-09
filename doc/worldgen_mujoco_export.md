@@ -1,4 +1,4 @@
-# WorldGen to MuJoCo export
+# World generation MuJoCo export
 
 **Status (2026-12-09): built (phases 1 to 3); CoACD, movable props and Newton are open.** The exact export landed 2026-11-15 (rammp-org/ramms-worldgen#11, rammp-org/ramms-mujoco-support#19, rammp-org/ramms-sim#141): MuJoCo sees a generated level's surfaces, curbs, ramps and props as boxes, convex hulls and height fields, so curb faces and millimetre lips stay vertical steps. The living references are RammsWorldGen's README, [Collision shapes](https://github.com/rammp-org/ramms-worldgen#collision-shapes), and RammsMujocoSupport's README, [Generated worlds in MuJoCo](https://github.com/rammp-org/ramms-mujoco-support#generated-worlds-in-mujoco).
 

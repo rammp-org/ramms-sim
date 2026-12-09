@@ -1,6 +1,6 @@
 # Features
 
-<sub>[README](../README.md) · [Getting started](getting_started.md) · [Features](features.md) · [Scripting and remote control](remote_and_scripting.md) · [World generation](world_generation.md)</sub>
+<sub>[README](../README.md) · [Getting started](getting_started.md) · [Features](features.md) · [Controls and input](controls.md) · [Scripting and remote control](remote_and_scripting.md) · [World generation](world_generation.md)</sub>
 
 What each part of the simulator does, with the components to look for and links to the plugin READMEs that go deeper.
 
@@ -40,11 +40,12 @@ RAMMP Gen1 also runs on MuJoCo from its own MJCF (`BP_RammpGen1PoweredFront_Ramm
   (`URammsRammpGen1CurbController`; public maps in `/Game/Maps/Curb`).
 - **Level assist**: the lifts keep the rider level on sloping ground
   (`URammsLevelAssistComponent`; maps in `/Game/Maps/Level`).
-- **The three stops**: the normal stop, the emergency stop and a simulated power
-  loss, on every robot with a robot base.
 
-Driving all of this, and the drive modes (differential, holonomic on bases that
-have omni wheels, low-level), is in [Controls and input](controls.md); which robot
+Both pawns have **the three stops**: the normal stop, the emergency stop and a
+simulated power loss, as every robot with a robot base does.
+
+Driving all of this, and the drive modes (differential, curb, and on the RAMMP
+Gen2 pawns holonomic and low-level), is in [Controls and input](controls.md); which robot
 starts in a level, and how to pick another, in
 [Robot pawns and game modes](robot_pawn.md).
 
@@ -252,7 +253,7 @@ arbitration, so nothing hard-codes a key map or a motor name:
 Keys, gamepad, the HUD, drive modes, curb and level assist, the stops and every
 control id: [Controls and input](controls.md). How it was designed:
 [UI panels and input](ui_input_refactor_plan.md) and
-[Holonomic drive and the position pad](holonomic_drive_and_position_pad.md).
+[Holonomic drive and position pad](holonomic_drive_and_position_pad.md).
 
 ## Pedestrian Crowds
 

@@ -8,8 +8,9 @@ The lift-drive assets live in the optional `RammsPrivateAssets` plugin
 restart the editor); the MuJoCo builders/tests need it, the Chaos chair test
 doesn't. `move_private_assets.py` is the one-shot migration that put them there.
 
-- `make_assets.py` — creates the motor / 5-bar DataTables (RAMMP Gen1's under
-  `/Game/Robots/Data`, the lift-drive ones in the private plugin), adds
+- `make_assets.py` — creates the motor and 5-bar DataTables (RAMMP Gen1's motor
+  table under `/Game/Robots/Data`; the lift-drive motor and 5-bar tables in the
+  private plugin), adds
   `RobotBase` to `BP_RammpGen1_Ramms`, and builds
   `BP_LiftDriveLinkage_Ramms` (child of the imported articulation) with the
   base, diff-drive and both centre 5-bar controllers. Idempotent.
@@ -43,7 +44,7 @@ doesn't. `move_private_assets.py` is the one-shot migration that put them there.
   the surface's lift axes and source arbitration are checked
   (`control_surface_check.py`), the Kinova arm and gripper are driven through
   `arm.forward` / `gripper.closed` / `arm.resync` (`chaos_arm.py`), the
-  RammsUISubsystem registry is checked, Enhanced Input actions are injected
+  `URammsControlSurfaceRegistry` is checked, Enhanced Input actions are injected
   through `ControlInput` (lift motor group, gripper open / close, arm up —
   `control_input_check.py`), a gamepad is driven at its keys
   (`control_input_check.py pad_axis / pad_key / pad_hold`, `URammsInputTestLibrary`): the

@@ -1,6 +1,6 @@
 # Robot pawns and game modes
 
-<sub>[README](../README.md) · [Getting started](getting_started.md) · [Features](features.md) · [Controls and input](controls.md) · [Scripting and remote control](remote_and_scripting.md)</sub>
+<sub>[README](../README.md) · [Getting started](getting_started.md) · [Features](features.md) · [Controls and input](controls.md) · [Scripting and remote control](remote_and_scripting.md) · [World generation](world_generation.md)</sub>
 
 What a robot is in the level, which game mode spawns it, and how to start a level with another
 robot. Driving, motors, cameras and input all live in components (`RobotBase`, the drive
@@ -46,29 +46,29 @@ clobber it: `BP_RammpGen1PoweredFront_Ramms` is a child of
 `Scripts/rammp_gen1_mujoco/make_rammp_gen1_pawn.py` from `mujoco/rammp_gen1`. Its `RobotBase` uses
 the MuJoCo backend, and its cameras sit on the simulated `chassis` body, because the actor root
 does not move with the simulated bodies. `AutoPossessPlayer = Player 0` makes a placed one the
-player's robot. A pawn spawned at player login would never be simulated, so the MuJoCo game modes
-spawn it before the scene compiles (below).
+player's robot. A pawn spawned at player login would never be simulated, so the game modes built on
+`ARammsMujocoTestGameMode` spawn it before the scene compiles (below).
 
 ## Game modes and robot selection
 
 | Game mode | Pawn | Controller | Maps |
 |---|---|---|---|
-| `BP_RammpGen1GameMode` (the project default, `GlobalDefaultGameMode` in `Config/DefaultEngine.ini`) | `BP_RammpGen1_Ramms` | `ARammsPlayerController` | `Map_Demo`, `Map_RampTest`, `Map_CrowdTest`, `Map_Dojo`, and every map without an override (`Map_BaseTest`, `Map_CurbTest`, `Map_StairTest`, `Map_DoorTest`) |
-| `BP_RammpGen1MujocoGameMode` | `BP_RammpGen1_Mujoco` | `ARammsPlayerController` | `Map_RammpTest_URL` |
-| `BP_Gen3_GameMode`; `BP_Gen3_Mujoco_GameMode` | `BP_Kinova_Gen3_Pawn`, placed in the map; `BP_Gen3_Mujoco` | the engine's default | `Map_ArmTest`, `Map_GraspTest`; `Map_GraspTestURL` |
+| `BP_RammpGen1GameMode` (the project default, `GlobalDefaultGameMode` in `Config/DefaultEngine.ini`) | `BP_RammpGen1_Ramms` | `ARammsPlayerController` | `Map_Demo`, `Map_RampTest`, `Map_CrowdTest`, `Map_Dojo`, the generated `Map_Gen_*` levels, and every map without an override (`Map_BaseTest`, `Map_CurbTest`, `Map_StairTest`, `Map_DoorTest`, `Map_NewtonTest`) |
+| `BP_RammpGen1MujocoGameMode` (a plain game mode: URLab's hotkeys and simulate widget stay on) | `BP_RammpGen1_Mujoco` | `ARammsPlayerController` | `Map_RammpTest_URL` |
+| `BP_Gen3_GameMode`; `BP_Gen3_Mujoco_GameMode` (plain, as above) | `BP_Kinova_Gen3_Pawn`, placed in the map; `BP_Gen3_Mujoco` | the engine's default | `Map_ArmTest`, `Map_GraspTest`; `Map_GraspTestURL` |
 | `BP_RammpGen1PoweredFrontGameMode` (child of `ARammsMujocoTestGameMode`) | `BP_RammpGen1PoweredFront_Ramms` | `APlayerController` | `Map_RammpGen1Curb_URL` |
 | `ARammsRobotGameMode` (the C++ class, as a map's GameMode Override) | the robot chosen at start | the definition's, else `APlayerController` | the public curb maps `/Game/Maps/Curb/Map_Curb_*_URL` and level-assist maps `/Game/Maps/Level/Map_Level_*_URL` |
 
 `ARammsPlayerController` adds optional project-wide input mapping contexts
 (`DefaultMappingContexts`) and nothing else: a robot's keys come from its `ControlInput`.
 
-**`ARammsMujocoTestGameMode`** (RammsMujocoSupport) is the base of the MuJoCo game modes. It
-spawns `DefaultPawnClass` at the PlayerStart before the MuJoCo scene compiles
+**`ARammsMujocoTestGameMode`** (RammsMujocoSupport) is the base of `BP_RammpGen1PoweredFrontGameMode`
+and `ARammsRobotGameMode`. It spawns `DefaultPawnClass` at the PlayerStart before the MuJoCo scene compiles
 (`bSpawnDefaultPawnBeforeCompile`), possesses it with a plain `APlayerController`, starts the
 simulation as soon as the manager is up (`bStartSimulationOnBeginPlay`, within
 `SimulationStartTimeoutSeconds`, 15 s; the scene starts paused by design), hides URLab's simulate
-widget (`bHideSimulateWidget`) and turns off URLab's hotkeys (`bDisableUrlabHotkeys`), whose
-functions come back as the `sim.*` controls.
+widget once the simulation runs (`bHideSimulateWidget`) and turns off URLab's hotkeys and the
+widget's Tab toggle (`bDisableUrlabHotkeys`), whose functions come back as the `sim.*` controls.
 
 **`ARammsRobotGameMode`** (RammsMujocoSupport, a child of `ARammsMujocoTestGameMode`) lets a level
 name no robot at all. Robots are `URammsRobotDefinition` data assets kept with each robot's content

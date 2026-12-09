@@ -1,4 +1,4 @@
-# Holonomic drive and the position pad: design record
+# Holonomic drive and position pad: design record
 
 **Status (2026-12-09): built.** The holonomic drive landed on 2026-09-22 (rammp-org/ramms-core#25,
 rammp-org/ramms-sim#55) and the position pad on 2026-09-26 (rammp-org/ramms-control#1,
@@ -142,10 +142,10 @@ Things worth knowing when tuning such contacts in MuJoCo:
 - A contact's `solref` / `solimp` are a mix of its two geoms' values (weighted by `solmix`) unless one
   geom has the higher priority, in which case that geom's apply.
 - `impratio` (the friction cone's stiffness against the normal's) acts on elliptic cones only.
-- Braked on a cross slope, roller contacts sliding along the hubs' roll lines showed as creep (MuJoCo's
-  soft contacts, which a rubber roller does not have); stiffer, prioritised roller contacts and a
-  higher `impratio` on the levels cut it to a small fraction (rammp-org/ramms-sim#109). Making them
-  stiffer still made the robot slide more, not less.
+- Braked on a cross slope, roller contacts sliding along the hubs' roll lines show as creep (MuJoCo's
+  soft contacts, which a rubber roller does not have). Stiffer, prioritised roller contacts and a
+  higher `impratio` on the levels are the levers (rammp-org/ramms-sim#109), up to a point: past it,
+  stiffer contacts make the robot slide more. The private model's figures are in its plugin's README.
 
 Friction and contact settings on the `MjGeom` components are URLab beta properties (`TOptional`,
 unset by default, so a geom inherits its class), and overrides belong on the geoms via a script, so
@@ -207,11 +207,9 @@ As built:
 | Holding still on the wheels' brakes | RammsCore | rammp-org/ramms-core#45 |
 | Stiff roller contacts (private model) | RammsPrivateAssets | rammp-org/ramms-sim#109 |
 | Motion legs timed on the simulation clock | ramms-sim | rammp-org/ramms-sim#129 |
+| `Drive::Turn` and `Drive::Strafe` documented as right-positive, as the code and tests use them | RammsControl | rammp-org/ramms-control#6 |
 
 ## Left open
 
-- `RammsControlIds.h` on ramms-control's main documents `Drive::Turn` and `Drive::Strafe` as "Left
-  positive"; the code and tests use right-positive for both (`RammsHolonomicDriveController.h`,
-  `RammsDriveMotion.h`, `RammsDriveHandOverTests.cpp`). The fix is open as rammp-org/ramms-control#6.
 - RammsAccess intents carry no strafe, so an access device cannot drive sideways (see
   [UI panels and input](ui_input_refactor_plan.md#left-open)).

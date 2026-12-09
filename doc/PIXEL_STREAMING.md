@@ -115,7 +115,7 @@ producer` — see [Hardening](#how-ramms-hardens-the-video-path).
 Open **http://127.0.0.1:8080** and click into the page. Video streams out;
 mouse/keyboard/touch stream back in (WASD drives the chair). From other
 devices on the LAN use this machine's IP instead of `127.0.0.1`. More
-viewers = more tabs/devices pointed at the same URL (see
+viewers would be more tabs/devices pointed at the same URL (untried with RAMMS; see
 [Multiple viewers and demos](#multiple-viewers-and-demos)).
 
 The ⓘ button on the player page opens live session stats (codec, bitrate,
@@ -139,7 +139,8 @@ with input turned off.
 ## Multiple viewers and demos
 
 Each browser on the player page is its own WebRTC peer of the same streamer,
-so every extra tab or device gets the same view. For a booth or a demo you
+so every extra tab or device gets the same view. Pixel Streaming supports
+this; several viewers of one RAMMS stream have not been tried. For a booth or a demo you
 need a machine running the sim, the signalling server, and any number of
 screens, tablets or phones pointed at `http://<host>:8080`. Turn input off on
 the frontends of watch-only screens, so only one device drives.

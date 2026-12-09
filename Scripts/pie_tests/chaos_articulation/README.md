@@ -41,7 +41,8 @@ go to Chaos when its `Backend` is Chaos (or the articulation carries a
 ```python
 # Chaos: a level with the pawn and no MuJoCo manager; CR_SWITCH adds the component at runtime
 CA_MAP = "/Game/ChaosProto/Map_ChaosRobot"
-CA_ACTORS = [("<the robot pawn's Blueprint path>", (0.0, 0.0, 1.0))]
+PAWN_PATH = "<your robot pawn's Blueprint path>"  # for example PAWN in ../base_component/mj_setup.py
+CA_ACTORS = [(PAWN_PATH, (0.0, 0.0, 1.0))]
 exec(open(D + "chaos_map.py").read())
 CR_OUT = "robot_chaos"; CR_SWITCH = ""; exec(open(D + "robot_run.py").read())
 

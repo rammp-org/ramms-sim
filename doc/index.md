@@ -21,8 +21,15 @@ Robot software can run against it unchanged: the simulator publishes over RTPS w
 
 ## Plans and design records
 
-- [Open work](open_work.md): everything planned or left open, in one list, with where each item's detail is. The plans with most still to do are [MuJoCo simulation](mujoco_sim_roadmap.md) and [Parallel simulation](PARALLEL_SIM_PLAN.md).
-- The design records after them describe built work: how and why it was designed, what landed, and what was left open.
+- [Open work](open_work.md): the work planned or left open, in one list, with where each item's detail is. The plans with most still to do are [MuJoCo simulation](mujoco_sim_roadmap.md) and [Parallel simulation](PARALLEL_SIM_PLAN.md).
+- The design records describe built work: how and why it was designed, what landed, and what was left open (the Chaos backend still has phases to go):
+  - [Robot base component](base_component_controls.md)
+  - [UI panels and input](ui_input_refactor_plan.md)
+  - [Holonomic drive and position pad](holonomic_drive_and_position_pad.md)
+  - [Chaos physics backend](chaos_physics_backend_plan.md)
+  - [Camera segmentation](camera_segmentation_plan.md)
+  - [World generation MuJoCo export](worldgen_mujoco_export.md)
+  - [Dojo articulated furniture](dojo_asset_pipeline.md)
 
 ## Source
 

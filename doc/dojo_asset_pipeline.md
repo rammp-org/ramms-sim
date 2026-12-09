@@ -50,4 +50,5 @@ The exporter can also write `<asset>_mjcf.xml` (bodies, `hinge`/`slide` joints w
 - Furniture on MuJoCo levels: import the MJCF outputs, or convert the Blueprints to URLab articulations.
 - Where the source `dojo.blend` lives is not recorded.
 - The legacy skeletal mode's Unreal importer (`ue_import_dojo.py`) is in no branch of this repository; `UCabinetPhysicsTools::CreateBoxPhysicsAsset` (`Source/Ramms/Furniture/CabinetPhysicsTools.h`), which builds box physics assets for those skeletal meshes, remains.
-- `Scripts/dojo_articulated_export.py` and `Scripts/dojo_scene_fixes.py` are copies of ramms-blender-plugin's `pipeline/` files, identical on 2026-12-09.
+- `Scripts/dojo_articulated_export.py` and `Scripts/dojo_scene_fixes.py` are copies of ramms-blender-plugin's `pipeline/` files, identical on 2026-12-09: pick one home for them.
+- ramms-blender-plugin's `docs/dojo_asset_pipeline.md` is stale on the Unreal side (UE 5.7, port 6776, `/Game/DojoParts`, RammsMujocoPhysics, 65 Blueprints); for the Unreal half this page supersedes it.
