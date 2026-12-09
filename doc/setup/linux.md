@@ -70,9 +70,9 @@ separate download, built for each engine version:
    entries in step 7, look for **Fab** under **Edit > Plugins**, turn it on,
    and restart the editor.
 
-A Quixel Bridge plugin, where the page offers one for your engine version,
-installs the same way, into `Engine/Plugins/Bridge`. The project does not need
-it.
+The page has a **Quixel Bridge** plugin for 5.8 as well. It installs the same
+way, into `Engine/Plugins/Bridge`, and opens from **Window > Get Content >
+Quixel Bridge**. The project does not need it.
 
 ## 3. Install the build tools
 
@@ -227,8 +227,9 @@ git pull
 git submodule update --init --recursive
 ```
 
-After a new engine release, download the Fab plugin for it too (step 2):
-the old one does not load in the new engine.
+After a new engine release, download the Fab plugin (and Bridge, if you use
+it) for that release too (step 2): a plugin built for the old one does not
+load in the new engine.
 
 ## Troubleshooting
 
