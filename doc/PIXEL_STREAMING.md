@@ -18,7 +18,7 @@ Status by platform (2026-12-09):
 | Windows | **Checked end to end** 2026-08-05 (RTX, NVENC H264): view and drive, reconnects |
 | macOS | `-game` streaming confirmed 2026-08-19 with VP8 (`Scripts/ps_probe`). H264 through VideoToolbox was not confirmed. Packaged runs: see [Packaged-build gotchas](#packaged-build-gotchas-mac-test-campaign-2026-08-19) |
 | Linux | Not checked. Linux builds include Pixel Streaming, but no Linux run has been recorded |
-| LinuxArm64 | Not available: Pixel Streaming 2 has no LinuxArm64 build, so RAMMS leaves it out there |
+| LinuxArm64 | Not available: Pixel Streaming 2 has no LinuxArm64 build, so RAMMS leaves it out there. On the Jetson, the operator interface streams with its own streamer, which works there: see [RammpUI](#rammpui-the-operator-interface) |
 
 ## Architecture (30 seconds)
 
@@ -254,9 +254,20 @@ producer-side; note the engine does NOT retry capture after an error.
 
 ## RammpUI: the operator interface
 
+**Status: done, and tested on the Jetson.**
 [RammpUI](https://github.com/rammp-org/rammp-ui), the operator interface on
-the chair's Jetson AGX Orin, does not use Pixel Streaming. Pixel Streaming 2
-cannot ship in a LinuxArm64 build:
+the chair's Jetson AGX Orin, streams its screen to phones, tablets and laptops
+on the robot's network, and one viewer at a time can drive it.
+- **On the Jetson** (2026-12-07, rammp-org/rammp-ui#115): with fingers sent from
+  a WebRTC viewer, a tap opened Settings, one-finger drags scrolled it and
+  orbited the 3D view, and a two-finger spread zoomed in. The browser clip in
+  RammpUI's README was recorded from a Jetson running v0.3.0.
+- **On a test bench** (`Scripts/UIStream/test/run.sh`, headless Chromium
+  viewers): the picture, taps and drags to the pixel, two viewers and handing
+  control over, and dropped connections.
+
+It does not use Unreal's Pixel Streaming, because Pixel Streaming 2 cannot
+ship in a LinuxArm64 build:
 - its modules allow Win64, Linux (x86_64), Mac, Android and iOS only;
 - its WebRTC library, EpicRtc, ships no Linux aarch64 build, and its source
   is not public;
@@ -267,7 +278,8 @@ So RammpUI streams its own screen.
   local link (`127.0.0.1:30040`), with or without a screen.
 - **Encode and send.** It encodes them with the Jetson's hardware H.264
   encoder (`nvv4l2h264enc`) in GStreamer and sends them to each browser
-  through its own `webrtcbin`.
+  through its own `webrtcbin`. Viewers (four by default) share one capture and
+  one encode, which run only while someone watches.
 - **Page and signalling** are served on port 8080.
 - **Control.** One viewer at a time can take control: fingers are applied as
   touches, and mouse and scroll events as the mouse.
@@ -284,8 +296,8 @@ How to run it: rammp-ui's
 | A phone's or tablet's fingers as touches (scroll, pinch) | rammp-org/rammp-ui#115 (2026-12-07) |
 
 A RammpUI on Windows does not enable Pixel Streaming 2 either
-(`RammpUI.uproject`). Independent caregiver or clinician sessions, as
-opposed to mirroring the driver's screen, have not been built.
+(`RammpUI.uproject`). Every viewer sees the operator's screen: sessions of
+their own for caregivers or clinicians have not been built.
 
 ## Background: why the video went black
 

@@ -56,7 +56,7 @@ SLURM job array
 | Piece | State (2026-12-09) |
 |---|---|
 | Linux x86_64 packages | Cross-compiled from Windows: cooked, staged and pakked 2026-07-17. The game target was rebuilt and linked after ProtoSpec and MjShim were added (rammp-org/ramms-sim#124, 2026-11-03); no package since. Native Linux scripts: the editor builds on Ubuntu 22.04 (rammp-org/ramms-sim#41); `package_linux.sh` has not been run. |
-| LinuxArm64 packages | `-Platform LinuxArm64` (rammp-org/ramms-sim#125, rammp-org/UnrealRoboticsLab#10). One package built 2026-11-03; never run on a device. Pixel Streaming is left out of it. |
+| LinuxArm64 packages | `-Platform LinuxArm64` (rammp-org/ramms-sim#125, rammp-org/UnrealRoboticsLab#10). One package built 2026-11-03; never run on a device. Pixel Streaming is left out of it. RammpUI's LinuxArm64 packages, from the same toolchain, run on the Jetson; [ARM64 Linux](getting_started.md#cross-compile-for-linux-from-windows) lists what a UE 5.8 build needs there, which RAMMS's config lacks. |
 | Headless launcher | `Scripts/run_headless.sh [MAP] [INSTANCE] [extra args]`: offscreen Vulkan, fixed time step (`RAMMS_FPS`, default 30), per-instance `-saveddir`, URLab port block. |
 | Container | `containers/ramms.def`: Apptainer, Ubuntu 24.04, Vulkan loader, NVIDIA ICD manifest; run with `--nv`. No build or run recorded on `main` (see rammp-org/ramms-sim#32). |
 | URLab bridge | msgpack/ZMQ step RPC, state PUB, camera PUBs, same-host SHM. Step modes: `Direct` (the client sends controls, the sim steps N and returns observations) and `Puppet` (the client owns the integrator, UE renders qpos). Per-instance ports are native (`-URLabInstanceIndex`, `-URLabPortBase`, `-URLabPortStride`, plus `URLAB_*` env twins). |
@@ -240,7 +240,9 @@ without a connection URL, and attach streaming only to debug launches.
   coturn on a head node?
 - Pixel Streaming signalling: one port per instance, or one process multiplexing streamer ids?
 - Does any target need the LinuxArm64 RAMMS package (a simulator on a Jetson)? It builds, but
-  has never been run on a device.
+  has never been run on a device. RammpUI's packages show that UE 5.8 runs on the Jetson AGX Orin,
+  with a newer Vulkan loader and `r.Vulkan.AllowDynamicRendering=0`
+  ([ARM64 Linux](getting_started.md#cross-compile-for-linux-from-windows)).
 - RTPS in multi-instance runs: robot software against N simulators needs one domain per
   instance.
 - URLab upstream: the per-instance port switches have been upstream since v0.6.0-beta. Our fork

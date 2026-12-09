@@ -243,9 +243,10 @@ tried with RAMMS. Watching headless cluster instances with it is planned
 ([Parallel simulation](PARALLEL_SIM_PLAN.md#live-viewing-of-cluster-instances)).
 
 This is for the simulator. RammpUI, the operator interface on the chair's
-Jetson, does not use Pixel Streaming, which has no LinuxArm64 build: it
-streams its own screen to browsers with GStreamer and the Jetson's hardware
-encoder ([RammpUI: the operator interface](PIXEL_STREAMING.md#rammpui-the-operator-interface)).
+Jetson, streams too, and that works on the Jetson. It does not use Pixel
+Streaming, which has no LinuxArm64 build: it streams its own screen to
+browsers with GStreamer and the Jetson's hardware encoder
+([RammpUI: the operator interface](PIXEL_STREAMING.md#rammpui-the-operator-interface)).
 
 Quick start (two processes + a browser):
 
