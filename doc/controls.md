@@ -437,6 +437,7 @@ held), Position and Velocity (targets), Enum, Action, Text, and read-only readin
 | `sim.debug.contacts`, `.visuals`, `.collisions`, `.joints`, `.quick_convert_collisions`, `.shader_mode`, `.tendons` | same | Action | URLab's 1 to 7 debug toggles |
 | `sim.frame_lock`; `sim.frame_lock.state` | same | Enum: Off, Matched, 1/16 s; Text | URLab's frame-locked stepping (`urlab.LockedFrameSeconds`) |
 | `sim.robot`, `sim.robot.load`; `sim.robot.active` | `URammsRobotSelectComponent` (added by `ARammsRobotGameMode`, and on the picker) | Enum, Action; Text | stage a robot, then load the level with it |
+| `showcase.station`, `showcase.go`, `showcase.prev`, `showcase.next`; `showcase.caption`; `showcase.camera`; `showcase.progress` | `URammsShowcaseComponent` (added by `ARammsShowcaseGameMode`, on the curb showcase map) | Enum, Action; Text; Enum; read, cm | the stations and their views: [Curb showcase](curb_showcase.md); allowed while stopped |
 | `safety.estop`, `safety.reset`, `safety.power_loss`, `safety.power_restore` | the surface (the robot base's stops) | Action | [The stops](#the-stops) |
 | `safety.state`; `safety.status` | same | read (0 running, 1 e-stop, 2 power lost, 3 both); Text | |
 | `motor.<id>` | the surface, for registry motors no contributor claims | from `FRammsMotorSpec` | Position in rad (or cm), Velocity in rad/s, Torque in the backend's units; an unset `ControlRange` stays unbounded |

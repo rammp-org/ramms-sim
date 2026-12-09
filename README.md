@@ -229,6 +229,7 @@ The guides, plans and design records in [`doc/`](doc) are also published, with s
 | [Getting started](doc/getting_started.md) | Prerequisites, installation, the URLab fork, the RTPS native library, Fab packs, command-line builds and packaging, Linux cross-compiles, repository layout, renderer, game and RTPS settings, code style, submodule updates, automation tests, troubleshooting |
 | [Features](doc/features.md) | The RAMMP Gen1 base (Chaos, and MuJoCo with curb crossings and level assist), Kinova Gen3 arm, physics backends, van, sensors, camera capture and segmentation, streaming, robot software over RTPS, control surface and input, crowds, world generation and SimReady articulations, URDF |
 | [Controls and input](doc/controls.md) | What each robot offers, keys and gamepad, the HUD, drive modes, the position pad, curb and level assist, the stops, cameras, every control id |
+| [Curb showcase](doc/curb_showcase.md) | A demo map of nine stations (curb heights, angled approaches, a curb ramp, sloped streets, level assist), its cameras and an unattended tour |
 | [Robot pawns and game modes](doc/robot_pawn.md) | The kinds of robot pawn, the game modes and their maps, choosing a robot at start, building a robot from parts |
 | [Scripting and remote control](doc/remote_and_scripting.md) | Python Remote Execution, recording runs for video, ramms-tools over the Remote Control API, robot software over RTPS, Pixel Streaming, the MCP server and RAMMS toolset |
 | [World generation](doc/world_generation.md) | Presets, seeds, the manifest and the example levels |
