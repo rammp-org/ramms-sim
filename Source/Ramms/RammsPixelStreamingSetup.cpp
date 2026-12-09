@@ -57,7 +57,7 @@ namespace RammsPixelStreaming
 		// Starts capturing after the next rendered frame and restarts itself on
 		// viewport resize, so installing this early is safe.
 		Streamer->SetVideoProducer(UE::PixelStreaming2::FVideoProducerMediaCapture::CreateActiveViewportCapture());
-		UE_LOG(LogRamms, Log, TEXT("Pixel Streaming: switched default streamer to the viewport MediaCapture producer (immune to extra Slate windows; see doc/PIXEL_STREAMING_PLAN.md)"));
+		UE_LOG(LogRamms, Log, TEXT("Pixel Streaming: switched default streamer to the viewport MediaCapture producer (immune to extra Slate windows; see doc/PIXEL_STREAMING.md)"));
 	}
 #endif // RAMMS_WITH_PIXEL_STREAMING
 

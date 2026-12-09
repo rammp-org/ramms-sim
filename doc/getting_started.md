@@ -1,6 +1,6 @@
 # Getting started
 
-<sub>[README](../README.md) · [Getting started](getting_started.md) · [Features](features.md) · [Scripting and remote control](remote_and_scripting.md) · [World generation](world_generation.md)</sub>
+<sub>[README](../README.md) · [Getting started](getting_started.md) · [Features](features.md) · [Controls and input](controls.md) · [Scripting and remote control](remote_and_scripting.md) · [World generation](world_generation.md)</sub>
 
 Installing, building and configuring RAMMS-Sim, and working on it. For a
 step-by-step setup on a new machine, from installing the engine onwards,
@@ -242,7 +242,7 @@ you copy into the engine before the editor has a Fab window:
 
 Open `Ramms.uproject` in Unreal Engine 5.8. The plugins are automatically
 detected and compiled (or build from the command line — see the next
-section).
+section). Press **Play**; how to drive is in [Controls and input](controls.md).
 
 ## Building from the command line
 
@@ -477,7 +477,7 @@ ramms-sim/
 ├── Source/Ramms/              Main game module (robot pawns, player controller, Pixel Streaming setup, the sim's RTPS: RammsRobotRtps*)
 ├── Scripts/                   Build, packaging (build_rtps_native, the Linux scripts), editor remote execution, worldgen and PIE test scripts
 ├── containers/                Apptainer definition for headless cluster runs
-├── doc/                       These guides, design notes, plans and images (README media in doc/images/readme/)
+├── doc/                       These guides, plans, design records and images (README media in doc/images/readme/)
 └── Ramms.uproject             Project file
 ```
 
@@ -511,10 +511,11 @@ global illumination. Key settings in `Config/DefaultEngine.ini`:
   pawn `BP_RammpGen1_Ramms`, controller `ARammsPlayerController`); a level can
   set its own
 - **Robot picker:** a level started through `ARammsRobotGameMode` (the curb
-  maps) spawns the robot named by `?Robot=` on the map URL, `-RammsRobot=` or
+  and level maps) spawns the robot named by `?Robot=` on the map URL, `-RammsRobot=` or
   `ramms.Robot`, else the level's default, else `DefaultRobotId`
   (`rammp_gen1`) under `[/Script/RammsCore.RammsRobotSettings]` in
-  `Config/DefaultGame.ini`
+  `Config/DefaultGame.ini`; see
+  [Robot pawns and game modes](robot_pawn.md#game-modes-and-robot-selection)
 - **Splitscreen:** Enabled (2-player horizontal, 3-player top-favored)
 
 ### RTPS

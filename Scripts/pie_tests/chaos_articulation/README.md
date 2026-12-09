@@ -41,7 +41,8 @@ go to Chaos when its `Backend` is Chaos (or the articulation carries a
 ```python
 # Chaos: a level with the pawn and no MuJoCo manager; CR_SWITCH adds the component at runtime
 CA_MAP = "/Game/ChaosProto/Map_ChaosRobot"
-CA_ACTORS = [("/RammsPrivateAssets/Robots/BP_LiftDriveLinkage_Ramms", (0.0, 0.0, 1.0))]
+PAWN_PATH = "<your robot pawn's Blueprint path>"  # for example PAWN in ../base_component/mj_setup.py
+CA_ACTORS = [(PAWN_PATH, (0.0, 0.0, 1.0))]
 exec(open(D + "chaos_map.py").read())
 CR_OUT = "robot_chaos"; CR_SWITCH = ""; exec(open(D + "robot_run.py").read())
 
@@ -211,24 +212,5 @@ drive limits. The Phase 1 values (8 / 1 iterations, force limits ×10) are in br
 - Chaos now reaches the pose with little overshoot; the Phase 1 wobble was the solver, not the gains.
 - The gripper's servos track, but its passive linkage settles on a different branch (see the plan).
 
-**Lift-drive linkage base** (private assets)
-- **Driving in the `fwd` stance** (this script's schedule): 3.5 m with +1° of yaw, against MuJoCo's
-  3.4 m with −10° (7.0 m with −121° in Phase 1). The six-wheel case was the solver: with 8 / 1
-  iterations the stance servos sagged, and the wheels shared the load unevenly.
-- **Driving in the mid stance** (Phase 1 settings): 4.3 m against 3.5 m, with a heading change of
-  −0.1° against +0.5°.
-- **Through its controllers** (`robot_run.py`, the linkage pawn):
-
-| | MuJoCo | Chaos |
-|---|---|---|
-| center linkages to the bottom (−14.9 cm) | −14.9 cm; chassis up 25.3 cm | −14.9 cm; up 25.2 cm |
-| to the top (19 cm asked) | stops at 13.7 cm | 15.7–16.3 cm |
-| to the middle (2.0 cm) | 2.2 cm; chassis 10.5 cm up | 2.7 cm; 9.6 cm |
-| `drive.forward` 1, 3 s | 1.42 m/s, heading +9° | 1.20 m/s, heading +12° |
-| stop | coasts (wheels still at 10 rad/s 1 s later) | parked by the brake in 0.3 s |
-| `drive.turn` 1, 3 s | 188°/s | 308°/s |
-| idle between commands | holds | holds |
-| editor frame rate | 56 fps | 100 fps |
-
-  The turn is 1.6× faster and straight driving 15 % slower on Chaos; in both engines the rear wheels
-  skid. That is open (see the plan).
+**The lift-drive base** (RAMMP Gen2, private): its results through these scripts are in the private
+`RammsPrivateAssets` plugin's README.

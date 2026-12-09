@@ -1,6 +1,6 @@
 # Scripting and remote control
 
-<sub>[README](../README.md) · [Getting started](getting_started.md) · [Features](features.md) · [Scripting and remote control](remote_and_scripting.md) · [World generation](world_generation.md)</sub>
+<sub>[README](../README.md) · [Getting started](getting_started.md) · [Features](features.md) · [Controls and input](controls.md) · [Scripting and remote control](remote_and_scripting.md) · [World generation](world_generation.md)</sub>
 
 Driving RAMMS-Sim from outside: Python in the editor, the ramms-tools CLIs over Remote Control, robot software over RTPS, a browser over Pixel Streaming, and AI assistants over MCP.
 
@@ -61,7 +61,8 @@ The sister repository [ramms-tools](https://github.com/rammp-org/ramms-tools)
 (`pip install -e ../ramms-tools`) is the supported way for programs and users
 to drive RAMMS from outside the editor. It talks to the engine's **Remote
 Control API** (HTTP port 30010, in the editor and in `-game` / packaged
-builds with the plugin) and ships a library plus CLIs: `ramms-control`,
+builds with the plugin; outside the editor the web server starts only with
+`-RCWebControlEnable` on the command line) and ships a library plus CLIs: `ramms-control`,
 `ramms-curb`, `ramms-sensors`, `ramms-kinova`, `ramms-rammp-gen1`,
 `ramms-gripper`, `ramms-pose`, `ramms-imu`, `ramms-stream`, `ramms-notify`,
 `ramms-status`, `ramms-tui`, and `ramms-worldgen` for
@@ -205,7 +206,7 @@ when asked to, and the possessed robot then publishes the same base topics the r
 | `rt/tf` | `tf2_msgs/TFMessage` (`odom` -> `base_link`) | the same |
 | `rt/base/imu` | `sensor_msgs/Imu` (frame `base_imu_link`) | the robot's IMU sensor component |
 
-They match the real MIB's: reliable, 50 Hz (capped by the frame rate), REP-103/105 units and
+They match what the real robot's base publishes: reliable, 50 Hz (capped by the frame rate), REP-103/105 units and
 frames, wall-clock UTC stamps. When possession moves to another robot (the robot picker), the
 base topics move with it. Known gaps: odometry is the base body's true motion (no slip or drift
 model), and `base_link` is that body's origin (on Gen1 the MuJoCo chassis, not the wheel-axle
@@ -236,8 +237,15 @@ The real robots use domain 0, which the plugin warns about by default (`DomainZe
 View and drive the sim from any web browser — desktop, tablet, or phone —
 with no client install. Built on Unreal's Pixel Streaming 2 plugin (WebRTC):
 the sim hardware-encodes its viewport and streams it out; browser
-mouse/keyboard/touch input streams back in. Works for local dev sessions,
-watching headless cluster instances live, and multi-viewer demo setups.
+mouse/keyboard/touch input streams back in. It works for local dev sessions;
+Pixel Streaming can serve several viewers of one stream, which has not been
+tried with RAMMS. Watching headless cluster instances with it is planned
+([Parallel simulation](PARALLEL_SIM_PLAN.md#live-viewing-of-cluster-instances)).
+
+This is for the simulator. RammpUI, the operator interface on the chair's
+Jetson, does not use Pixel Streaming, which has no LinuxArm64 build: it
+streams its own screen to browsers with GStreamer and the Jetson's hardware
+encoder ([RammpUI: the operator interface](PIXEL_STREAMING.md#rammpui-the-operator-interface)).
 
 Quick start (two processes + a browser):
 
@@ -264,9 +272,8 @@ streamer to a viewport-only capture producer — stock UE 5.8 captures every
 window and goes silently black if e.g. a notification toast is open).
 
 See **[PIXEL_STREAMING.md](PIXEL_STREAMING.md)** for macOS/Linux
-launch commands, flags, architecture, and troubleshooting, and
-[PIXEL_STREAMING_PLAN.md](PIXEL_STREAMING_PLAN.md) for the cluster /
-remote-HMI / demo roadmap.
+launch commands, flags, architecture, troubleshooting, and multiple viewers
+and demos.
 
 ## MCP Server (AI assistants in the editor)
 

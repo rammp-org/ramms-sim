@@ -221,30 +221,32 @@ plus command-line builds, packaging, Linux cross-compiles, configuration and
 
 ## Documentation
 
-The guides and design notes in [`doc/`](doc) are also published, with search, on the RAMMP docs site at <https://rammp-org.github.io/ramms/>.
+The guides, plans and design records in [`doc/`](doc) are also published, with search, on the RAMMP docs site at <https://rammp-org.github.io/ramms/>.
 
 | Guide | What's in it |
 |-------|--------------|
 | [Setup by platform](doc/setup/index.md) | Step by step on [Windows](doc/setup/windows.md), [macOS](doc/setup/macos.md) and [Linux](doc/setup/linux.md): the engine (on Linux, with its separate Fab plugin), the toolchain, the native libraries, building, and adding the Fab content |
 | [Getting started](doc/getting_started.md) | Prerequisites, installation, the URLab fork, the RTPS native library, Fab packs, command-line builds and packaging, Linux cross-compiles, repository layout, renderer, game and RTPS settings, code style, submodule updates, automation tests, troubleshooting |
-| [Features](doc/features.md) | The RAMMP Gen1 base, Kinova Gen3 arm, physics backends, van, sensors, camera capture and segmentation, streaming, robot software over RTPS, control surface and input, crowds, world generation and SimReady articulations, URDF |
+| [Features](doc/features.md) | The RAMMP Gen1 base (Chaos, and MuJoCo with curb crossings and level assist), Kinova Gen3 arm, physics backends, van, sensors, camera capture and segmentation, streaming, robot software over RTPS, control surface and input, crowds, world generation and SimReady articulations, URDF |
+| [Controls and input](doc/controls.md) | What each robot offers, keys and gamepad, the HUD, drive modes, the position pad, curb and level assist, the stops, cameras, every control id |
+| [Robot pawns and game modes](doc/robot_pawn.md) | The kinds of robot pawn, the game modes and their maps, choosing a robot at start, building a robot from parts |
 | [Scripting and remote control](doc/remote_and_scripting.md) | Python Remote Execution, recording runs for video, ramms-tools over the Remote Control API, robot software over RTPS, Pixel Streaming, the MCP server and RAMMS toolset |
 | [World generation](doc/world_generation.md) | Presets, seeds, the manifest and the example levels |
-| [Pixel Streaming](doc/PIXEL_STREAMING.md) | Launch flags per platform, architecture and troubleshooting |
+| [Pixel Streaming](doc/PIXEL_STREAMING.md) | Launch flags per platform, architecture, troubleshooting, multiple viewers, and how RammpUI streams instead |
 
-Design notes and plans in [`doc/`](doc):
-[base component and controls](doc/base_component_controls.md),
-[robot pawns](doc/robot_pawn.md),
+Plans and open work in [`doc/`](doc): [open work](doc/open_work.md) (the work
+planned or left open, in one list), [MuJoCo simulation](doc/mujoco_sim_roadmap.md) and
+[parallel simulation](doc/PARALLEL_SIM_PLAN.md).
+
+Design records of built work (some, such as the Chaos backend, with phases
+still open):
+[robot base component](doc/base_component_controls.md),
+[UI panels and input](doc/ui_input_refactor_plan.md),
+[holonomic drive and position pad](doc/holonomic_drive_and_position_pad.md),
 [Chaos physics backend](doc/chaos_physics_backend_plan.md),
-[MuJoCo roadmap](doc/mujoco_sim_roadmap.md),
-[UI and input refactor](doc/ui_input_refactor_plan.md),
 [camera segmentation](doc/camera_segmentation_plan.md),
-[parallel simulation](doc/PARALLEL_SIM_PLAN.md),
-[Pixel Streaming plan](doc/PIXEL_STREAMING_PLAN.md),
-[worldgen MuJoCo export](doc/worldgen_mujoco_export.md),
-[controllers extraction](doc/controllers_extraction.md),
-[holonomic drive and position pad](doc/holonomic_drive_and_position_pad.md) and
-[articulated asset pipeline](doc/dojo_asset_pipeline.md).
+[world generation MuJoCo export](doc/worldgen_mujoco_export.md) and
+[Dojo articulated furniture](doc/dojo_asset_pipeline.md).
 
 ## Plugins
 
@@ -257,8 +259,8 @@ repository and a README that documents it in depth:
 | **RammsMujocoSupport** | MuJoCo support classes and content: Gen3 end-effector teleop, gripper articulation, running URLab articulations on Chaos, choosing the engine per level | [README](https://github.com/rammp-org/ramms-mujoco-support#readme) |
 | **unreal-robotics-lab** | URLab, our fork: MuJoCo in Unreal with MJCF import, 40+ sensors, ZMQ networking, debug drawing and record/replay | [README](https://github.com/rammp-org/UnrealRoboticsLab/tree/ramms/v0.6.0-beta#readme) |
 | **RammsNewtonPhysics** | Experimental Newton worker bridge: a fixed-step subsystem and an articulated-robot API stepped out of process | [README](https://github.com/rammp-org/ramms-newton-physics#readme) |
-| **RammsMujocoPhysics** | Experimental MuJoCo integration scaffold for selective external simulation | [README](https://github.com/rammp-org/ramms-mujoco-physics#readme) |
-| **RammsHumanPhysics** | Experimental human body physics | [README](https://github.com/rammp-org/ramms-human-physics#readme) |
+| **RammsMujocoPhysics** | A placeholder (a README only) for selective external MuJoCo simulation | [README](https://github.com/rammp-org/ramms-mujoco-physics#readme) |
+| **RammsHumanPhysics** | A placeholder (a README only) for human body physics, such as an articulated rider | [README](https://github.com/rammp-org/ramms-human-physics#readme) |
 | **CameraCapture** | Calibrated multi-camera capture: intrinsics, RGB + depth + motion vectors as EXR, segmentation, frustum visualization | [README](https://github.com/finger563/unreal-camera-capture#readme) |
 | **RammsStreaming** | The RMSS binary protocol over TCP (port 30030): images, depth, motion vectors and point clouds | [README](https://github.com/rammp-org/ramms-streaming#readme) |
 | **RammsRtps** | Joins an RTPS (DDS) network with espp's RTPS stack: publishers, subscribers, services and robot interface profiles from C++, Blueprint and Python, with the RAMMP robots' message types. Starts nothing itself: RAMMS starts it and publishes the possessed robot's base topics. Needs its native library built (`Scripts/build_rtps_native`) | [README](https://github.com/rammp-org/ramms-rtps#readme) |
@@ -277,33 +279,37 @@ and CLIs that drive the sim from outside the editor
 
 ## What's next
 
-Work in progress and planned, with the design notes in [`doc/`](doc):
+The main open work; [Open work](doc/open_work.md) has the full list:
 
+- **MuJoCo in packaged builds**: a packaged MuJoCo scene with meshes does not
+  compile yet ([#56](https://github.com/rammp-org/ramms-sim/issues/56)), which
+  blocks headless runs of URLab maps.
 - **Parallel headless simulation** on SLURM GPU clusters for policy training
   and dataset collection. Linux builds (x86_64 and ARM64) cross-compile from
   Windows and launch headless with `Scripts/run_headless.sh`. Next: a packaged
   instance verified end to end, several instances per node, SLURM templates
-  and dataset collection ([plan](doc/PARALLEL_SIM_PLAN.md)).
-- **Generated worlds in MuJoCo**: exporting RammsWorldGen curbs, ramps, steps
-  and walls into the MuJoCo spec so MuJoCo-driven robots collide with them
-  ([design](doc/worldgen_mujoco_export.md)), and Python scene generation for
-  MuJoCo episodes ([roadmap](doc/mujoco_sim_roadmap.md), thread 3).
-- **Instance segmentation**, and class masks streamed over RMSS, next to the
-  class masks CameraCapture writes today
-  ([plan](doc/camera_segmentation_plan.md)).
-- **Controllers as their own plugin**, `ramms-controllers`; the first step,
-  decoupling input from the concrete controllers, is under way
-  ([plan](doc/controllers_extraction.md)).
-- **Remote HMI over Pixel Streaming** for the rammp-ui operator interface
-  ([plan](doc/PIXEL_STREAMING_PLAN.md)), and RammsAccess intents driving the
-  physical robot as well as the simulated one.
+  and dataset collection, and watching cluster instances live over Pixel
+  Streaming ([plan](doc/PARALLEL_SIM_PLAN.md)).
+- **Episodes in generated worlds**: an episode driver with domain
+  randomisation over RammsWorldGen scenes, which already export to MuJoCo
+  exactly ([MuJoCo simulation](doc/mujoco_sim_roadmap.md#scene-generation-and-episodes)).
+- **The arm's gravity compensation** on MuJoCo, so it holds the poses it is
+  asked for ([plan](doc/mujoco_sim_roadmap.md#arm-gravity-compensation)).
+- **Chaos parity**: RAMMP Gen1 from its MJCF on Chaos, and Chaos versions of
+  the backend features curb crossings and the stops use
+  ([Chaos physics backend](doc/chaos_physics_backend_plan.md#engine-support)).
+- **Instance segmentation** beside the class masks CameraCapture writes and
+  RammsStreaming streams over RMSS ([design](doc/camera_segmentation_plan.md)).
+- **RammsAccess intents driving the physical robot** as well as the simulated
+  one.
 
-Recently landed and covered in [Features](doc/features.md): the bases driven
-in MuJoCo, a seated occupant in the chair, the RAMMP Gen1 on its own MJCF,
-robots and articulated assets on Chaos from the same MJCF, class
-segmentation, the holonomic drive and the 5-bar position pad, and
-articulated SimReady cabinets, drawers and appliances in generated and
-hand-built homes.
+Recently landed and covered in [Features](doc/features.md) and
+[Controls and input](doc/controls.md): RAMMP Gen1 on its own MJCF with the seat,
+its occupant and the arm, curb crossings and level assist on it, the three
+stops, generated worlds exported exactly to MuJoCo, robots and articulated
+assets on Chaos from the same MJCF, class segmentation streamed over RMSS, the
+holonomic drive and the drive modes, and articulated SimReady cabinets, drawers
+and appliances in generated and hand-built homes.
 
 ## Citation
 

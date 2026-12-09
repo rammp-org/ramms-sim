@@ -37,7 +37,8 @@ public class Ramms : ModuleRules
 		}
 
 		// Pixel Streaming: RAMMS swaps the default streamer's video producer to
-		// the viewport MediaCapture path (see doc/PIXEL_STREAMING_PLAN.md).
+		// the viewport MediaCapture path (see doc/PIXEL_STREAMING.md, "Background:
+		// why the video went black").
 		// The stock backbuffer producer pushes EVERY Slate window's backbuffer,
 		// so any persistent toast (e.g. an AssetGuideline notification) makes
 		// the capture pipeline rebuild per frame and the stream stays black.
