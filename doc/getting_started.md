@@ -33,20 +33,21 @@ follow the guide for your platform: [Windows](setup/windows.md),
     `Using Visual Studio 14.44.35229 toolchain (...)`. A library built with a
     newer toolset than that one does not link into the project:
     [`LNK2019 __std_min_element_8u`](#lnk2019-unresolved-external-symbol-__std_min_element_8u).
-    URLab's CoACD build asks CMake for Visual Studio 2022's generator
-    (`third_party/CoACD/build.ps1`), so have Visual Studio 2022 installed
-    even when the engine builds with 2026.
+    The native libraries' build scripts (URLab's and the RTPS plugin's)
+    therefore pick that same toolset, as UnrealBuildTool does from the
+    engine's `Windows_SDK.json`, and build in its environment.
   - **macOS:** Xcode 15.2 or later, with its command-line tools
     (`xcode-select --install`). UE 5.8 accepts Xcode 15.2 to 27.x; Epic's
     main version is 26.1.1 (the engine's `Engine/Config/Apple/Apple_SDK.json`).
   - **Linux:** the clang and libc++ bundled with UE 5.8, which the setup
     scripts use for the native libraries (`UE_ROOT`).
-- **CMake 3.24 or later** and **git** on your `PATH`, plus **Ninja** on
-  Windows, for the native third-party libraries (URLab's and the RTPS
-  plugin's). Visual Studio's *C++ CMake tools for Windows* component
-  installs CMake and Ninja, which the RTPS build finds on its own; URLab's
-  scripts run `cmake` from `PATH`, so install CMake from cmake.org as well
-  or run them in a *Developer PowerShell for VS 2022*.
+- **CMake 3.24 or later** and **git**, plus **Ninja** on Windows, for the
+  native third-party libraries (URLab's and the RTPS plugin's). On Windows,
+  Visual Studio's *C++ CMake tools for Windows* component installs CMake and
+  Ninja, and the build scripts find them in Visual Studio's environment; run
+  the scripts from a plain PowerShell, since in a *Developer PowerShell* they
+  build with that prompt's toolset. On macOS and Linux, CMake and git go on
+  your `PATH`.
 - **GPU with ray tracing support** — Required for GPU-accelerated sensors;
   RT cores used when available, software ray tracing otherwise
 - **Python 3.10+** (optional) — For remote execution scripts
@@ -98,22 +99,24 @@ Requires **CMake** and the C++ toolchain UE 5.8 builds with (Visual
 Studio's MSVC on Windows, Xcode's command-line tools on macOS) — see
 [Prerequisites](#prerequisites).
 
-**Windows (PowerShell):**
+**Windows (PowerShell), from the repository root:**
 ```powershell
-cd Plugins/unreal-robotics-lab/third_party
-./build_all.ps1
+.\Plugins\unreal-robotics-lab\third_party\build_all.ps1
 ```
 
-You then have to build the protospec for the URL module:
+Then ProtoSpec, which `build_all.ps1` does not cover:
 
-**Windows (PowerShell):**
 ```powershell
-cd Plugins/unreal-robotics-lab/protospec
-./build.ps1
+.\Plugins\unreal-robotics-lab\protospec\build.ps1
 ```
 
-The script syncs each dependency's source submodule to the expected revision,
-builds it in Release, and installs into `third_party/install/`.
+`build_all.ps1` syncs each dependency's source submodule to the expected
+revision, builds it in Release, and installs into `third_party/install/`. Both
+scripts find everything from their own folder, so they run from any folder;
+where PowerShell's execution policy blocks scripts, run them as
+`powershell -ExecutionPolicy Bypass -File <script>`. They build with the MSVC
+toolset Unreal uses, through Ninja in its environment, and say which toolset
+on the first run in a session.
 
 **macOS / Linux:** do **not** run `build_all.sh` directly. Run the setup
 script from the repository root instead; it verifies the submodule, applies the

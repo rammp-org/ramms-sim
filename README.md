@@ -184,11 +184,11 @@ cd ramms-sim
 ```
 
 Before the first build, compile URLab's native dependencies (MuJoCo, CoACD,
-libzmq) and its ProtoSpec. On Windows:
+libzmq) and its ProtoSpec. On Windows, from the repository root:
 
 ```powershell
-cd Plugins/unreal-robotics-lab/third_party; ./build_all.ps1
-cd ../protospec; ./build.ps1
+.\Plugins\unreal-robotics-lab\third_party\build_all.ps1
+.\Plugins\unreal-robotics-lab\protospec\build.ps1
 ```
 
 For RTPS (robot software talking to the sim), also build the RTPS plugin's
