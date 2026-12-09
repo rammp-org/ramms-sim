@@ -24,6 +24,9 @@ frame-locked stepping on (urlab.LockedFrameSeconds) the physics and the world's 
     STEADY_MAX_WAIT_S later, then anyway, flagged unsteady);
   - after an accepted ask: the rider's stick held (`stick`) on every frame the crossing is under way (its planning
     included), let go on the first frame it has ended (the drive mode it hands back to never sees it);
+  - with `assist` (run_curb.py --start assist) the ask is curb.assist set On instead, and the stick is held from then
+    on, in the robot's drive mode, until a crossing the assist started has ended -- or, none begun, assist_wait_s
+    after the ask (ended NOT_STARTED, with the status of the last look);
   - a trace sample every frame from TRACE_LEAD_S before the ask (measures.py's sample format), and every physics step's
     IMU sample of the rider's body (URammsSensingBridge.ReadImuSamplesJson);
   - post_s after the end (or a refusal), or at a timeout (aborted then): the trace written to trace_path, finished.
@@ -163,7 +166,12 @@ def place_start(ct, cfg):
             z = loc.z
         start.set_actor_location(unreal.Vector(x, y, z), False, False)
         loc = start.get_actor_location()
-    return {"xyz": [loc.x, loc.y, loc.z], "kind": "climb", "offset_cm": off}
+    # Turned off square (start_yaw_deg, + to the left): the edge met at that angle, as a rider's stick drifts.
+    yaw = float(cfg.get("start_yaw_deg") or 0.0)
+    if yaw:
+        r = start.get_actor_rotation()
+        start.set_actor_rotation(unreal.Rotator(roll=r.roll, pitch=r.pitch, yaw=r.yaw + yaw), False)
+    return {"xyz": [loc.x, loc.y, loc.z], "kind": "climb", "offset_cm": off, "yaw_deg": yaw}
 
 
 def console(cmd):
@@ -217,7 +225,7 @@ def finish(s, why):
     s["end_why"] = why
     # URLab sets the lock's variable back to 0 if a batch stalls: a run whose lock did not hold to the end says so.
     s["locked_frame_s_end"] = cvar_float(LOCK_CVAR)
-    rec = {k: s.get(k) for k in ("cfg", "start_placed", "robot_active", "robot_source", "setup_done", "setup_t", "ask",
+    rec = {k: s.get(k) for k in ("cfg", "start_placed", "robot_active", "robot_source", "setup_done", "setup_t", "ask", "begun",
                                  "refused", "end", "end_why", "imu_dropped", "imu_error", "imu_rate_hz", "frames", "error",
                                  "max_fps_set", "first_t", "clock", "locked_frame_s_set", "locked_frame_s_end",
                                  "plan_in_step_set")}
@@ -340,7 +348,13 @@ def step(s):
         if not m["steady"] and t < ask_t + STEADY_MAX_WAIT_S:
             return
         s["lifts_at_ask"] = a.lifts()
-        ok, words = a.negotiate()
+        if cfg.get("assist"):
+            ok = a.set_control("curb.assist", 1.0)  # Off / On
+            words = "curb assist on" if ok else "the control surface refused curb.assist"
+            if ok:
+                a.hold_stick(cfg.get("stick", 1.0))
+        else:
+            ok, words = a.negotiate()
         s["ask"] = {"t": round(t, 5), "asked_for": ask_t, "late_s": round(max(0.0, t - ask_t), 4), "steady": m,
                     "frame_dt": round(frame_dt, 5) if frame_dt else None, "accepted": ok, "words": words,
                     "chassis": rnd_pose(chassis), "lifts": s["lifts_at_ask"]}
@@ -352,6 +366,18 @@ def step(s):
         return
 
     if s.get("end") is None:
+        if cfg.get("assist") and not s.get("begun"):
+            # Driving at the curb in the drive mode: nothing has begun until the assist takes the robot over.
+            if generic == "IDLE":
+                a.hold_stick(cfg.get("stick", 1.0))
+                if t - s["ask"]["t"] > float(cfg.get("assist_wait_s") or 30.0):
+                    a.release_stick()
+                    s["end"] = {"t": round(t, 5), "phase": "NOT_STARTED", "raw": raw, "status": a.status(), "stats": a.stats(),
+                                "step_found": a.step_found(), "lifts": a.lifts()}
+                    s["post_until"] = t + min(cfg["post_s"], 0.5)
+                    s["stage"] = "post"
+                return
+            s["begun"] = round(t, 5)
         if generic in TERMINAL:
             a.release_stick()
             s["end"] = {"t": round(t, 5), "phase": generic, "raw": raw, "status": a.status(), "stats": a.stats(),

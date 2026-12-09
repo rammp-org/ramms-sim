@@ -20,8 +20,9 @@ SETUP = {
 }
 # The maps inside its limits, and what the others must do: it refuses a step taller than its Config.MaxStepCm (17 cm)
 # and an edge more than Config.MaxApproachDeg off square (which, near the edge of its scan, it may report as a step
-# that does not run straight across its path).
-PASS = ("S0", "S4")
+# that does not run straight across its path). X6 (6 deg gutters) since its descent was fixed (2026-12-09: the far
+# road's slope refused the step, then held off the wheels' touchdowns and the rear-lift rule).
+PASS = ("S0", "S4", "X6")
 REFUSE = {"S8": "more than 17", "A15": "off square|does not run straight across", "A30": "off square|does not run straight across",
           "A30N": "off square|does not run straight across", "R_A40": "off square|does not run straight across"}
 
@@ -52,6 +53,8 @@ def standard(row):
         return False
     if row.get("dir") == "up" and robot.get("start_offset_cm") != PROFILE["start_offset_cm"]:
         return False
+    if robot.get("start_yaw_deg"):
+        return False  # turned off square (run_curb.py --start-yaw-deg)
     return bool(s.get("steady")) and s.get("ask_sim_s") == 5.0 and (s.get("late_s") or 0.0) <= FRAME_MS / 1000.0
 
 
