@@ -10,6 +10,7 @@ Robot software can run against it unchanged: the simulator publishes over RTPS w
 
 ## Guides
 
+- [Setup by platform](setup/index.md): step-by-step setup on [Windows](setup/windows.md), [macOS](setup/macos.md) and [Linux](setup/linux.md), from installing the engine (and, on Linux, its Fab plugin) to the project open with its Fab content.
 - [Getting started](getting_started.md): prerequisites for each platform, installation, building and packaging, settings, the automation tests and troubleshooting.
 - [Features](features.md): what each part of the simulator does, with the components to look for.
 - [Scripting and remote control](remote_and_scripting.md): Python in the editor, the ramms-tools command-line tools, robot software over RTPS, Pixel Streaming and the MCP server.

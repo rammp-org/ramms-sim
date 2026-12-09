@@ -4,6 +4,7 @@
 // site, after the listed ones, under its own heading.
 export default {
   index: 'Overview',
+  setup: 'Setup by platform',
   getting_started: 'Getting started',
   features: 'Features',
   remote_and_scripting: 'Scripting and remote control',

@@ -2,7 +2,10 @@
 
 <sub>[README](../README.md) · [Getting started](getting_started.md) · [Features](features.md) · [Scripting and remote control](remote_and_scripting.md) · [World generation](world_generation.md)</sub>
 
-Installing, building and configuring RAMMS-Sim, and working on it.
+Installing, building and configuring RAMMS-Sim, and working on it. For a
+step-by-step setup on a new machine, from installing the engine onwards,
+follow the guide for your platform: [Windows](setup/windows.md),
+[macOS](setup/macos.md) or [Linux](setup/linux.md).
 
 - [Prerequisites](#prerequisites)
 - [Installation](#installation)
@@ -30,6 +33,9 @@ Installing, building and configuring RAMMS-Sim, and working on it.
     `Using Visual Studio 14.44.35229 toolchain (...)`. A library built with a
     newer toolset than that one does not link into the project:
     [`LNK2019 __std_min_element_8u`](#lnk2019-unresolved-external-symbol-__std_min_element_8u).
+    URLab's CoACD build asks CMake for Visual Studio 2022's generator
+    (`third_party/CoACD/build.ps1`), so have Visual Studio 2022 installed
+    even when the engine builds with 2026.
   - **macOS:** Xcode 15.2 or later, with its command-line tools
     (`xcode-select --install`). UE 5.8 accepts Xcode 15.2 to 27.x; Epic's
     main version is 26.1.1 (the engine's `Engine/Config/Apple/Apple_SDK.json`).
@@ -38,7 +44,9 @@ Installing, building and configuring RAMMS-Sim, and working on it.
 - **CMake 3.24 or later** and **git** on your `PATH`, plus **Ninja** on
   Windows, for the native third-party libraries (URLab's and the RTPS
   plugin's). Visual Studio's *C++ CMake tools for Windows* component
-  installs CMake and Ninja.
+  installs CMake and Ninja, which the RTPS build finds on its own; URLab's
+  scripts run `cmake` from `PATH`, so install CMake from cmake.org as well
+  or run them in a *Developer PowerShell for VS 2022*.
 - **GPU with ray tracing support** — Required for GPU-accelerated sensors;
   RT cores used when available, software ray tracing otherwise
 - **Python 3.10+** (optional) — For remote execution scripts
@@ -206,9 +214,10 @@ packs the example maps use are committed). Without it the project still
 builds and runs, but example environments show missing assets and the crowd
 system falls back to proxy meshes.
 
-- **City Sample Crowds** (required for the crowd system) — claim and install
-  via **Epic Games Launcher → Fab Library → City Sample Crowds → Add to
-  Project**, then restart the editor. The `RammsCrowd` plugin detects the
+- **City Sample Crowds** (required for the crowd system) — claim it, then
+  install it via **Epic Games Launcher → Fab Library → City Sample Crowds →
+  Add to Project**, or in the editor's Fab window (**Window → Get Content →
+  Fab**, then **Add to Project**), and restart the editor. The `RammsCrowd` plugin detects the
   pack on editor startup and automatically migrates it to
   `/Game/Fab/CitySampleCrowd` (one-time, a few minutes, with toast
   notifications). If it is missing, an editor toast links to the Fab listing
@@ -220,6 +229,11 @@ system falls back to proxy meshes.
   to the project via the **Fab plugin** inside the Unreal Editor so they land
   under `Content/Fab/`. A map that references a pack you haven't installed
   simply shows missing-asset placeholders for those actors.
+
+The Epic Games Launcher (Windows, macOS) installs the Fab plugin with the
+engine. **On Linux it is a separate download** next to the engine's, which
+you copy into the engine before the editor has a Fab window:
+[Add the Fab plugin to the engine](setup/linux.md#2-add-the-fab-plugin-to-the-engine).
 
 ### 5. Open the project
 

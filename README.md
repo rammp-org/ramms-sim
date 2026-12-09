@@ -212,8 +212,11 @@ UE_ROOT="$HOME/UnrealEngine" Scripts/setup_urlab.sh                # Linux: your
 Then claim the free Fab packs the crowd and example maps use (City Sample
 Crowds at least), and open `Ramms.uproject` in UE 5.8.
 
-[Getting started](doc/getting_started.md) has each step in full, plus
-command-line builds, packaging, Linux cross-compiles, configuration and
+Step-by-step setup guides for [Windows](doc/setup/windows.md),
+[macOS](doc/setup/macos.md) and [Linux](doc/setup/linux.md) start from
+installing the engine; on Linux that includes Epic's separate Fab plugin
+download. [Getting started](doc/getting_started.md) has each step in full,
+plus command-line builds, packaging, Linux cross-compiles, configuration and
 [troubleshooting](doc/getting_started.md#troubleshooting) by error message.
 
 ## Documentation
@@ -222,6 +225,7 @@ The guides and design notes in [`doc/`](doc) are also published, with search, on
 
 | Guide | What's in it |
 |-------|--------------|
+| [Setup by platform](doc/setup/index.md) | Step by step on [Windows](doc/setup/windows.md), [macOS](doc/setup/macos.md) and [Linux](doc/setup/linux.md): the engine (on Linux, with its separate Fab plugin), the toolchain, the native libraries, building, and adding the Fab content |
 | [Getting started](doc/getting_started.md) | Prerequisites, installation, the URLab fork, the RTPS native library, Fab packs, command-line builds and packaging, Linux cross-compiles, repository layout, renderer, game and RTPS settings, code style, submodule updates, automation tests, troubleshooting |
 | [Features](doc/features.md) | The RAMMP Gen1 base, Kinova Gen3 arm, physics backends, van, sensors, camera capture and segmentation, streaming, robot software over RTPS, control surface and input, crowds, world generation and SimReady articulations, URDF |
 | [Scripting and remote control](doc/remote_and_scripting.md) | Python Remote Execution, recording runs for video, ramms-tools over the Remote Control API, robot software over RTPS, Pixel Streaming, the MCP server and RAMMS toolset |
