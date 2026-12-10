@@ -50,6 +50,8 @@ def take_op():
     op = getattr(unreal, "_record_op", "status")
     if hasattr(unreal, "_record_op"):
         delattr(unreal, "_record_op")
+    if isinstance(op, (list, tuple)):   # already split: a path may hold spaces
+        return list(op)
     return op.split(None, 2)
 
 

@@ -95,5 +95,30 @@ class Output(unittest.TestCase):
         self.assertEqual(back["face_distance_cm"]["CurbDown"], round(120 - 10.0, 1))
 
 
+class FaceDistances(unittest.TestCase):
+    INFO = {"recording": {"curb_cm": 15.0}, "kit": {w: {"radius_cm": 10.0} for w in g.WHEELS}}
+
+    @staticmethod
+    def clip(zs):
+        """A clip whose wheels' hubs are at these heights, the body still."""
+        body = [{"loc_cm": [0.0, 0.0, 0.0], "quat_xyzw": [0, 0, 0, 1]} for _ in zs]
+        d = {"chassis": body}
+        for w in g.WHEELS:
+            d[w] = [{"loc_cm": [0.0, 0.0, z], "quat_xyzw": [0, 0, 0, 1]} for z in zs]
+        return d
+
+    def test_a_climb_with_no_wheel_on_the_road_says_so(self):
+        kf = {"CurbUp": self.clip([30.0, 30.0]), "CurbDown": self.clip([10.0, 2.0])}
+        with self.assertRaises(SystemExit) as e:
+            g.face_distances(kf, self.INFO)
+        self.assertIn("--up", str(e.exception))
+
+    def test_a_descent_that_never_goes_down_says_so(self):
+        kf = {"CurbUp": self.clip([10.0, 10.0]), "CurbDown": self.clip([10.0, 10.0])}
+        with self.assertRaises(SystemExit) as e:
+            g.face_distances(kf, self.INFO)
+        self.assertIn("--down", str(e.exception))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -2,7 +2,7 @@
 
     blender -b <out>/built.blend -P preview.py -- <out folder>
 
-Writes <out>/preview_<LOD>.png (the skeletal mesh at rest, front three-quarter) and <out>/preview_<clip>.png
+Run it after the verse step, which adds where each clip meets the curb. Writes <out>/preview_<LOD>.png (the skeletal mesh at rest, front three-quarter) and <out>/preview_<clip>.png
 (six moments of each crossing from the side, against a box the curb's height).
 """
 import json
@@ -62,7 +62,7 @@ def sheet(files, path, cols=3):
         os.remove(f)
 
 
-for lod in ("Game", "Hi"):
+for lod in ("Game", "Hi", "Full"):
     show_only(lod)
     arm = next(o for o in bpy.data.collections[lod].objects if o.type == "ARMATURE")
     if arm.animation_data:
@@ -80,14 +80,19 @@ for clip in ("CurbUp", "CurbDown"):
         continue
     arm.animation_data.action = bpy.data.actions[clip]
     up = clip == "CurbUp"
-    bpy.ops.mesh.primitive_cube_add(size=1)
-    box = bpy.context.active_object
-    face = info["face_distance_cm"][clip]
-    box.scale = (400, 200, curb)
-    box.location = (face + 200 if up else face - 200, 0, curb / 2)
-    mat = bpy.data.materials.new("curb")
-    mat.diffuse_color = (0.55, 0.55, 0.5, 1)
-    box.data.materials.append(mat)
+    face = info.get("face_distance_cm", {}).get(clip)   # written by the verse step
+    box = None
+    if face is None:
+        print("UEFN preview: no face_distance_cm for %s (run the verse step first); drawing no curb" % clip)
+    else:
+        # the sidewalk: ahead of the face on a climb, from the road; behind it on a descent, at the start's height
+        bpy.ops.mesh.primitive_cube_add(size=1)
+        box = bpy.context.active_object
+        box.scale = (400, 200, curb)
+        box.location = (face + 200, 0, curb / 2) if up else (face - 200, 0, -curb / 2)
+        mat = bpy.data.materials.new("curb")
+        mat.diffuse_color = (0.55, 0.55, 0.5, 1)
+        box.data.materials.append(mat)
     sc.render.resolution_x, sc.render.resolution_y = 800, 450
     camera((170, -700, 70), (170, 0, 70), ortho=560)
     n = int(bpy.data.actions[clip].frame_range[1])
@@ -98,5 +103,6 @@ for clip in ("CurbUp", "CurbDown"):
         bpy.ops.render.render(write_still=True)
         files.append(sc.render.filepath)
     sheet(files, os.path.join(OUT, "preview_%s.png" % clip))
-    bpy.data.objects.remove(box, do_unlink=True)
+    if box:
+        bpy.data.objects.remove(box, do_unlink=True)
 print("UEFN previews in", OUT)

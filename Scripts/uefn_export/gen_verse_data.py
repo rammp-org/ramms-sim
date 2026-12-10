@@ -65,10 +65,14 @@ def face_distances(kf, info):
             p = world_wheel(b, k)
             if abs(p[2] - r) < ROAD_TOLERANCE_CM:   # standing on the road
                 up.append(p[0] + (math.sqrt(r * r - (r - curb) ** 2) if r > curb else r))
+    if not up:
+        raise SystemExit("UEFN: no wheel stands on the road in CurbUp: is its window (--up) the climb?")
     r = info["kit"]["front_omni_l"]["radius_cm"]
     z0 = kf["CurbDown"]["chassis"][0]["loc_cm"][2]
-    down = next(world_wheel(b, w) for b, w in zip(kf["CurbDown"]["chassis"], kf["CurbDown"]["front_omni_l"])
-                if world_wheel(b, w)[2] < z0 + r - 3.0)    # the front omni wheel has started down
+    down = next((world_wheel(b, w) for b, w in zip(kf["CurbDown"]["chassis"], kf["CurbDown"]["front_omni_l"])
+                 if world_wheel(b, w)[2] < z0 + r - 3.0), None)    # the front omni wheel has started down
+    if down is None:
+        raise SystemExit("UEFN: the front omni wheels never go down in CurbDown: is its window (--down) the descent?")
     return {"CurbUp": round(max(up) + FACE_CLEARANCE_CM, 1), "CurbDown": round(down[0] - r, 1)}
 
 

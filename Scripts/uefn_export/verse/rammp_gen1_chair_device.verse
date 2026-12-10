@@ -84,10 +84,10 @@ rammp_gen1_chair_device := class(creative_device):
     var LastWarning:float = -100.0
     var LastReport:float = -100.0
     var ProbeHits:int = 0
-    var LastSpinL:float = 0.0
-    var LastSpinR:float = 0.0
-    var LastSpinFront:float = 0.0
-    var LastSpinRear:float = 0.0
+    var StepSpinL:float = 0.0   # each wheel's turn over the last step, degrees (not wrapped)
+    var StepSpinR:float = 0.0
+    var StepSpinFront:float = 0.0
+    var StepSpinRear:float = 0.0
 
     OnBegin<override>()<suspends>:void =
         if (Sim := GetSimulationEntity[]):
@@ -127,17 +127,24 @@ rammp_gen1_chair_device := class(creative_device):
             Dt := Clamp(Now - LastTime, 0.0, 3.0 * DriveStep)
             set LastTime = Now
             if (not Crossing?):
+                FromPos := Pos
+                FromYaw := Yaw
                 Drive(Dt)
                 Found := FindCurb()   # not in the if: it shows a message, which cannot be rolled back
                 if (Up := Found?):
+                    # no move toward the step's pose: the crossing starts from the curb's start pose
+                    PauseMoves()
                     PlayCrossing(Up)
+                    set LastTime = GetSimulationElapsedTime()   # the crossing's time is not a driving step's
+                else:
+                    MoveAll(FromPos, FromYaw, Dt)
 
     FindPart(Sim:entity, Kind:castable_subtype(component)):?entity =
         for (E : Sim.FindDescendantEntitiesWithComponent(Kind)):
             return option{E}
         false
 
-    # ---- input (any seated player drives; one rider at a time)
+    # ---- input: the seated rider's only (the input devices fire for every player)
     OnSeated(Agent:agent):void =
         set Driver = option{Agent}
         ChaseCamera.AddTo(Agent)
@@ -146,20 +153,20 @@ rammp_gen1_chair_device := class(creative_device):
         set Driver = false
         ChaseCamera.RemoveFrom(Agent)
         set Forward = 0.0; set Back = 0.0; set Left = 0.0; set Right = 0.0
-    OnForwardPressed(Agent:agent):void =
-        set Forward = 1.0
-        Print("rammp_gen1_chair_device: forward")
-    OnForwardReleased(Info:tuple(agent, float)):void = set Forward = 0.0
-    OnBackPressed(Agent:agent):void = set Back = 1.0
-    OnBackReleased(Info:tuple(agent, float)):void = set Back = 0.0
-    OnLeftPressed(Agent:agent):void =
-        set Left = 1.0
-        Print("rammp_gen1_chair_device: left")
-    OnLeftReleased(Info:tuple(agent, float)):void = set Left = 0.0
-    OnRightPressed(Agent:agent):void = set Right = 1.0
-    OnRightReleased(Info:tuple(agent, float)):void = set Right = 0.0
+    IsDriver(Agent:agent)<decides><transacts>:void =
+        D := Driver?
+        D = Agent
+    OnForwardPressed(Agent:agent):void = if (IsDriver[Agent]) { set Forward = 1.0 }
+    OnForwardReleased(Info:tuple(agent, float)):void = if (IsDriver[Info(0)]) { set Forward = 0.0 }
+    OnBackPressed(Agent:agent):void = if (IsDriver[Agent]) { set Back = 1.0 }
+    OnBackReleased(Info:tuple(agent, float)):void = if (IsDriver[Info(0)]) { set Back = 0.0 }
+    OnLeftPressed(Agent:agent):void = if (IsDriver[Agent]) { set Left = 1.0 }
+    OnLeftReleased(Info:tuple(agent, float)):void = if (IsDriver[Info(0)]) { set Left = 0.0 }
+    OnRightPressed(Agent:agent):void = if (IsDriver[Agent]) { set Right = 1.0 }
+    OnRightReleased(Info:tuple(agent, float)):void = if (IsDriver[Info(0)]) { set Right = 0.0 }
 
-    # ---- driving: differential drive, following the ground; it stops at walls, steps and edges itself
+    # ---- driving: differential drive, following the ground; it stops at walls, steps and edges itself. Plans the
+    # step (Pos, Yaw and the wheels' turns); MoveAll plays it.
     Drive(Dt:float):void =
         if (Driver?):
             set Throttle = Forward - Back
@@ -174,8 +181,6 @@ rammp_gen1_chair_device := class(creative_device):
             Limit := MaxTurnRate * Dt
             set TurnDeg = Clamp(NormalizeDeg(ViewYaw - Yaw), -Limit, Limit)
         var Step:float = Speed * Dt
-        FromPos := Pos
-        FromYaw := Yaw
         # the turn, unless it swings the chair into something or over an edge
         if (TurnDeg <> 0.0):
             TurnRot := YawRotation(NormalizeDeg(Yaw + TurnDeg))
@@ -201,14 +206,17 @@ rammp_gen1_chair_device := class(creative_device):
                 set Step = 0.0
         # wheels roll: the drive wheels differ in a turn (track 60.7 cm); the omnis just roll with the chair
         TurnArc := TurnDeg * PiFloat / 180.0 * 30.35
-        set SpinL = NormalizeDeg(SpinL + (Step + TurnArc) / DriveWheelLRadius * 180.0 / PiFloat)
-        set SpinR = NormalizeDeg(SpinR + (Step - TurnArc) / DriveWheelRRadius * 180.0 / PiFloat)
-        set SpinFront = NormalizeDeg(SpinFront + Step / FrontOmniLRadius * 180.0 / PiFloat)
-        set SpinRear = NormalizeDeg(SpinRear + Step / RearOmniLRadius * 180.0 / PiFloat)
-        MoveAll(FromPos, FromYaw, Dt)
+        set StepSpinL = (Step + TurnArc) / DriveWheelLRadius * 180.0 / PiFloat
+        set StepSpinR = (Step - TurnArc) / DriveWheelRRadius * 180.0 / PiFloat
+        set StepSpinFront = Step / FrontOmniLRadius * 180.0 / PiFloat
+        set StepSpinRear = Step / RearOmniLRadius * 180.0 / PiFloat
+        set SpinL = NormalizeDeg(SpinL + StepSpinL)
+        set SpinR = NormalizeDeg(SpinR + StepSpinR)
+        set SpinFront = NormalizeDeg(SpinFront + StepSpinFront)
+        set SpinRear = NormalizeDeg(SpinRear + StepSpinRear)
 
     # Moves the chair from (FromPos, FromYaw) to (Pos, Yaw) over Dt: the body by a keyframe (the wheels are its
-    # children and follow), the seat and the chase camera by MoveTo; the wheels' spin is set directly.
+    # children and follow), the seat and the chase camera by MoveTo, and each wheel's spin by its own keyframe.
     MoveAll(FromPos:vector3, FromYaw:float, Dt:float):void =
         Rot := YawRotation(Yaw)
         if (B := Body?, K := B.GetComponent[keyframed_movement_component]):
@@ -222,27 +230,24 @@ rammp_gen1_chair_device := class(creative_device):
             Delta := transform{Translation := Target - Now.Translation, Rotation := YawRotation(NormalizeDeg(TargetYaw - NowYaw)), Scale := vector3{X := 0.0, Y := 0.0, Z := 0.0}}
             K.SetKeyframes(array{keyframed_movement_delta{Transform := FromTransform(Delta), Duration := Dt * Ahead, Easing := linear_easing_function{}}}, oneshot_keyframed_movement_playback_mode{})
             K.Play()
-            SpinWheel(DriveWheelL, DriveWheelLPivot, SpinL, LastSpinL, Dt * Ahead, Ahead)
-            SpinWheel(DriveWheelR, DriveWheelRPivot, SpinR, LastSpinR, Dt * Ahead, Ahead)
-            SpinWheel(FrontOmniL, FrontOmniLPivot, SpinFront, LastSpinFront, Dt * Ahead, Ahead)
-            SpinWheel(FrontOmniR, FrontOmniRPivot, SpinFront, LastSpinFront, Dt * Ahead, Ahead)
-            SpinWheel(RearOmniL, RearOmniLPivot, SpinRear, LastSpinRear, Dt * Ahead, Ahead)
-            SpinWheel(RearOmniR, RearOmniRPivot, SpinRear, LastSpinRear, Dt * Ahead, Ahead)
-            set LastSpinL = SpinL
-            set LastSpinR = SpinR
-            set LastSpinFront = SpinFront
-            set LastSpinRear = SpinRear
+            SpinWheel(DriveWheelL, DriveWheelLPivot, SpinL, StepSpinL, Dt * Ahead, Ahead)
+            SpinWheel(DriveWheelR, DriveWheelRPivot, SpinR, StepSpinR, Dt * Ahead, Ahead)
+            SpinWheel(FrontOmniL, FrontOmniLPivot, SpinFront, StepSpinFront, Dt * Ahead, Ahead)
+            SpinWheel(FrontOmniR, FrontOmniRPivot, SpinFront, StepSpinFront, Dt * Ahead, Ahead)
+            SpinWheel(RearOmniL, RearOmniLPivot, SpinRear, StepSpinRear, Dt * Ahead, Ahead)
+            SpinWheel(RearOmniR, RearOmniRPivot, SpinRear, StepSpinRear, Dt * Ahead, Ahead)
             spawn{ Seat.MoveTo(Pos + Rot.RotateVector(SeatOffset), Rot, Dt) }
             if (Driver?):
                 spawn{ ChaseCamera.MoveTo(Pos, Rot, Dt) }
         else:
             PlaceAll(Pos, Rot)
 
-    # A wheel's spin over the step: keyframed when it has a keyframed_movement_component (smooth), else set.
-    SpinWheel(Wheel:?entity, Pivot:vector3, SpinDeg:float, LastDeg:float, Duration:float, Ahead:float):void =
+    # A wheel's spin over the step (StepDeg, not wrapped: a fast step may turn it more than half a turn): keyframed
+    # when it has a keyframed_movement_component (smooth), else set to SpinDeg.
+    SpinWheel(Wheel:?entity, Pivot:vector3, SpinDeg:float, StepDeg:float, Duration:float, Ahead:float):void =
         if (E := Wheel?):
             if (K := E.GetComponent[keyframed_movement_component]):
-                Turn := NormalizeDeg(SpinDeg - LastDeg) * Ahead
+                Turn := StepDeg * Ahead
                 Delta := transform{Translation := vector3{X := 0.0, Y := 0.0, Z := 0.0}, Rotation := MakeRotationFromYawPitchRollDegrees(0.0, -Turn, 0.0), Scale := vector3{X := 0.0, Y := 0.0, Z := 0.0}}
                 K.SetKeyframes(array{keyframed_movement_delta{Transform := FromTransform(Delta), Duration := Duration, Easing := linear_easing_function{}}}, oneshot_keyframed_movement_playback_mode{})
                 K.Play()
@@ -322,6 +327,12 @@ rammp_gen1_chair_device := class(creative_device):
                             return option{true}
         false
 
+    # Holds the body and the wheels where their keyframed moves have got to (Stop would reset them).
+    PauseMoves():void =
+        Parts := array{Body, DriveWheelL, DriveWheelR, FrontOmniL, FrontOmniR, RearOmniL, RearOmniR}
+        for (Part : Parts, E := Part?, K := E.GetComponent[keyframed_movement_component]):
+            K.Pause()
+
     PlaceAll(At:vector3, Rot:rotation):void =
         Place(Body, At, Rot)
         PlaceWheel(DriveWheelL, At, Rot, DriveWheelLPivot, SpinL)
@@ -344,7 +355,8 @@ rammp_gen1_chair_device := class(creative_device):
 
     # ---- curbs
     # option{true} (climb) or option{false} (descend) when the chair is where a crossing starts, square on and
-    # driving toward the curb, after snapping the chair onto the crossing's exact start pose; else false.
+    # driving toward the curb, after snapping the chair onto the crossing's exact start pose; else false. Facing the
+    # curb but more than MaxCurbAngle off square, it says why not; driving away from it, nothing.
     # (Not <decides>: a failure would roll back the warning it shows.)
     FindCurb():?logic =
         var Found:?logic = false
@@ -355,8 +367,7 @@ rammp_gen1_chair_device := class(creative_device):
             Rel := MT.Rotation.UnrotateVector(Pos - MT.Translation)
             if (not Found?, MarkerYaw := MT.Rotation.GetYawPitchRollDegrees()[0], Abs(Rel.Y) < CurbWidth / 2.0):
                 # climbing: on the road, facing up the curb, at the climb's start distance
-                if (Rel.Z < 5.0, Rel.X > -CurbUpFaceDistance - 20.0, Rel.X < -CurbUpFaceDistance + 5.0):
-                    Off := NormalizeDeg(Yaw - MarkerYaw)
+                if (Rel.Z > -5.0, Rel.Z < 5.0, Rel.X > -CurbUpFaceDistance - 20.0, Rel.X < -CurbUpFaceDistance + 5.0, Off := NormalizeDeg(Yaw - MarkerYaw), Abs(Off) < 90.0):
                     if (Abs(Off) <= MaxCurbAngle):
                         set Pos = MT.Translation + MT.Rotation.RotateVector(vector3{X := -CurbUpFaceDistance, Y := Rel.Y, Z := 0.0})
                         set Yaw = MarkerYaw
@@ -364,8 +375,7 @@ rammp_gen1_chair_device := class(creative_device):
                     else:
                         WarnOffSquare(Off)
                 # descending: on the sidewalk, facing down the curb
-                if (not Found?, Rel.Z > CurbHeight - 5.0, Rel.X < CurbDownFaceDistance + 20.0, Rel.X > CurbDownFaceDistance - 5.0):
-                    Off := NormalizeDeg(Yaw - MarkerYaw - 180.0)
+                if (not Found?, Rel.Z > CurbHeight - 5.0, Rel.Z < CurbHeight + 5.0, Rel.X < CurbDownFaceDistance + 20.0, Rel.X > CurbDownFaceDistance - 5.0, Off := NormalizeDeg(Yaw - MarkerYaw - 180.0), Abs(Off) < 90.0):
                     if (Abs(Off) <= MaxCurbAngle):
                         set Pos = MT.Translation + MT.Rotation.RotateVector(vector3{X := CurbDownFaceDistance, Y := Rel.Y, Z := CurbHeight})
                         set Yaw = NormalizeDeg(MarkerYaw + 180.0)

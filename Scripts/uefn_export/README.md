@@ -33,7 +33,7 @@ python Scripts/uefn_export/uefn_export.py all      # export, build, verse, previ
 | `export` | editor | Exports every recorded mesh as glTF. The seat, mounts and sensors are exported with their materials baked. The simulated parts take their colours at runtime, so they are exported bare |
 | `build` | Blender 5 | `blender/assemble.py` places the parts at the first frame, welds them and merges look-alike materials. `blender/build.py` then: simplifies to two detail levels; builds the kit, the skeleton and the clips; writes the FBX files and the kit's keyframes |
 | `verse` | Python | `gen_verse_data.py` writes `verse/rammp_gen1_curb_data.verse` from the keyframes |
-| `preview` | Blender | Renders the robot and six moments of each crossing, to check by eye |
+| `preview` | Blender | Renders the robot at each LOD and six moments of each crossing, to check by eye (after `verse`, which places the curb) |
 | `check` | editor | Imports the FBX files into a scratch folder, prints their sizes and how far each clip moves the robot, and deletes the folder |
 
 Options:
@@ -97,7 +97,7 @@ Tested in UEFN 44.00 on a test island.
 
 `verse/rammp_gen1_chair_device.verse` finds the chair's parts and the curb markers by their marker components. It
 drives the chair while a player sits in it:
-- **Steering:** W and S drive. While driving, the chair turns toward where the rider looks (`LookToSteer`), at up to
+- **Steering:** only the seated rider's inputs count (the input devices fire for every player). W and S drive. While driving, the chair turns toward where the rider looks (`LookToSteer`), at up to
   60°/s, so the mouse steers. A and D turn it in place.
 - **Smoothness:** every 0.1 s it plans the next step and plays it as a short keyframed move, which clients
   interpolate. The wheels spin the same way. The seat and the camera follow with `MoveTo`.
@@ -106,7 +106,8 @@ drives the chair while a player sits in it:
 - **Ground:** probes under its corners keep it on the ground and stop it at an edge, or at a step or drop of more
   than `MaxStep` (6 cm).
 - **Curbs:** driving up to a curb marker square on (within 10°, the real Gen1's limit) plays the recorded crossing.
-  Further off square, the HUD says why it will not cross.
+  Facing the curb but further off square, the HUD says why it will not cross. A marker covers `CurbWidth` (4 m) of
+  curb, centred on it: use one marker per 4 m, or raise `CurbWidth` on the device to the curb's length.
 
 Limits:
 - **Scene Graph only:** Verse can only sweep and probe against Scene Graph geometry; there is no general world

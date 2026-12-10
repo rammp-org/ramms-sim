@@ -3,7 +3,7 @@
     blender -b --factory-startup -P assemble.py -- <recording.json> <meshes folder> <out .blend>
 
 The recording is Scripts/record_transforms.py's ("ramms-transform-recording/1"); the meshes folder holds each
-recorded mesh as <name>.glb (ue/export_meshes.py). Every part becomes an object (sharing its mesh data with the
+recorded mesh as <key>.glb (ue/export_meshes.py, mesh_keys()). Every part becomes an object (sharing its mesh data with the
 other instances), placed so the robot stands at the origin on the ground, facing +X. Each object keeps its index in
 the recording ("index") and its simulated body ("body").
 
@@ -30,6 +30,21 @@ def conv(xf):
     x, y, z, qx, qy, qz, qw, sx, sy, sz = xf
     return (Matrix.Translation(Vector((x, -y, z)) / 100.0) @ Quaternion((qw, -qx, qy, -qz)).to_matrix().to_4x4()
             @ Matrix.Diagonal((sx, sy, sz, 1.0)))
+
+
+def mesh_keys(meshes):
+    """A file name for each mesh asset path: its asset name, or, where two assets share a name (URLab shortens long
+    ones), its geom folder (<geom>__<material>). The same in ue/export_meshes.py and blender/assemble.py."""
+    paths = sorted({m.split(".")[0] for m in meshes if m and not m.startswith("/Engine/")})
+    names = [p.split("/")[-1] for p in paths]
+    return {p: (p.split("/")[-3] if names.count(n) > 1 else n) for p, n in zip(paths, names)}
+
+
+KEY = mesh_keys([c["mesh"] for c in comps])
+
+
+def key(c):
+    return KEY[c["mesh"].split(".")[0]]
 
 
 def lin(c):
@@ -64,10 +79,11 @@ for m in set(bpy.data.materials) - before:
 GRIPPER = {"arm_2f85_driver": ("2f85_gray", 0.4627), "arm_2f85_pad": ("2f85_metal", 0.58)}
 
 
-def colour(mesh):
-    """The material of a simulated part, which takes its colour at runtime."""
-    if "__" in mesh:   # <bone>__<material>: the base, split per bone
-        suffix = mesh.split("__")[-1]
+def colour(mesh, geom):
+    """The material of a simulated part, which takes its colour at runtime. geom: its geom folder, <bone>__<material>
+    in full where the asset name may be shortened."""
+    if "__" in geom:   # the base, split per bone
+        suffix = geom.split("__")[-1]
         for k in (suffix, "ca" + suffix if suffix.startswith("ster_") else suffix):
             if k in palette:
                 return palette[k]
@@ -79,12 +95,12 @@ def colour(mesh):
         return material(n, (lin(c), lin(c), lin(c), 1.0), 0.3, 0.5)
     if mesh.startswith("arm_"):
         return material("gen3_link", (lin(0.753), lin(0.753), lin(0.753), 1.0), 0.2, 0.45)
-    return None
+    return palette.get("chassis_metal")
 
 
 src = {}
 for c in comps:
-    name = c["mesh"].split(".")[-1]
+    name = key(c)
     if name in src:
         continue
     before = set(bpy.data.objects)
@@ -93,6 +109,7 @@ for c in comps:
     meshes = [o for o in new if o.type == "MESH"]
     for o in meshes:
         o.data.transform(o.matrix_world)
+        o.matrix_world = Matrix.Identity(4)   # baked: the join must not apply it again
     if len(meshes) > 1:
         bpy.ops.object.select_all(action="DESELECT")
         for o in meshes:
@@ -104,7 +121,7 @@ for c in comps:
         if o.data is me or o in new:
             bpy.data.objects.remove(o, do_unlink=True)
     if c["mesh"].startswith("/Game/MuJoCoImports/"):
-        m = colour(name)
+        m = colour(c["mesh"].split(".")[-1], c["mesh"].split("/")[-3])
         if m:
             me.materials.clear()
             me.materials.append(m)
@@ -161,7 +178,7 @@ for m in canon.values():
     m.name = "M_Gen1_" + m.name.split(".")[0]
 
 # Place every part at the first sample; the robot's origin is on the ground under the chassis, facing +X.
-chassis = next(i for i, c in enumerate(comps) if c["mesh"].split(".")[-1] == "frame__chassis_metal")
+chassis = next(i for i, c in enumerate(comps) if key(c) == "frame__chassis_metal")
 W0 = conv(first[chassis])
 fwd = W0.to_3x3() @ Vector((1, 0, 0))
 G = (Matrix.Translation(W0.translation) @ Matrix.Rotation(math.atan2(fwd.y, fwd.x), 4, "Z")).inverted()
@@ -169,7 +186,7 @@ coll = bpy.data.collections.new("parts")
 bpy.context.scene.collection.children.link(coll)
 objs = []
 for i, c in enumerate(comps):
-    o = bpy.data.objects.new("%03d_%s" % (i, c["mesh"].split(".")[-1]), src[c["mesh"].split(".")[-1]])
+    o = bpy.data.objects.new("%03d_%s" % (i, key(c)), src[key(c)])
     coll.objects.link(o)
     o.matrix_world = G @ conv(first[i])
     o["index"] = keep[i]   # its column in the recording's samples

@@ -8,7 +8,7 @@ Writes, in centimetres and Unreal's axes (the scene's unit scale is 0.01, so Unr
   A_RAMMP_Gen1_CurbUp.fbx, ..._CurbDown.fbx   the crossings as animations of that skeleton, from rest
   curb_keyframes.json                         the crossings at 10 Hz for the kit: the body, and each wheel in it
   rammp_gen1_uefn.json                        sizes, pivots, clip lengths and where each clip ends
-for LOD Game (about 25k triangles) and Hi (about 100k). The clips are found from the chassis's height: the climb
+for LOD Game (about 25k triangles), Hi (about 100k) and Full (every part as modelled, for Nanite). The clips are found from the chassis's height: the climb
 from setting off to reaching the curb's height, the descent from there back to the start's; --up / --down give
 them by hand (seconds of the recording's clock).
 """
@@ -88,6 +88,9 @@ def motion(g, row):
 
 
 def find_clips():
+    up, down = opt("--up", 2, None), opt("--down", 2, None)
+    if up and down:   # both given by hand: nothing to find
+        return {"CurbUp": tuple(up), "CurbDown": tuple(down)}
     rise = [(t, motion("chassis", r).translation) for t, r in zip(times, samples)]
     t_move = next((t for t, p in rise if math.hypot(p.x, p.y) > 1.0), times[0])
     t_up = next((t for t, p in rise if t > t_move and abs(p.z - CURB_CM) < 0.6), None)
@@ -95,8 +98,8 @@ def find_clips():
         raise SystemExit("UEFN: the chassis never reached the curb's height (--curb-cm %.1f); give --up/--down" % CURB_CM)
     t_up += 0.3
     t_down = next((t for t, p in rise if t > t_up + 2.0 and abs(p.z) < 0.6), times[-1] - 0.3) + 0.3
-    return {"CurbUp": tuple(opt("--up", 2, [max(times[0], t_move - 0.3), t_up])),
-            "CurbDown": tuple(opt("--down", 2, [t_up, min(t_down, times[-1])]))}
+    return {"CurbUp": tuple(up or [max(times[0], t_move - 0.3), t_up]),
+            "CurbDown": tuple(down or [t_up, min(t_down, times[-1])])}
 
 
 CLIPS = find_clips()
@@ -134,7 +137,7 @@ def decimated_copy(me, target, lod="Game", sensor=False):
     m2 = me.copy()
     if sensor and lod == "Game":
         hull(m2)
-    elif ntris(m2) > target: drop_small_islands(m2, 2.0 if lod == "Game" else 0.8)
+    elif ntris(m2) > target: drop_small_islands(m2, 0.02 if lod == "Game" else 0.008)   # metres: the parts' own units
     for _ in range(4):
         polys = ntris(m2)
         if polys <= target * 1.15: break
@@ -179,13 +182,16 @@ def export_fbx(path, objs, anim=False):
         bake_anim=anim, bake_anim_use_all_actions=False, bake_anim_use_nla_strips=False, bake_anim_force_startend_keying=True,
         bake_anim_simplify_factor=0.0, armature_nodetype="NULL", primary_bone_axis="Y", secondary_bone_axis="X")
 
-# The wheels' pivots, from the full-detail parts (the same for every LOD and for the keyframes).
-PIVOTS = {}
-for w in WHEELS:
-    pts = [Matrix.Scale(100.0, 4) @ parts[i].matrix_world @ v.co for i in groups[w] for v in parts[i].data.vertices]
+# Each group's centre (its bone's head; for a wheel its pivot) and size, from the full-detail parts: the same for
+# every LOD, so one skeleton and one set of clips and keyframes fit them all.
+CENTRES, PIVOTS = {}, {}
+for g in groups:
+    pts = [Matrix.Scale(100.0, 4) @ parts[i].matrix_world @ v.co for i in groups[g] for v in parts[i].data.vertices]
     lo = Vector([min(p[k] for p in pts) for k in range(3)])
     hi = Vector([max(p[k] for p in pts) for k in range(3)])
-    PIVOTS[w] = ((lo + hi) / 2, max(hi.x - lo.x, hi.z - lo.z) / 2)
+    CENTRES[g] = (lo + hi) / 2
+    if g in WHEELS:
+        PIVOTS[g] = (CENTRES[g], max(hi.x - lo.x, hi.z - lo.z) / 2)
 summary = {"units": "cm, Unreal axes (X forward, Y right, Z up)", "origin": "ground under the chassis at the start pose, facing +X", "clips": {}, "lods": {}}
 for lod in LODS:
     objs = build_lod(lod)
@@ -219,7 +225,7 @@ for lod in LODS:
     bpy.context.view_layer.objects.active = ao; bpy.ops.object.mode_set(mode="EDIT")
     rb = arm.edit_bones.new("root"); rb.head = (0, 0, 0); rb.tail = (0, 10, 0)
     for g, o in objs.items():
-        c = PIVOTS[g][0] if g in PIVOTS else sum((Vector(b) for b in o.bound_box), Vector()) / 8
+        c = CENTRES[g]
         eb = arm.edit_bones.new(g); eb.head = c; eb.tail = c + Vector((0, 10, 0)); eb.parent = rb
     bpy.ops.object.mode_set(mode="OBJECT")
     bm = bmesh.new(); mats = []; spans = []
@@ -239,7 +245,7 @@ for lod in LODS:
     export_fbx(os.path.join(OUT, "SK_%s_RAMMP_Gen1.fbx" % lod), [ao, so])
     summary["lods"][lod] = {"tris": ntris(sme), "verts": len(sme.vertices), "materials": len(mats)}
     if lod != "Game": continue
-    # ---- clips (only once; the skeleton is the same in both LODs)
+    # ---- clips (only once; the skeleton is the same in every LOD)
     B = {pb.name: pb.bone.matrix_local.copy() for pb in ao.pose.bones}
     for pb in ao.pose.bones: pb.rotation_mode = "QUATERNION"
     keyframes = {}

@@ -49,7 +49,8 @@ def editor_file(script, **args):
     return editor("import unreal; unreal._uefn = %r; exec(open(%r, encoding='utf-8').read())" % (args, path))
 
 
-def recorder(op):
+def recorder(*op):
+    """One record_transforms.py operation, its arguments passed apart (the work path may hold spaces)."""
     path = RECORDER.replace("\\", "/")
     return editor("import unreal; unreal._record_op = %r; exec(open(%r, encoding='utf-8').read())" % (op, path))
 
@@ -87,22 +88,24 @@ def record(args):
     os.makedirs(args.work, exist_ok=True)
     log("playing the showcase with %s at %s" % (args.robot, args.station))
     editor_file("start_pie.py", map=args.map, robot=args.robot, station=args.station)
-    deadline = time.time() + 120
-    robot = None
-    while time.time() < deadline:
-        time.sleep(3)
-        try:
-            robot = Robot.find()
-            if abs(robot.surface.get("showcase.progress")) < 50:
-                break
-        except Exception:
-            robot = None
-    if robot is None:
-        raise SystemExit("the robot never came up")
-    time.sleep(2)
-    log("recording %s; driving to %.0f cm along the station" % (robot.name, station.run_length()))
-    recorder("begin " + p["recording"].replace("\\", "/"))
+    recording = False
     try:
+        deadline = time.time() + 120
+        robot = None
+        while robot is None and time.time() < deadline:
+            time.sleep(3)
+            try:
+                robot = Robot.find()
+                if abs(robot.surface.get("showcase.progress")) >= 50:   # not at the station's start (yet)
+                    robot = None
+            except Exception:
+                robot = None
+        if robot is None:
+            raise SystemExit("the robot never came up at the start of %s" % args.station)
+        time.sleep(2)
+        log("recording %s; driving to %.0f cm along the station" % (robot.name, station.run_length()))
+        recorder("begin", p["recording"].replace("\\", "/"))
+        recording = True
         cs = robot.surface
         cs.set_enum("curb.assist", "On")
         time.sleep(1)
@@ -124,8 +127,11 @@ def record(args):
                     raise SystemExit("no progress for 20 s at %.0f cm: %s" % (pos, status))
         time.sleep(1)
     finally:
-        log(recorder("end").strip().splitlines()[-1])
-        editor_file("stop_pie.py")
+        try:
+            if recording:
+                log(recorder("end").strip().splitlines()[-1])
+        finally:
+            editor_file("stop_pie.py")
 
 
 def export(args):
