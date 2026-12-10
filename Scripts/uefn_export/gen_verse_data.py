@@ -76,17 +76,21 @@ def main():
         "# then for each wheel (" + ", ".join(WHEELS) + ") X Y Z Yaw Pitch Roll in the body frame.",
         "# Units and axes: Unreal (cm, X forward, Y right, Z up).",
         "",
+        "using { /UnrealEngine.com/Temporary/SpatialMath }",
+        "",
     ]
     for clip in ("CurbUp", "CurbDown"):
         d = kf[clip]
         lines.append("%sKeyCount:int = %d" % (clip, len(d["chassis"])))
         lines.append("%sFaceDistance:float = %s   # cm from the start pose to the curb face, along the heading" % (clip, fl(face[clip])))
-        lines.append("%sKeys:[]float = array:" % clip)
-        for i in range(len(d["chassis"])):
+        lines.append("%sKeys:[]float = array{" % clip)   # one flat array: a key per line, commas between all
+        n = len(d["chassis"])
+        for i in range(n):
             row = [d["chassis"][i]["t"]] + d["chassis"][i]["loc_cm"] + list(rotator(d["chassis"][i]["quat_xyzw"]))
             for w in WHEELS:
                 row += d[w][i]["loc_cm"] + list(rotator(d[w][i]["quat_xyzw"]))
-            lines.append("    " + ", ".join(fl(v) for v in row))
+            lines.append("    " + ", ".join(fl(v) for v in row) + ("," if i < n - 1 else ""))
+        lines.append("}")
         lines.append("")
     lines.append("CurbKeyStride:int = %d" % (1 + 6 + 6 * len(WHEELS)))
     lines.append("CurbHeight:float = %s   # the clips are for this curb height" % fl(info["recording"]["curb_cm"]))
