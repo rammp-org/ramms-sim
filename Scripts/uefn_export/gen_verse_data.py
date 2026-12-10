@@ -11,7 +11,8 @@ import os
 import sys
 
 WHEELS = ["drive_wheel_l", "drive_wheel_r", "front_omni_l", "front_omni_r", "rear_omni_l", "rear_omni_r"]
-FRONT_OMNI_PAST_FACE_CM = 3.8   # where the front omni wheels' hubs land past the face on a climb (RAMMP Gen1 curb controller)
+ROAD_TOLERANCE_CM = 1.5   # a wheel whose bottom is this close to the road is standing on it
+FACE_CLEARANCE_CM = 1.0   # between the furthest road wheel and the curb face at the start of a climb
 
 
 def rotator(q):
@@ -49,15 +50,26 @@ def fl(v):
 
 
 def face_distances(kf, info):
-    """How far ahead of each clip's start pose the curb face is (cm, along the start heading)."""
+    """How far ahead of each clip's start pose the curb face is (cm, along the start heading).
+
+    The climb's: just beyond the furthest any wheel still on the road reaches at the curb's height, so the replayed
+    clip never runs a wheel into the face. (Not from the front omni wheels: Gen1 raises them before the curb, so they
+    hover at its height in front of the face.) The descent's: where the front omni wheels start down, less a
+    radius.
+    """
     curb = info["recording"]["curb_cm"]
+    up = []
+    for b, *wheels in zip(kf["CurbUp"]["chassis"], *(kf["CurbUp"][w] for w in WHEELS)):
+        for w, k in zip(WHEELS, wheels):
+            r = info["kit"][w]["radius_cm"]
+            p = world_wheel(b, k)
+            if abs(p[2] - r) < ROAD_TOLERANCE_CM:   # standing on the road
+                up.append(p[0] + (math.sqrt(r * r - (r - curb) ** 2) if r > curb else r))
     r = info["kit"]["front_omni_l"]["radius_cm"]
-    up = next(world_wheel(b, w) for b, w in zip(kf["CurbUp"]["chassis"], kf["CurbUp"]["front_omni_l"])
-              if world_wheel(b, w)[2] - r > curb - 2.0)   # the front omni wheel is over the curb top
     z0 = kf["CurbDown"]["chassis"][0]["loc_cm"][2]
     down = next(world_wheel(b, w) for b, w in zip(kf["CurbDown"]["chassis"], kf["CurbDown"]["front_omni_l"])
                 if world_wheel(b, w)[2] < z0 + r - 3.0)    # the front omni wheel has started down
-    return {"CurbUp": round(up[0] - FRONT_OMNI_PAST_FACE_CM, 1), "CurbDown": round(down[0] - r, 1)}
+    return {"CurbUp": round(max(up) + FACE_CLEARANCE_CM, 1), "CurbDown": round(down[0] - r, 1)}
 
 
 def main():

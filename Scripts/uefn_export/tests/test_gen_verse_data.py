@@ -88,8 +88,10 @@ class Output(unittest.TestCase):
         self.assertIn("CurbUpKeyCount:int = 3", text)
         rows = [l for l in text.splitlines() if l.startswith("    ")]
         self.assertEqual(len(rows), 6)
-        self.assertTrue(all(len(r.split(",")) == 43 for r in rows))
-        self.assertEqual(back["face_distance_cm"]["CurbUp"], round(100 - g.FRONT_OMNI_PAST_FACE_CM, 1))
+        self.assertTrue(all(len(r.rstrip(",").split(",")) == 43 for r in rows))  # each but the last ends in a comma
+        # climb: the wheels (radius 10, under the 15 cm curb) stand on the road at the first two keys, the furthest
+        # at x 50: the face is just beyond its reach
+        self.assertEqual(back["face_distance_cm"]["CurbUp"], round(50 + 10 + g.FACE_CLEARANCE_CM, 1))
         self.assertEqual(back["face_distance_cm"]["CurbDown"], round(120 - 10.0, 1))
 
 

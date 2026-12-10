@@ -6,7 +6,7 @@
 using { /UnrealEngine.com/Temporary/SpatialMath }
 
 CurbUpKeyCount:int = 214
-CurbUpFaceDistance:float = 142.8   # cm from the start pose to the curb face, along the heading
+CurbUpFaceDistance:float = 178.8   # cm from the start pose to the curb face, along the heading
 CurbUpKeys:[]float = array{
     0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -5.03, -30.41, 18.43, 0.0, 0.0, 0.0, -5.03, 30.43, 18.42, 0.0, 0.0, 0.0, 24.9, -18.19, 7.66, 0.0, -0.03, 0.0, 24.9, 17.68, 7.66, 0.0, -0.03, 0.0, -77.93, -11.16, 10.11, 0.0, -0.01, 0.0, -77.93, 10.63, 10.11, 0.0, -0.03, 0.0,
     0.1, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -5.03, -30.41, 18.43, 0.0, 0.0, 0.0, -5.03, 30.43, 18.42, 0.0, 0.0, 0.0, 24.89, -18.19, 7.66, 0.0, -0.03, 0.0, 24.9, 17.68, 7.66, 0.0, -0.03, 0.0, -77.93, -11.16, 10.11, 0.0, -0.01, 0.0, -77.93, 10.63, 10.11, 0.0, -0.03, 0.0,
