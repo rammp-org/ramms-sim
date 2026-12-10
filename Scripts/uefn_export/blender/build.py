@@ -36,8 +36,10 @@ def opt(name, n, default):
 
 CURB_CM = opt("--curb-cm", 1, [15.2])[0]
 FPS = 30
-LODS = {"Game": 17500, "Hi": 100000}
-SENSOR_TRIS = {"Game": 150, "Hi": 1500}
+# Triangle budgets; Full keeps every part as modelled (for Nanite in UEFN) but the sensors, whose CAD is far too
+# dense for what they show.
+LODS = {"Game": 17500, "Hi": 100000, "Full": None}
+SENSOR_TRIS = {"Game": 150, "Hi": 1500, "Full": 3000}
 WHEELS = ["drive_wheel_l", "drive_wheel_r", "front_omni_l", "front_omni_r", "rear_omni_l", "rear_omni_r"]
 
 sc = bpy.context.scene
@@ -148,7 +150,7 @@ def build_lod(lod):
     for k, o in parts.items(): uniq.setdefault(o.data.name, [o.data, 0]); uniq[o.data.name][1] += 1
     sensors = {n for n in uniq if n.startswith("SM_")}
     rest = sum(ntris(me) * c for n, (me, c) in uniq.items() if n not in sensors)
-    r = (budget - sum(SENSOR_TRIS[lod] * c for n, (me, c) in uniq.items() if n in sensors)) / rest
+    r = 1.0 if budget is None else (budget - sum(SENSOR_TRIS[lod] * c for n, (me, c) in uniq.items() if n in sensors)) / rest
     dec = {n: decimated_copy(me, SENSOR_TRIS[lod] if n in sensors else (12 if n.startswith('omni_') and lod == 'Game' else max(12, int(ntris(me) * r))), lod, n in sensors) for n, (me, c) in uniq.items()}
     objs = {}
     for g, ks in groups.items():

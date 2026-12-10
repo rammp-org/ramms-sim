@@ -58,38 +58,65 @@ Recording a different robot means changing `group_of()` and the wheel names in `
 | `preview_*.png` | The previews |
 
 LODs:
-- **Game:** about 25k triangles and under 20k vertices.
-- **Hi:** about 100k triangles.
+- **Full:** every part as modelled (about 157k triangles), but the camera sensors, which are capped at 3k. Use this
+  one in UEFN with Nanite on (UEFN's importer turns it on for these meshes). Tested in UEFN and clean.
+- **Hi:** about 100k triangles, decimated.
+- **Game:** about 25k triangles and under 20k vertices, decimated.
 
-Both use the same 18 flat-colour materials, with no textures. All FBX files are in centimetres on Unreal's axes:
-Blender's scene unit scale is 0.01, so they import at 1:1. The game detail level is a first pass. The CAD's many
-small loose parts do not decimate cleanly, so it needs another pass, for example simplified wheels and sensors, or
-a normal map baked from Hi.
+All three use the same 18 flat-colour materials, with no textures. All FBX files are in centimetres on Unreal's
+axes: Blender's scene unit scale is 0.01, so they import at 1:1. The decimated levels tear: the CAD's many small,
+open parts do not collapse cleanly, so they show holes and warped faces. Use them only where Nanite is not
+available.
+
+## Setting it up in UEFN
+
+Tested in UEFN 44.00 on a test island.
+
+1. **Import the kit.** Import `Kit_Full_Body.fbx` and the six `Kit_Full_<wheel>.fbx` as static meshes, as
+   `SM_Gen1_Body`, `SM_Gen1_DriveWheelL`, and so on. Make sure Nanite is on for each.
+2. **Add the Verse.** Add both `.verse` files from `verse/` to the project and build Verse.
+3. **Make the chair's entities.** Placed static meshes are not `creative_prop`s at runtime and cannot be moved from
+   Verse, so the chair is made of Scene Graph entities. Make seven:
+   - **Body:** its mesh component (`SM_Gen1_Body`), a `keyframed_movement_component`, and `rammp_gen1_body`.
+   - **Each wheel:** its mesh component, a `keyframed_movement_component`, and its marker component
+     (`rammp_gen1_drive_wheel_l`, ...). Make the wheels children of the body.
+   - **Collision:** turn `collidable` and `queryable` off on all seven mesh components. The device checks for
+     obstacles itself, and the meshes would otherwise block the camera.
+4. **Mark the curbs.** For each curb the chair may cross, make an entity at the bottom of the face, on the road, with
+   +X pointing onto the sidewalk, and add `rammp_curb_marker` to it. It can carry a small mesh, with collision off.
+5. **Place the devices.**
+   - **Chair** device, with Chair Model set to Invisible.
+   - **Four Input Trigger** devices on Creative Input 7 (Forward/Back) and 8 (Left/Right), with Axis Direction
+     Positive or Negative, and Show on HUD off.
+   - **HUD Message** device.
+   - **Orbit camera** device, with Add to Players on Start off, Distance 350, Offset Y 0 and Priority 10.
+   - **`rammp_gen1_chair_device`**, with the chair, the four inputs, the HUD message device and the camera
+     assigned.
 
 ## The Verse device
 
-`verse/rammp_gen1_chair_device.verse` (a draft, not yet compiled in UEFN) works over:
-- the kit's seven props;
-- a Chair device that carries the rider;
-- four Input Trigger devices, held to drive;
-- a HUD Message device.
-
-It drives the chair as a two-wheel-drive base on level ground and spins the wheels. For the curbs, each curb the
-chair should cross needs a marker: an invisible prop at the bottom of the face, on the road, with +X pointing onto
-the sidewalk. Driving up to a marker square on (within 10°, the real Gen1's limit) plays the recorded crossing. The
-crossing snaps the chair to the clip's start pose first. Further off square, the HUD says why it will not cross.
-
-Before building on it, try these in a test island:
-- whether a seated player stays seated while the chair device is teleported every frame;
-- whether `TeleportTo` every frame looks smooth to the other players, or needs `MoveTo` or Scene Graph's keyframed
-  movement instead;
-- whether `Character.Move` (`/Fortnite.com/Input`) reaches Verse while the player is seated. It would give an
-  analogue stick instead of four buttons.
+`verse/rammp_gen1_chair_device.verse` finds the chair's parts and the curb markers by their marker components. It
+drives the chair while a player sits in it:
+- **Steering:** W and S drive. While driving, the chair turns toward where the rider looks (`LookToSteer`), at up to
+  60°/s, so the mouse steers. A and D turn it in place.
+- **Smoothness:** every 0.1 s it plans the next step and plays it as a short keyframed move, which clients
+  interpolate. The wheels spin the same way. The seat and the camera follow with `MoveTo`.
+- **Obstacles:** before each step it sweeps a box the chair's size along the move, and it stops at anything
+  wall-like.
+- **Ground:** probes under its corners keep it on the ground and stop it at an edge, or at a step or drop of more
+  than `MaxStep` (6 cm).
+- **Curbs:** driving up to a curb marker square on (within 10°, the real Gen1's limit) plays the recorded crossing.
+  Further off square, the HUD says why it will not cross.
 
 Limits:
-- **No physics:** no collision, and it drives level only.
+- **Scene Graph only:** Verse can only sweep and probe against Scene Graph geometry; there is no general world
+  trace. Ordinary placed meshes and terrain are invisible to it. The chair drives over them at a constant height and
+  passes through their walls. Build the drivable area and its obstacles as entities.
 - **Fixed crossings:** the clips fit only the recorded curb's height (15.2 cm at S0), with a straight face and
-  level ground on both sides.
+  level ground on both sides. A crossing still moves the chair every frame, not in keyframed steps, so it is less
+  smooth than driving.
+- **Camera:** Fortnite's camera devices do not follow a Verse-driven turn smoothly. A camera locked to the chair's
+  heading snaps between headings, which is why the mouse aims it and the chair follows.
 
 ## Tests
 
