@@ -44,7 +44,7 @@ def leaves(value, path):
     yield path, str(value)
 
 
-PROPERTIES = ["StyleName", "HudLook", "Colors", "Typography", "Spacing", "Border", "ScrollBar", "Slider", "CheckBox",
+PROPERTIES = ["StyleName", "HudLook", "Colors", "Typography", "Spacing", "Border", "ScrollBar", "Slider", "CheckBox", "Hud",
               "ColorPicker", "Interaction", "FadeInCurve", "FadeOutCurve", "SlideCurve", "ScaleCurve",
               "ExpandCollapseCurve"]
 
