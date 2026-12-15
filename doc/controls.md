@@ -201,6 +201,15 @@ player in Game-and-UI input mode with the cursor shown. The RammsUI README has t
 [The Sim look](https://github.com/rammp-org/ramms-ui#the-sim-look--erammshudlook) and
 [Floating panels](https://github.com/rammp-org/ramms-ui#floating-panels--urammssimlayout-with-bfloatingpanels).
 
+The HUD's theme (colours, type sizes, spacing, control sizes) is the asset
+`/Game/UI/Themes/UI_RammsSimTheme`, named as `Style` in the same settings. Edit it with **Tools >
+RAMMS Theme Editor**. The editor shows the robot panel drawn in the theme and every value with the
+C++ that reads it, and it points a value out in magenta, in its preview and on the HUD in PIE. An
+edit shows on the HUD in PIE as you make it.
+[Scripts/ui_theme/README.md](../Scripts/ui_theme/README.md) says how the asset was made, and
+[The theme editor](https://github.com/rammp-org/ramms-ui#the-theme-editor--rammsuieditor) in the
+RammsUI README says how the editor works.
+
 From Python (`Scripts/pie_tests/base_component/hud_check.py` does this):
 
 ```python
