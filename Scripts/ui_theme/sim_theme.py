@@ -34,6 +34,7 @@ def leaves(value, path):
             try:
                 sub = value.get_editor_property(f)
             except Exception:
+                SKIPPED.add(path + "." + f)   # not an editor property (a method or a deprecated alias): said below
                 continue
             walked = True
             yield from leaves(sub, path + "." + f)
@@ -44,6 +45,9 @@ def leaves(value, path):
     yield path, str(value)
 
 
+SKIPPED = set()
+# URammsUIStyle's properties (Python cannot list a class's properties): a new one must be added here, or the
+# diff does not see it. Checked below against the asset: every one must read.
 PROPERTIES = ["StyleName", "HudLook", "Colors", "Typography", "Spacing", "Border", "ScrollBar", "Slider", "CheckBox", "Hud",
               "ColorPicker", "Interaction", "FadeInCurve", "FadeOutCurve", "SlideCurve", "ScaleCurve",
               "ExpandCollapseCurve"]
@@ -74,7 +78,11 @@ if action == "make":
 asset = unreal.load_asset(ASSET)
 if asset is None:
     raise SystemExit("RAMMS theme: no asset " + ASSET)
+for p in PROPERTIES:
+    asset.get_editor_property(p)   # raises for a name that is not one: the list is out of date
 changes = diff(asset, code_built())
+if SKIPPED:
+    unreal.log("RAMMS theme: not compared (not editor properties): %s" % ", ".join(sorted(SKIPPED)))
 for path, was, now in changes:
     unreal.log("RAMMS theme: %s: %s -> %s" % (path, was, now))
 unreal.log("RAMMS theme: %s differs from the code-built Sim look in %d values" % (ASSET, len(changes)))

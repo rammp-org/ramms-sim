@@ -15,7 +15,7 @@ asset. The
 [RammsUI README](https://github.com/rammp-org/ramms-ui#the-theme-editor--rammsuieditor) has the
 details.
 
-Without the asset the HUD looks the same: the plugin builds the Sim look in code
+Without the asset (not cooked, moved) the HUD warns and looks the same: the plugin builds the Sim look in code
 (`URammsUIStyle::CreateSimTheme`, over the fonts of the plugin's `UI_DarkTheme`). The asset was
 made from exactly that and started out identical.
 
@@ -28,3 +28,5 @@ $env:RAMMS_THEME_ACTION = "diff"   # or "make", which refuses to replace an exis
 
 `diff` logs every value that differs from the code-built look to `Saved/Logs/Ramms.log`
 (`LogPython: RAMMS theme: ...`), then a count. 0 means the asset still matches the code-built look.
+Read the log, not the exit code: the commandlet exits 0 either way. A new `URammsUIStyle` property
+must be added to `PROPERTIES` in the script.
