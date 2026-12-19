@@ -36,13 +36,15 @@ public:
 	bool bStartRtps = false;
 
 	/** Give the possessed robot its RTPS interface (Robot Profile): by default its base topics (rt/base/odom, rt/tf,
-	 *  rt/base/imu), as the real robot's MIB publishes them. An RTPS Interface component placed on a robot by hand is
-	 *  not governed by this setting. */
+	 *  rt/base/imu), as the real robot's MIB publishes them, and on a robot with motor boards (URammsMotorBoardsDriveMode)
+	 *  their command and state topics, as the real boards take and send them. An RTPS Interface component placed on a
+	 *  robot by hand is not governed by this setting. */
 	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Robot")
 	bool bPublishBaseTopics = true;
 
-	/** The possessed robot's RTPS interface. Empty: the RAMMP base (odometry, TF, IMU at 50 Hz). A robot with an RTPS
-	 *  Interface component of its own keeps that one. */
+	/** The possessed robot's RTPS interface. Empty: the RAMMP base (odometry, TF, IMU at 50 Hz; the drive boards'
+	 *  rammp/mib/motor_command/drive_left|right in and rammp/drive_left|right/motor_state out at 20 Hz). A robot with an
+	 *  RTPS Interface component of its own keeps that one. */
 	UPROPERTY(Config, EditAnywhere, BlueprintReadWrite, Category = "Robot")
 	TSoftObjectPtr<URammsRtpsInterfaceProfile> RobotProfile;
 
@@ -88,7 +90,9 @@ public:
 	static FTransform OdomOriginAt(const USceneComponent* Body);
 
 	/** The RAMMP base's profile: rt/base/odom, rt/tf and rt/base/imu at 50 Hz from the robot's base body and IMU, as the
-	 *  real MIB publishes them. Made once, kept for the process (transient, never saved). */
+	 *  real MIB publishes them, and the drive boards' MotorCommand in and MotorState out (URammsMotorCommandBinding,
+	 *  URammsMotorStateBinding: off on a robot without motor boards). Made once, kept for the process (transient, never
+	 *  saved). */
 	static URammsRtpsInterfaceProfile* GetBaseProfile();
 
 private:

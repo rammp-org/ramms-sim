@@ -37,6 +37,10 @@
   expect_body_moved <body> <lo> <hi>  the body moved lo..hi cm (any direction) since mark_body
   mark_lifts                 remember every lift motor's value (for expect_lifts_back)
   expect_lifts_back <deg> <cm>     each lift is within deg (the angles) or cm (the translators) of its mark_lifts value
+  rtps <on|off>              start RTPS with the next PIE (RAMMS Robot RTPS > Start RTPS, for this editor session only):
+                             the robot's interface then takes its motor boards' commands (rammp/mib/motor_command/drive_*)
+  boards                     the active drive mode, each motor board's state and its wheel's rate
+  expect_mode <mode id>      the drive mode selector's active mode is that one (motor_boards, differential, ...)
   hold_stick <forward> [turn] [crossing] [back_in PHASE]
                              hold the rider's stick there every frame (source Script: whichever drive mode has
                              the robot, a curb crossing included), until release_stick or end; `crossing`: let go as
@@ -98,6 +102,10 @@ if op[0] == "begin":
     unreal.RammsRobotCatalog.set_console_robot("rammp_gen1")
     les.editor_request_begin_play()
     log("PIE requested on " + level)
+elif op[0] == "rtps":
+    settings = unreal.get_default_object(unreal.RammsRobotRtpsSettings)
+    settings.set_editor_property("start_rtps", op[1:] != ["off"])
+    log("RTPS %s with the next PIE" % ("off" if op[1:] == ["off"] else "on"))
 elif op[0] == "end":
     stop_stick()
     if ues.get_game_world() is not None:
@@ -349,5 +357,19 @@ else:
             + " (expect within %s deg, %s cm) -> %s" % (op[1], op[2], "FAIL" if bad else "ok"))
         if bad:
             raise RuntimeError("not back where they were: %s" % ", ".join(bad))
+    elif op[0] in ("boards", "expect_mode"):
+        selector = pawn.get_component_by_class(unreal.RammsDriveModeSelector)
+        mode = str(selector.get_active_mode_id()) if selector else "(no selector)"
+        if op[0] == "expect_mode":
+            log("drive mode %s (expect %s) -> %s" % (mode, op[1], "ok" if mode == op[1] else "FAIL"))
+            if mode != op[1]:
+                raise RuntimeError("drive mode %s, not %s" % (mode, op[1]))
+        else:
+            boards = pawn.get_component_by_class(unreal.RammsMotorBoardsDriveMode)
+            if boards is None:
+                raise RuntimeError("the pawn has no motor boards (RammsMotorBoardsDriveMode)")
+            log("drive mode %s | %s" % (mode, "  ".join("%s %s, wheel %+.2f rad/s" % (
+                axis.lower(), str(boards.get_board_state(getattr(unreal.RammpAxisId, axis))).split(".")[-1].split(":")[0].strip("<> "),
+                base.get_motor_velocity(motor)) for axis, motor in (("DRIVE_LEFT", "drive_l"), ("DRIVE_RIGHT", "drive_r")))))
     else:
         raise RuntimeError("unknown op %s" % op[0])

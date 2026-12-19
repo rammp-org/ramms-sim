@@ -1,16 +1,19 @@
 // Copyright (c) 2026 RAMMP. MIT License.
 //
 // The RAMMP base's RTPS bindings (RammsRtps interface profiles): odometry, the odom -> base_link transform and the IMU,
-// as the real MIB publishes them (REP-103/105 frames and units, wall-clock stamps). URammsRobotRtpsWorldSubsystem runs
-// them on the possessed robot (its base profile).
+// as the real MIB publishes them (REP-103/105 frames and units, wall-clock stamps), and the motor boards' commands and
+// states, as the real PACE RACER boards take and send them. URammsRobotRtpsWorldSubsystem runs them on the possessed
+// robot (its base profile).
 
 #pragma once
 
 #include "CoreMinimal.h"
+#include "RammpMessages.h"
 #include "RammsRtpsInterfaceProfile.h"
 #include "RammsRobotRtpsBindings.generated.h"
 
 class URammsIMUSensorComponent;
+class URammsMotorBoardsDriveMode;
 class URammsRobotBaseComponent;
 
 /** A binding that reads the robot's base body: the component that is base_link. */
@@ -104,4 +107,48 @@ protected:
 private:
 	TWeakObjectPtr<URammsIMUSensorComponent> Imu;
 	float									 LastTimestamp = -1.0f;
+};
+
+/** A binding for one of the robot's motor boards (URammsMotorBoardsDriveMode, which the robot must carry): the board
+ *  on Axis. */
+UCLASS(Abstract)
+class RAMMS_API URammsMotorBoardBinding : public URammsRtpsBinding
+{
+	GENERATED_BODY()
+
+public:
+	/** The board's axis (rammp-rtps AxisId): DRIVE_LEFT, DRIVE_RIGHT, ... */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RTPS")
+	ERammpAxisId Axis = ERammpAxisId::DRIVE_LEFT;
+
+protected:
+	/** Bind's work for both: the message is Expected, and the robot has a board on Axis. */
+	bool BindBoard(AActor* Robot, const UScriptStruct* Expected, FString& Why);
+
+	TWeakObjectPtr<URammsMotorBoardsDriveMode> Boards;
+};
+
+/** rammp/mib/motor_command/<axis>: the MIB's MotorCommand to the board. */
+UCLASS(meta = (DisplayName = "Motor Board Command"))
+class RAMMS_API URammsMotorCommandBinding : public URammsMotorBoardBinding
+{
+	GENERATED_BODY()
+
+protected:
+	virtual bool Bind_Implementation(AActor* Robot, FString& Why) override;
+	virtual void Consume_Implementation(const FInstancedStruct& Message) override;
+	/** The commands stop for good (RTPS stops, or play ends): the robot goes back to its own drive. (Paused, the boards
+	 *  do what the real ones do without commands: their watchdog stops and holds the wheels.) */
+	virtual void Unbind_Implementation() override;
+};
+
+/** rammp/<axis>/motor_state: the board's MotorState (the real board's 20 Hz). */
+UCLASS(meta = (DisplayName = "Motor Board State"))
+class RAMMS_API URammsMotorStateBinding : public URammsMotorBoardBinding
+{
+	GENERATED_BODY()
+
+protected:
+	virtual bool Bind_Implementation(AActor* Robot, FString& Why) override;
+	virtual bool Fill_Implementation(FInstancedStruct& Message) override;
 };
