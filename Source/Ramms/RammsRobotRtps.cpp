@@ -174,6 +174,31 @@ URammsRtpsInterfaceProfile* URammsRobotRtpsWorldSubsystem::GetBaseProfile()
 		Add(FRammpOdometry::StaticStruct(), URammsBaseOdometryBinding::StaticClass());
 		Add(FRammpTFMessage::StaticStruct(), URammsBaseTfBinding::StaticClass());
 		Add(FRammpImu::StaticStruct(), URammsBaseImuBinding::StaticClass());
+		// The motor boards (a robot with URammsMotorBoardsDriveMode; on others these endpoints stay off): each board's
+		// command in and state out, best effort both ways as on the chair, the state at the real board's 20 Hz.
+		auto AddBoard = [Made](ERammpAxisId Axis, const TCHAR* Segment) {
+			FRammsRtpsProfileEndpoint& Command = Made->Endpoints.AddDefaulted_GetRef();
+			Command.Kind = ERammsRtpsEndpointKind::Subscribe;
+			Command.Topic = FString::Printf(TEXT("rammp/mib/motor_command/%s"), Segment);
+			Command.MessageType = FRammpMotorCommand::StaticStruct();
+			Command.Reliability = ERammsRtpsReliability::BestEffort;
+			Command.Delivery = ERammsRtpsDelivery::EverySample;
+			URammsMotorCommandBinding* CommandBinding = NewObject<URammsMotorCommandBinding>(Made);
+			CommandBinding->Axis = Axis;
+			Command.Binding = CommandBinding;
+
+			FRammsRtpsProfileEndpoint& State = Made->Endpoints.AddDefaulted_GetRef();
+			State.Kind = ERammsRtpsEndpointKind::Publish;
+			State.Topic = FString::Printf(TEXT("rammp/%s/motor_state"), Segment);
+			State.MessageType = FRammpMotorState::StaticStruct();
+			State.Reliability = ERammsRtpsReliability::BestEffort;
+			State.RateHz = 20.0f;
+			URammsMotorStateBinding* StateBinding = NewObject<URammsMotorStateBinding>(Made);
+			StateBinding->Axis = Axis;
+			State.Binding = StateBinding;
+		};
+		AddBoard(ERammpAxisId::DRIVE_LEFT, TEXT("drive_left"));
+		AddBoard(ERammpAxisId::DRIVE_RIGHT, TEXT("drive_right"));
 		Made->AddToRoot();
 		Profile = Made;
 	}

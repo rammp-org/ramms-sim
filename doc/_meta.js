@@ -18,6 +18,7 @@ export default {
   open_work: 'Open work',
   mujoco_sim_roadmap: 'MuJoCo simulation',
   PARALLEL_SIM_PLAN: 'Parallel simulation',
+  robot_control_plan: 'Robot control over RTPS',
   '-- design': { type: 'separator', title: 'Design records' },
   base_component_controls: 'Robot base component',
   ui_input_refactor_plan: 'UI panels and input',

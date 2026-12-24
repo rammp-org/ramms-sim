@@ -8,6 +8,7 @@
 #include "RammpMessages.h"
 #include "RammsIMUSensorComponent.h"
 #include "RammsImuMath.h"
+#include "RammsMotorBoards.h"
 #include "RammsRobotBaseComponent.h"
 #include "RammsRobotRtps.h"
 #include "RammsRtpsRosLibrary.h"
@@ -215,4 +216,64 @@ bool URammsBaseImuBinding::Fill_Implementation(FInstancedStruct& Message)
 	Msg->linear_acceleration = URammsRtpsRosLibrary::ToRosVector(Data.LinearAcceleration, 0.01);					   // cm/s^2 -> m/s^2
 	// Covariances all zero: not known (sensor_msgs/Imu).
 	return true;
+}
+
+// --- Motor boards ----------------------------------------------------------------------------------------------------
+
+bool URammsMotorBoardBinding::BindBoard(AActor* Robot, const UScriptStruct* Expected, FString& Why)
+{
+	if (!ExpectMessageType(Expected, Why))
+	{
+		return false;
+	}
+	URammsMotorBoardsDriveMode* Found = Robot ? Robot->FindComponentByClass<URammsMotorBoardsDriveMode>() : nullptr;
+	if (!Found)
+	{
+		Why = TEXT("the robot has no motor boards (URammsMotorBoardsDriveMode)");
+		return false;
+	}
+	if (!Found->HasBoard(Axis))
+	{
+		const UEnum* Enum = StaticEnum<ERammpAxisId>();
+		Why = FString::Printf(TEXT("the robot's motor boards have no %s board"),
+			Enum ? *Enum->GetNameStringByValue(static_cast<int64>(Axis)) : TEXT("such"));
+		return false;
+	}
+	Boards = Found;
+	return true;
+}
+
+bool URammsMotorCommandBinding::Bind_Implementation(AActor* Robot, FString& Why)
+{
+	return BindBoard(Robot, FRammpMotorCommand::StaticStruct(), Why);
+}
+
+void URammsMotorCommandBinding::Consume_Implementation(const FInstancedStruct& Message)
+{
+	const FRammpMotorCommand* Command = Message.GetPtr<FRammpMotorCommand>();
+	if (URammsMotorBoardsDriveMode* Target = Boards.Get(); Target && Command)
+	{
+		Target->ReceiveCommand(Axis, *Command);
+	}
+}
+
+void URammsMotorCommandBinding::Unbind_Implementation()
+{
+	if (URammsMotorBoardsDriveMode* Target = Boards.Get())
+	{
+		Target->CommandsStopped();
+	}
+	Boards.Reset();
+}
+
+bool URammsMotorStateBinding::Bind_Implementation(AActor* Robot, FString& Why)
+{
+	return BindBoard(Robot, FRammpMotorState::StaticStruct(), Why);
+}
+
+bool URammsMotorStateBinding::Fill_Implementation(FInstancedStruct& Message)
+{
+	FRammpMotorState*			Msg = Message.GetMutablePtr<FRammpMotorState>();
+	URammsMotorBoardsDriveMode* Source = Boards.Get();
+	return Msg && Source && Source->MakeState(Axis, *Msg);
 }

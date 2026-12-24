@@ -214,6 +214,40 @@ centre, so turning in place shows a sideways velocity).
 
 The names and types come from [rammp-rtps](https://github.com/rammp-org/rammp-rtps), so code built on espp, or a ROS 2 node, connects to the simulator as it would to the robot. There is no bridge.
 
+### Driving the chair over RTPS: the motor boards
+
+A robot with **motor boards** (`URammsMotorBoardsDriveMode`, `Source/Ramms/RammsMotorBoards.h`; the RAMMP Gen1 MuJoCo
+pawn has them) also takes the commands the real chair's drive boards take, so the MIB's drive logic, or a host app
+standing in for the MIB, drives the simulated chair through the same topics as the real one:
+
+| Topic | Type | Direction |
+| --- | --- | --- |
+| `rammp/mib/motor_command/drive_left`, `.../drive_right` | `rammp/msg/MotorCommand` | to the robot (best effort) |
+| `rammp/drive_left/motor_state`, `rammp/drive_right/motor_state` | `rammp/msg/MotorState` | from the robot, 20 Hz (best effort) |
+
+Each board is [rammp-drive](https://github.com/rammp-org/rammp-drive)'s PACE RACER board emulator (`pace_racer_sim`,
+from the `ThirdParty/rammp-drive` submodule; the behaviour in
+rammp-rtps's `docs/RACER-MOTOR-API.md`): arming, the control modes, limits clamped to the board's ceilings, the setpoint
+ramped at the command's `accel_limit`, the 200 ms command watchdog (a safe stop, then the wheel held under
+`FAULT(WATCHDOG)`), latched faults cleared by a new `clear_fault_req_id`, and `ESTOP`. Its speed loop is the robot
+base's velocity servo at the physics rate; a hold is a position loop on it; Hi-Z lets the wheel go. Signs are the
+board's (counter-clockwise looking at the wheel face from outside), so forward is left positive, right negative.
+
+The boards are a drive mode (`motor_boards`): the first command that asks a board to arm selects it, as the MIB taking
+the chair, and from then the boards have the wheels. Selecting another mode (the mode button steps through them all)
+takes the wheels back until the boards are next asked to arm, and RTPS stopping hands the robot back to its initial
+mode. A board that is given the wheels back holds them where they are then, not where it last held them. The boards run
+on the robot's simulated clock, so a paused simulation trips no watchdog, and resetting the simulation starts them
+again (`DISARMED`, uptime from zero). Differences from the
+chair: the torque ceiling defaults to none (the motor's own 60 N*m), because the MuJoCo Gen1 needs about 50 N*m to
+break into a turn in place and the real hub20 profile's 34 N*m leaves it standing (set `TorqueCeilingNm` to 34 to see
+it); and the sim's drive wheel is 18.4 cm in radius, the chair's 17.75 cm.
+
+[rammp-drive](https://github.com/rammp-org/rammp-drive)'s `drive_node` is such a host app: the MIB's drive logic on
+espp, from a PC gamepad (`--input gamepad`) or the HMI's topics (`--input hmi`), with `hmi_stub` to script the HMI.
+`Scripts/rammp_gen1_mujoco/run_rammp_gen1_boards.sh` checks the loop: PIE with RTPS on, `drive_node` and `hmi_stub`
+drive the chair forward and through a turn, and `drive_node` stopping mid-drive leaves the wheels held.
+
 To use it:
 1. Build its native library for each platform you run or package: `Scripts\build_rtps_native.ps1` on Windows (Win64; `-Platform Linux` or `-Platform LinuxArm64` for those), `Scripts/build_rtps_native.sh` on macOS and Linux (`Scripts/setup_urlab.sh` runs it). Each builds with the plugin's own `ThirdParty/build.ps1` or `build.sh`, only when the install is missing or out of date, so run it again after a `Plugins/RammsRtps` bump. The Linux build and packaging scripts (`build_linux_cross.ps1`, `build_all_linux_cross.ps1`, `build_linux.sh`, `package_linux.sh`) build it for the platform they build. `ramms_rtps_selftest` in the install's `bin` folder checks it without Unreal. On macOS 15 and later, allow the editor **Local Network** access. Build errors (`LNK2019 __std_min_element_8u`, a stale install) are in [Troubleshooting](getting_started.md#troubleshooting).
 2. Rebuild RammsEditor (or whichever target you run) and restart the editor. The plugin compiles RTPS out while the native install is missing; the rebuild after step 1 compiles it back in, and the restart loads it. A simulator already built before step 1 has no RTPS until then.

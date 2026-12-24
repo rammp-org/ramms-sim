@@ -30,6 +30,24 @@ public class Ramms : ModuleRules
 		// and IMU) its base topics (RammsRobotRtps.h).
 		PrivateDependencyModuleNames.AddRange(new string[] { "RammsCore", "RammsRtps", "DeveloperSettings" });
 
+		// The motor boards drive mode (RammsMotorBoards.h) puts rammp-drive's PACE RACER board emulator, header-only,
+		// behind each drive axis: the ThirdParty/rammp-drive submodule. Without it the drive mode builds without boards.
+		string PaceRacerSim = System.IO.Path.Combine(
+			ModuleDirectory, "..", "..", "ThirdParty", "rammp-drive", "components", "pace_racer_sim", "include");
+		string BoardEmulator = System.IO.Path.Combine(PaceRacerSim, "pace_racer_sim", "board_emulator.hpp");
+		ExternalDependencies.Add(BoardEmulator); // fetched or bumped after a build: these rules are read again
+		if (System.IO.File.Exists(BoardEmulator))
+		{
+			PrivateIncludePaths.Add(PaceRacerSim);
+			PrivateDefinitions.Add("RAMMS_WITH_PACE_RACER_SIM=1");
+		}
+		else
+		{
+			PrivateDefinitions.Add("RAMMS_WITH_PACE_RACER_SIM=0");
+			System.Console.WriteLine("Ramms: no ThirdParty/rammp-drive (git submodule update --init ThirdParty/rammp-drive); " +
+				"the motor boards drive mode is built without its boards.");
+		}
+
 		// The curb showcase (Showcase/): its game mode is ARammsRobotGameMode's, started at a station, and its controls
 		// are RammsControl's types.
 		PrivateDependencyModuleNames.AddRange(new string[] { "RammsMujocoSupport", "RammsControl" });

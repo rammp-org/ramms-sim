@@ -12,7 +12,11 @@ articulation gets the RAMMS wiring the chair pawn (BP_RammpGen1_Ramms) has, driv
   which also stands the robot on the ground), cameras on the chassis body, AutoPossessPlayer 0
   CurbController     URammsRammpGen1CurbController: the curb crossing (curb.negotiate / curb.abort / curb.phase),
                      configured from mujoco/rammp_gen1/curb_config_powered_front.json (export_curb_config.py)
-  DriveModeSelector  the differential drive and the curb crossing as drive modes, differential first
+  MotorBoards        URammsMotorBoardsDriveMode: the drive wheels' PACE RACER boards on RTPS (rammp/mib/motor_command/
+                     drive_left|right in, rammp/drive_left|right/motor_state out), a drive mode the MIB (or rammp-drive's
+                     drive_node) selects by arming them
+  DriveModeSelector  the differential drive, the curb crossing and the motor boards as drive modes, differential
+                     first (the mode button steps through them all, so it also takes the wheels back from the boards)
   LevelAssist        URammsLevelAssistComponent: the chassis (and so the rider: the seat is fixed to it) kept level on
                      sloping ground, in pitch by the three axles' heights and in roll by the two elevators, which
                      leaves the robot on three points; switched by level.assist, off at spawn. Its geometry is the curb
@@ -316,6 +320,8 @@ for key, value in curb_fields.items():
     curb_cfg.set_editor_property(key, value)
 curb = add_component(bp, unreal.RammsRammpGen1CurbController, "CurbController")
 setp(curb, config=curb_cfg, return_mode_id="differential")
+# The drive boards (URammsMotorBoardsDriveMode's defaults are this robot's: drive_l, and drive_r mirrored).
+add_component(bp, unreal.RammsMotorBoardsDriveMode, "MotorBoards")
 setp(add_component(bp, unreal.RammsDriveModeSelector, "DriveModeSelector"), initial_mode_id="differential")
 
 # The level assist, beside the curb controller that describes the robot to it.
