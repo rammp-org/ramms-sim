@@ -379,7 +379,8 @@ assistant can inspect and command a running sim directly:
 | `read_control` | Live value, commanded target and arbitration owner, per axis |
 | `set_control` / `release_control` | Command and release an axis as the Script source |
 | `physics_status` | Active backend plus every motor's type, value and velocity |
-| `newton_settings` | The Newton interpreter and worker paths, resolved and existence-checked |
+| `newton_probe` | Whether Newton can run here (versions, solvers, why a GPU is not used) and the interpreter it would use |
+| `newton_status` | Whether Newton is stepping the scene, and if not, why |
 
 `Content/Python/init_unreal.py` registers it at startup, wired up through
 `StartupScripts` in `Config/DefaultEngine.ini` — the engine only auto-runs

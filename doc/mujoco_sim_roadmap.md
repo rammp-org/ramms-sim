@@ -13,7 +13,7 @@ This page keeps the decisions taken on 2026-09-11, with how each turned out, and
 - the rider: articulated, boarding, collision;
 - crowds around MuJoCo robots;
 - scene authoring for episodes;
-- Newton for a robot base;
+- training on the GPU, and Newton for soft bodies;
 - MuJoCo in packaged builds.
 
 ## Goal
@@ -57,7 +57,7 @@ The September design log (motor tables, the first PIE validation, pawn cameras) 
 
 | Decision | Outcome (2026-12-09) |
 |---|---|
-| MuJoCo and Newton share one MJCF per robot, with no per-engine fork. | Holds for MuJoCo, and Chaos now builds from the same MJCF. Newton steps only the Gen3 arm (`BP_Kinova_Gen3_Newton`); no robot base has run on it ([below](#engines-and-packaging)). |
+| MuJoCo and Newton share one MJCF per robot, with no per-engine fork. | Holds for MuJoCo, and Chaos now builds from the same MJCF. Newton takes the same compiled scene; robot bases stay on MuJoCo ([below](#engines-and-packaging)). |
 | Compose base, seat, arm and rider in Unreal (`UMjAttach`, `UMjModelAsset`), each its own model. | Not as planned. `mujoco/rammp_seat_arm.py` splices the seat, the rider and the arm into each robot's MJCF as text. `MjSpec.attach` with `to_xml` would rewrite every actuator as `<general>`, and the importer and the pawn builders read `<motor>` and `<position>`. The pawn hangs the seat's meshes and the occupant on the MJCF's `seat` body. |
 | Rider fidelity in phases: visual, then mass, then articulated. | Visual and mass are done (rammp-org/ramms-sim#116). The occupant rides the seat body, and the rider is a mass and inertia with no collision. Articulated: [open](#rider-and-seat). |
 | Wire-contract changes are acceptable, discussed at the point of change. | None was needed. The wheels kept torque `<motor>` actuators, with the speed loop in the backend. The bridge's `reset` already accepts a `seed`: it records it on `AAMjManager::Seed` and reseeds nothing. Quick-convert has no mass property yet. |
@@ -133,7 +133,7 @@ Open:
 
 ## Engines and packaging
 
-- **Newton for a robot base: not started.** RammsNewtonPhysics steps the Gen3 arm out of process; its last change is rammp-org/ramms-newton-physics#3 (2026-09-19). Its README records contact parity as blocked on Newton's contact-set translation, which a wheeled base depends on.
+- **Newton in the editor: an experiment, and not for robot bases** (reviewed 2026-12-24). It steps one robot over ten times slower than MuJoCo, and it is sent controls only: RAMMS's brakes, stops and torque limits change the MuJoCo model, so under Newton an emergency stop left the chair rolling 153 cm where MuJoCo stops it in 3. RammsNewtonPhysics now leaves such a robot to MuJoCo and says so. Its contacts match MuJoCo's: the mismatch once recorded there was a fault of the test and four of Newton's defaults. What the GPU is good for is thousands of robots at once: [Batched training](batched_training_plan.md).
 - **MuJoCo in packaged builds: broken on Win64.** URLab compiles a mesh from its source file, mounted in MuJoCo's VFS, not from the imported `UStaticMesh`. A model whose mesh files are not on disk therefore does not compile; rammp-org/ramms-sim#56 tracks compiling from the asset. A Win64 Development package built on 2026-12-06 failed this way. Its log has `Error opening file 'BP_RammpGen1PoweredFront_Ramms_C_..._drive_motor_l__motor_body.stl'`, then `[MujocoTestGameMode] gave up starting the MuJoCo simulation`, so RAMMP Gen1 was not simulated. Linux packages have not been run.
 
 ## Notes not yet in the guides

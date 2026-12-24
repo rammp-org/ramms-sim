@@ -50,11 +50,15 @@ and update the page it links.
 | SimReady: the pedal bin's lid rests ajar; LG's and NVIDIA's packages need `--decompose` with CoACD | open | [Left open](chaos_physics_backend_plan.md#left-open); `Scripts/pie_tests/chaos_articulation/README.md` |
 | Future: two-way coupling between the engines; export path C (an offline skeletal mesh and physics asset) | future | [Plan: what is left](chaos_physics_backend_plan.md#plan-what-is-left) |
 
-**Newton**
+**Training on the GPU, and Newton** ([Batched training](batched_training_plan.md))
 
 | Item | Status | Where |
 |---|---|---|
-| Newton for a robot base: contact parity is blocked on Newton's contact-set translation | not started | [Engines and packaging](mujoco_sim_roadmap.md#engines-and-packaging) |
+| A training model of RAMMP Gen1: any map's scene as one file, and omni wheels without 120 rollers | next | [Phases](batched_training_plan.md#phases) |
+| Arm manipulation and curb climbing trained on MuJoCo Warp, thousands of robots in one process; then the policies run in RAMMS | planned | [Phases](batched_training_plan.md#phases) |
+| Newton for soft bodies: seat cushions, cloth | planned, after the training work | [Phases](batched_training_plan.md#phases) |
+| MuJoCo 4 for RAMMS (URLab is on 3.11): about twice as fast on the GPU, and its Warp has the noslip pass | not started | [Decisions](batched_training_plan.md#decisions) |
+| Props weigh too much: MuJoCo counts a prop's visual mesh as well as its collision pieces, and overcounts a concave one (`inertia="exact"` measures it). The grasp map's table weighs 447 kg | open | [What a training model must get right](batched_training_plan.md#what-a-training-model-must-get-right) |
 
 ## Robots, controls and input
 
@@ -153,7 +157,6 @@ Small fixes outside the docs, found while reviewing them:
   mode selector, the seat and the curb controllers.
 - `RammsDriveModeSelector.cpp` (around line 736) still names the retired `ramms-controllers`
   extraction as coming.
-- The RammsNewtonPhysics README cites a document that does not exist.
 - `Scripts/pie_tests/base_component/control_surface_check.py` (line 59) still names
   `RammsUISubsystem`, now `URammsControlSurfaceRegistry`.
 

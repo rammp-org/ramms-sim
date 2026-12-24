@@ -260,7 +260,7 @@ repository and a README that documents it in depth:
 | **RammsCore** | Differential drive, the RAMMP Gen1 controller, the Kinova Gen3 arm and its IK solvers, gripper, ToF / sonar / IMU sensors, GPU ray tracing, URDF import and export | [README](https://github.com/rammp-org/ramms-core#readme) |
 | **RammsMujocoSupport** | MuJoCo support classes and content: Gen3 end-effector teleop, gripper articulation, running URLab articulations on Chaos, choosing the engine per level | [README](https://github.com/rammp-org/ramms-mujoco-support#readme) |
 | **unreal-robotics-lab** | URLab, our fork: MuJoCo in Unreal with MJCF import, 40+ sensors, ZMQ networking, debug drawing and record/replay | [README](https://github.com/rammp-org/UnrealRoboticsLab/tree/ramms/v0.6.0-beta#readme) |
-| **RammsNewtonPhysics** | Experimental Newton worker bridge: a fixed-step subsystem and an articulated-robot API stepped out of process | [README](https://github.com/rammp-org/ramms-newton-physics#readme) |
+| **RammsNewtonPhysics** | Experimental: Newton, in a process of its own, steps a MuJoCo scene in MuJoCo's place. Robots with brakes stay on MuJoCo | [README](https://github.com/rammp-org/ramms-newton-physics#readme) |
 | **RammsMujocoPhysics** | A placeholder (a README only) for selective external MuJoCo simulation | [README](https://github.com/rammp-org/ramms-mujoco-physics#readme) |
 | **RammsHumanPhysics** | A placeholder (a README only) for human body physics, such as an articulated rider | [README](https://github.com/rammp-org/ramms-human-physics#readme) |
 | **CameraCapture** | Calibrated multi-camera capture: intrinsics, RGB + depth + motion vectors as EXR, segmentation, frustum visualization | [README](https://github.com/finger563/unreal-camera-capture#readme) |
