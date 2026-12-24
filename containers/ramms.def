@@ -7,12 +7,14 @@
 # Build (on any Linux box with apptainer, after package_linux.sh):
 #   apptainer build ramms.sif containers/ramms.def
 #
-# Run (SLURM node with an RT-core GPU — e.g. RTX 6000 Pro — and --nv for the
-# NVIDIA driver + Vulkan ICD libs):
-#   apptainer run --nv ramms.sif Map_GraspTest \
+# Run (SLURM node with an RT-core GPU — e.g. RTX 6000 Pro — --nv for the
+# NVIDIA driver + Vulkan ICD libs, --writable-tmpfs for the few caches UE
+# writes outside -userdir):
+#   apptainer run --nv --writable-tmpfs ramms.sif Map_GraspTestURL \
 #       -RenderOffscreen -Unattended -NoSound -stdout
-# or with the wrapper baked into the image:
-#   apptainer exec --nv ramms.sif /opt/ramms/run_headless.sh Map_GraspTest 0
+# or with the wrapper baked into the image (per-instance ports and folder; the
+# instance folders land in the working directory, or RAMMS_INSTANCE_ROOT):
+#   apptainer exec --nv --writable-tmpfs ramms.sif /opt/ramms/run_headless.sh Map_GraspTestURL 0
 #
 # Rendering is offscreen Vulkan: no X server / EGL display needed, but the
 # NVIDIA Vulkan ICD must resolve inside the container — --nv binds the driver
@@ -26,12 +28,16 @@ From: ubuntu:24.04
     Scripts/run_headless.sh /opt/ramms/run_headless.sh
 
 %post
+    # libx11-6 and libxext6: the NVIDIA Vulkan ICD library links them even for
+    # offscreen rendering, and the ubuntu:24.04 base has neither.
     apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
         ca-certificates \
         libvulkan1 \
         vulkan-tools \
         libnss3 \
         libatomic1 \
+        libx11-6 \
+        libxext6 \
         && rm -rf /var/lib/apt/lists/*
 
     # NVIDIA Vulkan ICD manifest: the driver library itself comes from the
@@ -48,7 +54,11 @@ From: ubuntu:24.04
 }
 EOF
 
-    chmod +x /opt/ramms/run_headless.sh /opt/ramms/Packaged/Linux/Ramms.sh || true
+    # Execution bits: an archive round trip (7z, zip) drops them, and the game
+    # binary under Binaries/Linux needs them as much as the wrapper scripts. A
+    # package missing any of these is broken, so a failure here fails the build.
+    chmod +x /opt/ramms/run_headless.sh /opt/ramms/Packaged/Linux/Ramms.sh /opt/ramms/Packaged/Linux/Ramms/Binaries/Linux/*
+    find /opt/ramms/Packaged/Linux -name '*.sh' -exec chmod +x {} +
 
 %environment
     export VK_DRIVER_FILES=/etc/vulkan/icd.d/nvidia_icd.json
@@ -67,6 +77,14 @@ EOF
 %help
     Headless RAMMS simulator image. Requires: NVIDIA GPU with RT cores
     (ToF/sonar GPU ray tracing + Lumen HWRT), run with --nv.
+
+    Run with --writable-tmpfs too: besides the instance folder, UE writes a few
+    caches (Engine/Saved/Config, <Project>/Intermediate) inside the read-only
+    image and logs errors without it. run_headless.sh gives each instance a
+    folder of its own in the working directory, ./RammsInstances/inst<i>, with
+    its Saved folder (logs, config, URLab shared memory) inside; set
+    RAMMS_INSTANCE_ROOT to put them elsewhere, such as a bound scratch mount.
+
     Entry points:
-      apptainer run --nv ramms.sif <Map> <UE args...>   # raw launcher
-      apptainer exec --nv ramms.sif /opt/ramms/run_headless.sh <Map> <instance>
+      apptainer run --nv --writable-tmpfs ramms.sif <Map> <UE args...>   # raw launcher
+      apptainer exec --nv --writable-tmpfs ramms.sif /opt/ramms/run_headless.sh <Map> <instance>

@@ -205,11 +205,15 @@ the automation tests check the build:
 - `Scripts/package_linux.sh` cooks and packages the project into
   `Packaged/Linux`, building the RTPS library first when it is missing or
   out of date. `MAPS="Map_GraspTest+Map_CurbTest"` cooks only those maps,
-  `CONFIG=Shipping` builds for scale, `NO_RTPS=1` leaves RTPS out.
+  `CONFIG=Shipping` builds for scale, `NO_RTPS=1` leaves RTPS out, and
+  `CLEAN=1` cooks from scratch (after changing C++ classes, plugins or
+  submodules).
 - `Scripts/run_headless.sh [MAP] [INSTANCE]` starts a packaged build with no
   display but a real Vulkan renderer, so cameras render and the GPU sensors
   trace (`-nullrhi` would turn both off). `INSTANCE` keeps several on one
-  machine apart. The plan for cluster runs, with the container definition in
+  machine apart: each has its own folder and ports.
+  [Several headless instances](../parallel_headless.md) walks through starting,
+  checking and driving them. The plan for cluster runs, with the container definition in
   `containers/ramms.def`, is in
   [Parallel simulation](../PARALLEL_SIM_PLAN.md).
 - [Pixel Streaming](../PIXEL_STREAMING.md) streams a packaged build to a

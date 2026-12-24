@@ -339,14 +339,16 @@ Unreal Automation Tool (`RunUAT`). The package has RTPS only if the RTPS
 plugin's native library is built for its platform (Installation step 3), so
 run its script first; it does nothing when the library is current.
 
-**Windows (PowerShell):**
+**Windows (PowerShell):** `Scripts\package_windows.ps1` does both (it reads
+`UE_ROOT`, default `C:\Program Files\Epic Games\UE_5.8`):
 ```powershell
-powershell -ExecutionPolicy Bypass -File Scripts\build_rtps_native.ps1
-& "$UE\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun `
-  -Project="$PWD\Ramms.uproject" -NoP4 `
-  -Platform=Win64 -ClientConfig=Development `
-  -Build -Cook -Stage -Pak -Archive -ArchiveDirectory="$PWD\Packaged"
+powershell -ExecutionPolicy Bypass -File Scripts\package_windows.ps1
 ```
+`-Config Shipping` builds for scale, `-Maps "Map_A+Map_B"` cooks only those
+maps, and `-ArchiveDir` picks another folder than `Packaged`. A Shipping
+package after a Development one can take the same cook (`-SkipCook`), which is
+most of the time. Use `-Clean` after changing C++ classes, plugins or
+submodules.
 
 **macOS / Linux:**
 ```bash
@@ -362,6 +364,22 @@ On Linux, `Scripts/build_linux.sh` (URLab setup, RTPS library, `RammsEditor`
 and `Ramms`) and `Scripts/package_linux.sh` (RTPS library, then
 `BuildCookRun` into `Packaged/Linux`) do this for you; both read `UE_ROOT`
 (default `$HOME/UnrealEngine`), and `--no-rtps` / `NO_RTPS=1` leave RTPS out.
+
+The package carries the MuJoCo models' own files (`mujoco/`), so a packaged
+scene compiles the same model as the editor. A project that leaves them out
+still runs: URLab then compiles each mesh from its imported asset, which is
+close but not exact, and logs a warning.
+
+**Run it headless:** `Scripts\run_headless.ps1` (Windows) and
+`Scripts/run_headless.sh` (Linux) start a package without a window but with
+real rendering, each instance with its own folder and ports, and
+`Scripts/headless/urlab_smoke.py` checks one from the outside:
+```powershell
+powershell -ExecutionPolicy Bypass -File Scripts\run_headless.ps1 -Map Map_RammpGen1Curb_URL -Instance 0
+python Scripts\headless\urlab_smoke.py --instance 0
+```
+[Several headless instances](parallel_headless.md) walks through running a number
+of them side by side, each with its own client.
 
 ### Cross-compile for Linux from Windows
 
@@ -405,7 +423,7 @@ powershell -ExecutionPolicy Bypass -File Scripts\build_linux_cross.ps1 -Package
 
 The packaged output lands in `Packaged\Linux` — copy it to a Linux machine
 (or bundle it with `containers/ramms.def`) and launch via
-`Scripts/run_headless.sh`. Both scripts check for the toolchain and fail
+`Scripts/run_headless.sh` ([walkthrough](parallel_headless.md)). Both scripts check for the toolchain and fail
 with install instructions if `LINUX_MULTIARCH_ROOT` is missing.
 
 **ARM64 Linux (`LinuxArm64`, e.g. a Jetson):** pass `-Platform LinuxArm64` to
@@ -421,18 +439,25 @@ powershell -ExecutionPolicy Bypass -File Scripts\build_all_linux_cross.ps1 -Plat
 powershell -ExecutionPolicy Bypass -File Scripts\build_linux_cross.ps1 -Platform LinuxArm64 -Package
 ```
 
-No RAMMS package has run on a Jetson yet. RammpUI's LinuxArm64 packages, built
-with the same toolchain, run on the chair's Jetson AGX Orin, and its
+A Development package runs headless on a Jetson AGX Orin, three instances at once
+([Phase 1](PARALLEL_SIM_PLAN.md#phase-1-one-headless-instance-checked-end-to-end)).
+RammpUI's packages, built with the same toolchain, run the chair's screen there, and its
 [Jetson guide](https://github.com/rammp-org/rammp-ui/blob/main/doc/jetson.md#one-time-setup)
-covers what a UE 5.8 build needs there:
+covers setting the device up. What a UE 5.8 build needs there:
 - **A newer Vulkan loader** than Ubuntu 22.04's (1.3.204). Without one the app
-  stops at "Unable to initialize Vulkan".
-- **`r.Vulkan.AllowDynamicRendering=0`.** The Orin's driver lacks
+  stops at "Unable to load Vulkan library". Put it first on `LD_LIBRARY_PATH`:
+  `LD_LIBRARY_PATH=~/Vulkan-Loader/build/loader Scripts/run_headless.sh ...`.
+- **Shader Model 5.** The Orin's driver lacks `VK_KHR_compute_shader_derivatives`,
+  which UE's Shader Model 6 profile needs. `Config/LinuxArm64/LinuxArm64Engine.ini`
+  asks for SM5, and `build_linux_cross.ps1` cooks it for `LinuxArm64`.
+- **`r.Vulkan.AllowDynamicRendering=0`.** The driver also lacks
   `VK_KHR_dynamic_rendering_local_read`, so without it UE 5.8 crashes in the
-  RHI thread at the first frame. RammpUI sets it in
-  `Config/LinuxArm64/LinuxArm64Engine.ini`; RAMMS's config doesn't set it yet.
+  RHI thread at the first frame. The same ini sets it.
 - **`-norelativemousemode`** on a touchscreen. Without it, taps need a long
   press and drags don't arrive.
+
+The package has no Remote Control there: the engine's plugin builds its web
+server for x86_64 Linux only.
 
 ### Regenerate IDE project files (optional)
 

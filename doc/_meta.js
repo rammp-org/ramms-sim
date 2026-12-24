@@ -13,6 +13,7 @@ export default {
   remote_and_scripting: 'Scripting and remote control',
   world_generation: 'World generation',
   PIXEL_STREAMING: 'Pixel Streaming',
+  parallel_headless: 'Several headless instances',
   '-- plans': { type: 'separator', title: 'Plans and open work' },
   open_work: 'Open work',
   mujoco_sim_roadmap: 'MuJoCo simulation',
