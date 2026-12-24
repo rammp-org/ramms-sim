@@ -54,8 +54,8 @@ and update the page it links.
 
 | Item | Status | Where |
 |---|---|---|
-| A training model of RAMMP Gen1: any map's scene as one file, and omni wheels without 120 rollers | next | [Phases](batched_training_plan.md#phases) |
-| Arm manipulation and curb climbing trained on MuJoCo Warp, thousands of robots in one process; then the policies run in RAMMS | planned | [Phases](batched_training_plan.md#phases) |
+| Arm manipulation and curb climbing trained on MuJoCo Warp, thousands of robots in one process; then the policies run in RAMMS | next | [Phases](batched_training_plan.md#phases) |
+| RAMMP Gen1's omni wheels are not round: their rollers' meshes have 16 sides, so it stops when pushed sideways and turns a quarter short (`check_rammp_gen1.py` fails its turn). With an ellipsoid for each roller it passes, and crosses curbs as before | open | [What a training model must get right](batched_training_plan.md#what-a-training-model-must-get-right) |
 | Newton for soft bodies: seat cushions, cloth | planned, after the training work | [Phases](batched_training_plan.md#phases) |
 | MuJoCo 4 for RAMMS (URLab is on 3.11): about twice as fast on the GPU, and its Warp has the noslip pass | not started | [Decisions](batched_training_plan.md#decisions) |
 | Props weigh too much: MuJoCo counts a prop's visual mesh as well as its collision pieces, and overcounts a concave one (`inertia="exact"` measures it). The grasp map's table weighs 447 kg | open | [What a training model must get right](batched_training_plan.md#what-a-training-model-must-get-right) |

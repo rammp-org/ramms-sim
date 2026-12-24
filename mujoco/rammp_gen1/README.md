@@ -25,6 +25,8 @@ python mujoco/rammp_gen1/export_curb_config.py [--variant powered_front]   # aft
 python -m mujoco.viewer --mjcf=mujoco/rammp_gen1/rammp_gen1_scene.xml
 ```
 
+[`../training`](../training/README.md) makes a lighter model of this robot, to train on with thousands at once.
+
 The builder and the checks need `mujoco` and `numpy`; `--clip` also needs `imageio-ffmpeg` and `Pillow`.
 
 ## The model

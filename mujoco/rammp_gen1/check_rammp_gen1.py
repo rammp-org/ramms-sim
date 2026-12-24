@@ -28,8 +28,13 @@ WHEELS = ("drive_wheel_l", "drive_wheel_r", "front_omni_l", "front_omni_r", "rea
 
 
 class Sim:
-    def __init__(self, scene):
-        self.m = mujoco.MjModel.from_xml_path(scene)
+    """prepare: what to do to the scene's MjSpec before it is compiled (../training makes it the training model);
+    advance(m, d): one step of the physics, mujoco.mj_step unless something else steps it."""
+    def __init__(self, scene, prepare=None, advance=mujoco.mj_step):
+        spec = mujoco.MjSpec.from_file(scene)
+        if prepare:
+            prepare(spec)
+        self.m, self.advance = spec.compile(), advance
         self.d = mujoco.MjData(self.m)
         B.hold_arm_stowed(self.m, self.d)       # the arm stowed, and held there
         self.act = {self.m.actuator(i).name: i for i in range(self.m.nu)}
@@ -100,11 +105,11 @@ class Sim:
                 if self.front_goal is None:
                     self.front_integ[s] = self.d.ctrl[self.act["front_omni_" + s]] = 0.0
                     continue
-                e = self.front_goal[s] - self.d.joint("front_omni_" + s).qvel[0]
+                e = self.front_goal[s] - self.d.actuator_velocity[self.act["front_omni_" + s]]
                 self.front_integ[s] = max(-1.0, min(1.0, self.front_integ[s] + e * dt))
                 tq = P["front_omni_drive"]["torque"]
                 self.d.ctrl[self.act["front_omni_" + s]] = max(-tq, min(tq, 3.0 * e + 10.0 * self.front_integ[s]))
-        mujoco.mj_step(self.m, self.d)
+        self.advance(self.m, self.d)
 
     def closure_mm(self):
         """The largest gap across the loop closures (the connect constraints: the linkages', and the arm's gripper's), mm."""
