@@ -3,10 +3,17 @@
 # target: Linux (x86_64, the default) or LinuxArm64 (aarch64).
 #
 # Usage:
-#   powershell -ExecutionPolicy Bypass -File Scripts\build_linux_cross.ps1 [-Platform Linux|LinuxArm64] [-Package] [-Config Development|Shipping] [-Maps "Map_A+Map_B"] [-NoRtps]
+#   powershell -ExecutionPolicy Bypass -File Scripts\build_linux_cross.ps1 [-Platform Linux|LinuxArm64] [-Package] [-Config Development|Shipping] [-Maps "Map_A+Map_B"] [-NoRtps] [-Clean] [-SkipCook]
 #
 #   -NoRtps  do not build the RammsRtps native library (below); without an
 #            install for the platform the build has no RTPS.
+#   -Clean   with -Package: wipe the platform's cooked and staged output and
+#            its package first. Use after C++ class, plugin or submodule
+#            changes: stale incremental cook data loaded against new binaries
+#            fails at runtime.
+#   -SkipCook  with -Package: stage and pak the platform's last cook instead of
+#            cooking again (a Shipping package after a Development one, or a
+#            package that failed after its cook).
 #
 # Environment:
 #   UE_ROOT               UE 5.8 root (default: C:\Program Files\Epic Games\UE_5.8)
@@ -33,7 +40,9 @@ param(
     [switch]$Package,
     [string]$Config = "Development",
     [string]$Maps = "",
-    [switch]$NoRtps
+    [switch]$NoRtps,
+    [switch]$Clean,
+    [switch]$SkipCook
 )
 
 $ErrorActionPreference = "Stop"
@@ -94,11 +103,25 @@ if ($Package) {
         "-project=$UProject",
         "-platform=$Platform",
         "-clientconfig=$Config",
-        "-build", "-cook", "-stage", "-pak",
+        "-build", $(if ($SkipCook) { "-skipcook" } else { "-cook" }), "-stage", "-pak",
         "-archive", "-archivedirectory=$(Join-Path $RepoRoot 'Packaged')",
         "-unattended", "-noP4", "-utf8output"
     )
     if ($Maps) { $UatArgs += "-map=$Maps" }
+    if ($Platform -eq "LinuxArm64") {
+        # Shader Model 5 for arm64: the Jetson AGX Orin's driver does not run Shader Model 6
+        # (Config\LinuxArm64\LinuxArm64Engine.ini, which the package itself reads). The cooker takes the
+        # shader formats from this machine's engine config, not the target's, so they are given to it here.
+        $Rhis = "-ini:Engine:[/Script/LinuxTargetPlatform.LinuxTargetSettings]"
+        $UatArgs += "-AdditionalCookerOptions=${Rhis}:-TargetedRHIs=SF_VULKAN_SM6 ${Rhis}:+TargetedRHIs=SF_VULKAN_SM5"
+    }
+    if ($Clean -and $SkipCook) { throw "-Clean wipes the cook that -SkipCook would reuse" }
+    if ($Clean) {
+        Log "-Clean: wiping the cooked and staged output for a from-scratch cook"
+        foreach ($Dir in @("Saved\Cooked\$Platform", "Saved\StagedBuilds\$Platform", "Packaged\$Platform")) {
+            Remove-Item -Recurse -Force -ErrorAction SilentlyContinue (Join-Path $RepoRoot $Dir)
+        }
+    }
     Log "packaging for $Platform (config=$Config)..."
     & $RunUAT @UatArgs
     if ($LASTEXITCODE -ne 0) { throw "BuildCookRun failed" }

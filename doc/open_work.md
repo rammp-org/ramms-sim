@@ -19,8 +19,7 @@ and update the page it links.
 
 | Item | Status | Where |
 |---|---|---|
-| A packaged MuJoCo scene with meshes does not compile: URLab compiles a mesh from its source file, which a package does not stage. Seen on Win64 (2026-12-06); not checked on Linux. Probably blocks every headless run of a URLab map with mesh geoms | open | rammp-org/ramms-sim#56; [Parallel simulation](PARALLEL_SIM_PLAN.md#blockers) |
-| Shipping packages fail: URLab depends on `DesktopPlatform` unconditionally, and the installed engine has no Shipping build of it (Win64, 2026-10-30) | open | [Parallel simulation](PARALLEL_SIM_PLAN.md#blockers) |
+| None known | | |
 
 ## Physics and simulation
 
@@ -109,10 +108,13 @@ RammpUI, and has been tested on the Jetson; see
 
 | Item | Status | Where |
 |---|---|---|
-| Phase 1: one headless instance on a Linux RT-core node, checked end to end, as a smoke test | not started (blocked) | [Phase 1](PARALLEL_SIM_PLAN.md#phase-1-one-headless-instance-checked-end-to-end) |
-| Phases 2 to 4: several instances per node, SLURM templates and data collection, training-loop integration | not started | [Phases](PARALLEL_SIM_PLAN.md#phases) |
-| The container fixes in rammp-org/ramms-sim#32: rebase, then land or close | open since 2026-08-05 | rammp-org/ramms-sim#32 |
-| `Scripts/run_headless.sh` defaults to `Map_GraspTest`, which has no URLab bridge; and it sets no per-instance Remote Control ports or RTPS domain | open | [Blockers](PARALLEL_SIM_PLAN.md#blockers) (the default map); [Ports](PARALLEL_SIM_PLAN.md#ports-for-headless-and-packaged-runs) and [Phase 2](PARALLEL_SIM_PLAN.md#phase-2-several-instances-per-node) (the ports) |
+| Phase 1 on an x86_64 Linux node with RT cores, in the container (done on Windows, and on a Jetson without ray tracing) | not started | [Phase 1](PARALLEL_SIM_PLAN.md#phase-1-one-headless-instance-checked-end-to-end) |
+| Phases 2 to 4: a launcher for several instances per node (they run side by side), SLURM templates and data collection, training-loop integration | not started | [Phases](PARALLEL_SIM_PLAN.md#phases) |
+| Build the container image from `containers/ramms.def` (which has the fixes of rammp-org/ramms-sim#32) and run it | not done | [Current capabilities](PARALLEL_SIM_PLAN.md#current-capabilities) |
+| After a bridge client hands a robot back, RAMMS's standstill hold has wound up and pushes the wheels against their own brake until the next drive command | open | rammp-org/ramms-mujoco-support#31 |
+| RAMMP Gen1's `arm_wrist` camera mostly sees the inside of its own housing (over the bridge, on Windows and the Jetson) | open | [Phase 1](PARALLEL_SIM_PLAN.md#phase-1-one-headless-instance-checked-end-to-end) |
+| Remote Control in LinuxArm64 packages: the engine's plugin leaves its web server out (RammpUI's packages have it) | open | [Phase 1](PARALLEL_SIM_PLAN.md#phase-1-one-headless-instance-checked-end-to-end) |
+| The bridge says nothing about whether a robot has finished starting up | open | [Determinism](PARALLEL_SIM_PLAN.md#determinism) |
 | No native `package_linux.sh` run, and no x86_64 Linux package since 2026-07-17 | open | [Current capabilities](PARALLEL_SIM_PLAN.md#current-capabilities) |
 | Live viewing of cluster instances over Pixel Streaming: the launcher option, a signalling container, the TURN decision, a portal | not started | [Live viewing](PARALLEL_SIM_PLAN.md#live-viewing-of-cluster-instances) |
 | Pixel Streaming on Linux has not been run; several viewers of one stream not tried; no booth kit (view-only frontend, SFU, compose file) | not done | [Pixel Streaming](PIXEL_STREAMING.md#multiple-viewers-and-demos) |
@@ -125,7 +127,7 @@ RammpUI, and has been tested on the Jetson; see
 | Question | Where |
 |---|---|
 | Does the HMI (rammp-ui) move from `IRammsRobotController` to the control surface, or does the interface get an adapter onto it? | [UI panels and input](ui_input_refactor_plan.md#left-open) |
-| Does any target need the LinuxArm64 RAMMS package (a simulator on a Jetson)? It builds, but has never run on a device. RammpUI's LinuxArm64 packages, from the same cross toolchain, run on the Jetson, and its guide lists what a UE 5.8 build needs there ([ARM64 Linux](getting_started.md#cross-compile-for-linux-from-windows)) | [Open questions](PARALLEL_SIM_PLAN.md#open-questions) |
+| What is the LinuxArm64 RAMMS package for? It runs headless on a Jetson, several at once, but without ray tracing | [Open questions](PARALLEL_SIM_PLAN.md#open-questions) |
 | Do caregivers or clinicians need sessions of their own, rather than the mirror of the operator's screen that RammpUI's UI stream gives? On Windows that could be Pixel Streaming 2 | [Pixel Streaming](PIXEL_STREAMING.md#rammpui-the-operator-interface) |
 | Remove `ChaosVehiclesPlugin` from `Ramms.uproject` again, or keep it on purpose? A branch merge re-enabled it after the vehicle template went, and nothing uses it | [Robot pawns and game modes](robot_pawn.md#the-chaos-chairs-physics-and-what-changed-from-the-vehicle-template) |
 | The arm gravity feed-forward's default (on, as on the real arm, is proposed) | [Arm: gravity compensation](mujoco_sim_roadmap.md#arm-gravity-compensation) |

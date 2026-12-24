@@ -282,14 +282,11 @@ and CLIs that drive the sim from outside the editor
 
 The main open work; [Open work](doc/open_work.md) has the full list:
 
-- **MuJoCo in packaged builds**: a packaged MuJoCo scene with meshes does not
-  compile yet ([#56](https://github.com/rammp-org/ramms-sim/issues/56)), which
-  blocks headless runs of URLab maps.
 - **Parallel headless simulation** on SLURM GPU clusters for policy training
   and dataset collection. Linux builds (x86_64 and ARM64) cross-compile from
-  Windows and launch headless with `Scripts/run_headless.sh`. Next: a packaged
-  instance verified end to end, several instances per node, SLURM templates
-  and dataset collection, and watching cluster instances live over Pixel
+  Windows, and packages run headless, several side by side on one machine
+  (`Scripts/run_headless.sh` / `.ps1`). Next: SLURM templates and dataset
+  collection, and watching cluster instances live over Pixel
   Streaming ([plan](doc/PARALLEL_SIM_PLAN.md)).
 - **Episodes in generated worlds**: an episode driver with domain
   randomisation over RammsWorldGen scenes, which already export to MuJoCo
