@@ -57,7 +57,7 @@ struct RAMMS_API FRammsMotorBoard
  * reports MotorStates over RTPS, so the MIB's drive logic, the MIB itself or a host app that stands in for it
  * (rammp-drive's drive_node) drives the simulated chair unchanged.
  *
- * Each board is rammp-drive's pace_racer_sim::BoardEmulator (vendored in ThirdParty/pace_racer_sim): the board's state
+ * Each board is rammp-drive's pace_racer_sim::BoardEmulator (the ThirdParty/rammp-drive submodule): the board's state
  * machine, the limits clamped to its profile, the 200 ms command watchdog (a safe stop, then held under
  * FAULT(WATCHDOG)), latched faults cleared by a new clear_fault_req_id, ESTOP. Its speed loop is the robot base's
  * velocity servo at the physics rate (SetMotorVelocityServo), on the setpoint the board ramps at the command's

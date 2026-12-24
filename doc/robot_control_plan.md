@@ -49,8 +49,8 @@ flowchart LR
 ```
 
 The same code runs in more than one place: rammp-drive's components in `drive_node` (and, as ESP-IDF components, for
-the MIB); `pace_racer_sim` in rammp-drive's `fake_boards` and tests and in RAMMS (vendored in
-`Source/Ramms/ThirdParty/pace_racer_sim`); espp's RTPS stack in `drive_node`, the RammsRtps plugin and the MIB
+the MIB); `pace_racer_sim` in rammp-drive's `fake_boards` and tests and in RAMMS (the `ThirdParty/rammp-drive`
+submodule); espp's RTPS stack in `drive_node`, the RammsRtps plugin and the MIB
 firmware. On the robot the MIB firmware drives the real boards on the same topics; `drive_node`'s wheel speeds match
 the MIB's `DifferentialDrive` to 2e-6 rad/s.
 
@@ -108,9 +108,9 @@ Two roles for RAMMS on the network:
    - **espp:** the four extensions above.
    - **`rammp-drive`:** stick shaping and drive profiles, differential kinematics to wheel speeds, and the motor commands. Its host app reads a USB gamepad, or the HMI's `XYTwist`.
    - **Done when** the host app drives Gen1 around a RAMMS map from a gamepad on Windows and on Linux, and the watchdog stops the chair when the app quits.
-   - **Where it stands (2026-12-19):**
-     - RAMMS: `URammsMotorBoardsDriveMode` (`Source/Ramms/RammsMotorBoards.h`) on the Gen1 MuJoCo pawn, with the
-       board emulator vendored from rammp-drive (`Source/Ramms/ThirdParty/pace_racer_sim`) and the drive axes' command
+   - **Where it stands (2026-12-23):**
+     - RAMMS: `URammsMotorBoardsDriveMode` (`Source/Ramms/RammsMotorBoards.h`) on the Gen1 MuJoCo pawn, with
+       rammp-drive's board emulator (the `ThirdParty/rammp-drive` submodule, header-only) and the drive axes' command
        and state endpoints in the base RTPS profile. Arming a board selects the `motor_boards` drive mode. Checked by
        `run_rammp_gen1_boards.sh`: forward 1.7 m, a left turn in place, and `drive_node` killed mid-drive leaves the
        wheels held under `FAULT(WATCHDOG)`. Its torque ceiling is the motor's own: the MuJoCo Gen1 needs about 50 N*m
@@ -118,11 +118,11 @@ Two roles for RAMMS on the network:
      - [rammp-drive](https://github.com/rammp-org/rammp-drive): `rammp_drive` (the MIB's drive logic on espp; wheel speeds match the
        MIB's `DifferentialDrive` to 2e-6 rad/s), `rammp_drive_rtps`, `pace_racer_sim`, and `drive_node`, `fake_boards`
        and `hmi_stub`; 42 test cases, built and passing with g++, clang and MSVC.
-     - espp (pull requests into its main): `feat/math-3d`, `feat/drive-kinematics`,
-       `feat/lib-control-components`, `feat/host-gamepad` (its Windows backend compiles with MSVC; no gamepad was
-       connected to try it), merged on `rammp/integration` for rammp-drive.
-     - Left: a gamepad run (`drive_node --input gamepad`) on Windows and on Linux; Python bindings for the new espp
-       types; a macOS gamepad backend; RAMMS fetching the emulator from rammp-drive instead of the vendored copy.
+     - espp: the four extensions are in [v1.6.0](https://github.com/esp-cpp/espp/releases/tag/v1.6.0)
+       (esp-cpp/espp#1012 to #1015), the 3D math with Python bindings; rammp-drive builds against that release.
+       `HostGamepad`'s Windows backend compiles with MSVC, and its Linux backend has run against simulated evdev
+       devices; no gamepad was connected to try either.
+     - Left: a gamepad run (`drive_node --input gamepad`) on Windows and on Linux; a macOS gamepad backend.
 2. **Self-levelling.**
    - **rammp-rtps:** actuator command and state topics for the legs and lifts.
    - **RAMMS:** takes the actuator commands and reports the actuators' state.

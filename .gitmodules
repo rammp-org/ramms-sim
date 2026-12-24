@@ -48,3 +48,6 @@
 [submodule "Plugins/RammsRtps"]
 	path = Plugins/RammsRtps
 	url = git@github.com:rammp-org/ramms-rtps
+[submodule "ThirdParty/rammp-drive"]
+	path = ThirdParty/rammp-drive
+	url = git@github.com:rammp-org/rammp-drive

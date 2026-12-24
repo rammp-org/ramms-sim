@@ -11,9 +11,9 @@
 #include "RammsMotorSpec.h"
 #include "RammsRobotBaseComponent.h"
 
-#if defined(RAMMS_RTPS_WITH_NATIVE) && RAMMS_RTPS_WITH_NATIVE
+#if defined(RAMMS_RTPS_WITH_NATIVE) && RAMMS_RTPS_WITH_NATIVE && RAMMS_WITH_PACE_RACER_SIM
 	#define RAMMS_WITH_MOTOR_BOARDS 1
-	#include "ThirdParty/pace_racer_sim/board_emulator.hpp"
+	#include "pace_racer_sim/board_emulator.hpp"
 #else
 	#define RAMMS_WITH_MOTOR_BOARDS 0
 #endif

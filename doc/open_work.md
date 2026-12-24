@@ -70,7 +70,7 @@ and update the page it links.
 | Input devices: per-user stick profiles (curves, dead zones), the custom 3-axis joystick and a space mouse | not started | the drive stick is already one 3-D action for them ([Controls and input](controls.md#keys-and-gamepad)) |
 | The Gen1 MuJoCo pawn's input map binds no `sim.*` keys (pause, reset, step, debug toggles are on the HUD only) | open | [Controls and input](controls.md#keys-and-gamepad) |
 | The stand-alone Kinova pawns have no control surface, so the HUD and ramms-tools cannot reach them | open | [Controls and input](controls.md#the-robots-and-what-they-offer) |
-| Robot control over RTPS, Milestone 1 left: a gamepad run of rammp-drive's `drive_node` on Windows and Linux; RAMMS fetching its board emulator from rammp-drive instead of the vendored `Source/Ramms/ThirdParty/pace_racer_sim` | open | [Robot control over RTPS](robot_control_plan.md#milestones) |
+| Robot control over RTPS, Milestone 1 left: a gamepad run of rammp-drive's `drive_node` on Windows and Linux; a macOS gamepad backend | open | [Robot control over RTPS](robot_control_plan.md#milestones) |
 | Robot control over RTPS, Milestones 2 to 6: self-levelling and curb traversal as libraries that RammsCore links, the legs' and lifts' topics, RAMMS as the whole base, the robots, sim time | planned | [Robot control over RTPS](robot_control_plan.md#milestones) |
 | The motor boards cover the drive axes only: no front casters, no `MotorTuning` | open | [Driving the chair over RTPS](remote_and_scripting.md#driving-the-chair-over-rtps-the-motor-boards) |
 | A constraint-component backend, for robots built from parts joined by `PhysicsConstraintComponent`s | not started | [Robot pawns and game modes](robot_pawn.md#building-a-robot-from-parts) |

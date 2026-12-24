@@ -225,7 +225,8 @@ standing in for the MIB, drives the simulated chair through the same topics as t
 | `rammp/mib/motor_command/drive_left`, `.../drive_right` | `rammp/msg/MotorCommand` | to the robot (best effort) |
 | `rammp/drive_left/motor_state`, `rammp/drive_right/motor_state` | `rammp/msg/MotorState` | from the robot, 20 Hz (best effort) |
 
-Each board is rammp-drive's PACE RACER board emulator (`Source/Ramms/ThirdParty/pace_racer_sim`, the behaviour in
+Each board is [rammp-drive](https://github.com/rammp-org/rammp-drive)'s PACE RACER board emulator (`pace_racer_sim`,
+from the `ThirdParty/rammp-drive` submodule; the behaviour in
 rammp-rtps's `docs/RACER-MOTOR-API.md`): arming, the control modes, limits clamped to the board's ceilings, the setpoint
 ramped at the command's `accel_limit`, the 200 ms command watchdog (a safe stop, then the wheel held under
 `FAULT(WATCHDOG)`), latched faults cleared by a new `clear_fault_req_id`, and `ESTOP`. Its speed loop is the robot
