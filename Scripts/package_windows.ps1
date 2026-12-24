@@ -41,6 +41,8 @@ if (-not $ArchiveDir) { $ArchiveDir = Join-Path $RepoRoot "Packaged" }
 
 function Log($msg) { Write-Host "[package_windows] $msg" -ForegroundColor Cyan }
 
+if ($Clean -and $SkipCook) { throw "-Clean wipes the cook that -SkipCook would reuse" }
+
 $RunUAT = Join-Path $UERoot "Engine\Build\BatchFiles\RunUAT.bat"
 if (-not (Test-Path $RunUAT)) {
     throw "Engine not found at '$UERoot' (set UE_ROOT)."
@@ -52,7 +54,6 @@ if (-not $NoRtps) {
     & (Join-Path $PSScriptRoot "build_rtps_native.ps1") -Platform Win64
 }
 
-if ($Clean -and $SkipCook) { throw "-Clean wipes the cook that -SkipCook would reuse" }
 if ($Clean) {
     Log "-Clean: wiping the cooked and staged output for a from-scratch cook"
     foreach ($Dir in @("Saved\Cooked\Windows", "Saved\StagedBuilds\Windows")) {
@@ -72,7 +73,11 @@ $UatArgs = @(
 )
 if ($Maps) { $UatArgs += "-map=$Maps" }
 
+# The archive step copies over what is there, so the binary of a package of another
+# configuration would stay beside this one's.
+Get-ChildItem -Path (Join-Path $ArchiveDir "Windows\Ramms\Binaries\Win64") -Filter "Ramms*.exe" -ErrorAction SilentlyContinue | Remove-Item -Force
+
 Log "packaging for Win64 (config=$Config) into $ArchiveDir\Windows..."
 & $RunUAT @UatArgs
 if ($LASTEXITCODE -ne 0) { throw "BuildCookRun failed" }
-Log "done - output in $ArchiveDir\Windows (launch headless with Scripts\run_headless.ps1)"
+Log "done - output in $ArchiveDir\Windows (headless: Scripts\run_headless.ps1$(if ($ArchiveDir -ne (Join-Path $RepoRoot 'Packaged')) { ', with RAMMS_PACKAGED set to that folder' }))"

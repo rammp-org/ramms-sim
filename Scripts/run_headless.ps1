@@ -27,6 +27,10 @@
 #                         websocket = http + 10 (instance 0: the editor's 30010 / 30020)
 #   RAMMS_RTPS            1: the robot's RTPS on, in domain RAMMS_RTPS_DOMAIN_BASE (46) + i
 #
+# The bridge listens on every network interface and takes commands from anyone who can
+# reach its port: add -URLabBindAddress=127.0.0.1 to keep it to this machine.
+# doc/parallel_headless.md walks through running several instances.
+#
 # The log is <instance folder>\Saved\Logs\Ramms.log: a packaged Windows game has no
 # console to write to.
 
@@ -49,14 +53,19 @@ $PortBase = [int](Env "RAMMS_PORT_BASE" "5559")
 $PortStride = 20
 
 # The game itself rather than the launcher stub beside it, so the wait and the
-# exit code are the game's. One configuration per package: Ramms.exe for
-# Development, Ramms-Win64-<Config>.exe for the others.
+# exit code are the game's: Ramms.exe for Development, Ramms-Win64-<Config>.exe
+# for the others.
 $Binaries = Join-Path $Packaged "Ramms\Binaries\Win64"
-$Exe = Get-ChildItem -Path $Binaries -Filter "Ramms*.exe" -ErrorAction SilentlyContinue |
-    Where-Object { $_.Name -match '^Ramms(-Win64-\w+)?\.exe$' } | Select-Object -First 1
-if (-not $Exe) {
+$Exe = @(Get-ChildItem -Path $Binaries -Filter "Ramms*.exe" -ErrorAction SilentlyContinue |
+    Where-Object { $_.Name -match '^Ramms(-Win64-\w+)?\.exe$' })
+if ($Exe.Count -eq 0) {
     throw "packaged build not found at '$Packaged' (run Scripts\package_windows.ps1, or set RAMMS_PACKAGED)"
 }
+if ($Exe.Count -gt 1) {
+    # (Packaging copies over what is there. package_windows.ps1 clears the last one's binary first.)
+    throw "'$Packaged' holds more than one build ($(($Exe | ForEach-Object Name) -join ', ')): delete the one that is not the last packaged"
+}
+$Exe = $Exe[0]
 
 $Slot = $PortBase + $Instance * $PortStride
 $CtrlPort = $Slot + 10
@@ -127,12 +136,25 @@ if ((Env "RAMMS_RTPS" "0") -eq "1") {
     $Summary += " rtps_domain=$Domain"
 }
 
+# The extra arguments as they were typed. PowerShell takes "-ini:Engine:..." for a
+# parameter called ini with a value, and hands over two; and a value with a space
+# in it has lost its quotes by now.
+$Given = @()
+for ($k = 0; $k -lt $Extra.Count; $k++) {
+    $Arg = $Extra[$k]
+    if ($Arg -match '^-ini:?$' -and $k + 1 -lt $Extra.Count) { $k++; $Arg = "-ini:" + $Extra[$k] }
+    if ($Arg -match '\s' -and $Arg -notmatch '"') {
+        $Arg = if ($Arg -match '^(-[^=\s]+=)(.*)$') { $Matches[1] + '"' + $Matches[2] + '"' } else { '"' + $Arg + '"' }
+    }
+    $Given += $Arg
+}
+
 $GameArgs = @($Map,
     "-RenderOffscreen", "-Unattended", "-NoSound",
     "-UseFixedTimeStep", "-FPS=$Fps", "-Deterministic",
     "-userdir=`"$InstanceDir`"",
     "-URLabInstanceIndex=$Instance", "-URLabPortBase=$PortBase", "-URLabPortStride=$PortStride",
-    "-URLabCtrlPort=$CtrlPort", "-URLabInfoPort=$InfoPort") + $Optional + $Extra
+    "-URLabCtrlPort=$CtrlPort", "-URLabInfoPort=$InfoPort") + $Optional + $Given
 
 Log "map=$Map fps=$Fps step_port=$Slot state_port=$($Slot + 1) cam_base=$($Slot + 2)$Summary saved=$SavedDir exe=$($Exe.Name)"
 $Process = Start-Process -FilePath $Exe.FullName -ArgumentList $GameArgs -NoNewWindow -Wait -PassThru

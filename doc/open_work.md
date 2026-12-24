@@ -109,7 +109,8 @@ RammpUI, and has been tested on the Jetson; see
 | Item | Status | Where |
 |---|---|---|
 | Phase 1 on an x86_64 Linux node with RT cores, in the container (done on Windows, and on a Jetson without ray tracing) | not started | [Phase 1](PARALLEL_SIM_PLAN.md#phase-1-one-headless-instance-checked-end-to-end) |
-| Phases 2 to 4: a launcher for several instances per node (they run side by side), SLURM templates and data collection, training-loop integration | not started | [Phases](PARALLEL_SIM_PLAN.md#phases) |
+| Phases 2 to 4: a launcher for several instances per node (they run side by side: [walkthrough](parallel_headless.md)), SLURM templates and data collection, training-loop integration | not started | [Phases](PARALLEL_SIM_PLAN.md#phases) |
+| Headless instances render their main view flat out, also when no client asks for a camera: cap it, or leave it out | open | [Phase 2](PARALLEL_SIM_PLAN.md#phase-2-several-instances-per-node) |
 | Build the container image from `containers/ramms.def` (which has the fixes of rammp-org/ramms-sim#32) and run it | not done | [Current capabilities](PARALLEL_SIM_PLAN.md#current-capabilities) |
 | After a bridge client hands a robot back, RAMMS's standstill hold has wound up and pushes the wheels against their own brake until the next drive command | open | rammp-org/ramms-mujoco-support#31 |
 | RAMMP Gen1's `arm_wrist` camera mostly sees the inside of its own housing (over the bridge, on Windows and the Jetson) | open | [Phase 1](PARALLEL_SIM_PLAN.md#phase-1-one-headless-instance-checked-end-to-end) |

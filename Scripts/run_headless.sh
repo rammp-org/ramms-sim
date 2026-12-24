@@ -16,7 +16,8 @@
 #             every per-instance port below.
 #
 # Environment:
-#   RAMMS_PACKAGED  Packaged build root (default: <repo>/Packaged/Linux)
+#   RAMMS_PACKAGED  Packaged build root (default: <repo>/Packaged/Linux, or
+#                   <repo>/Packaged/LinuxArm64 on an arm64 machine)
 #   RAMMS_FPS       Fixed render framerate (default: 30). Paired with
 #                   -UseFixedTimeStep so camera frames keep a fixed phase
 #                   relationship to URLab Direct-mode physics steps.
@@ -38,6 +39,10 @@
 #                   no instance takes RMSS's 30030.
 #   RAMMS_RTPS      1: turn on the robot's RTPS (-RammsRtps) in its own domain,
 #                   RAMMS_RTPS_DOMAIN_BASE (default 46) + i.
+#
+# The bridge listens on every network interface and takes commands from anyone who
+# can reach its port: add -URLabBindAddress=127.0.0.1 to keep it to this machine.
+# doc/parallel_headless.md walks through running several instances.
 #
 # Since URLab v0.6.0-beta the -URLabInstanceIndex/-URLabPortBase/
 # -URLabPortStride/-URLabStepPort/-URLabStatePort/-URLabCamBasePort switches
@@ -64,7 +69,11 @@ MAP="${1:-Map_GraspTestURL}"
 INSTANCE="${2:-0}"
 shift $(( $# > 2 ? 2 : $# )) || true
 
-PACKAGED="${RAMMS_PACKAGED:-$REPO_ROOT/Packaged/Linux}"
+case "$(uname -m)" in
+	aarch64 | arm64) PLATFORM=LinuxArm64 ;;
+	*) PLATFORM=Linux ;;
+esac
+PACKAGED="${RAMMS_PACKAGED:-$REPO_ROOT/Packaged/$PLATFORM}"
 FPS="${RAMMS_FPS:-30}"
 PORT_BASE="${RAMMS_PORT_BASE:-5559}"
 PORT_STRIDE=20
@@ -123,8 +132,9 @@ if compgen -G "$PACKAGED/Ramms/Binaries/Linux*/Ramms-*-Shipping" > /dev/null; th
 	MAP_NAME="${MAP%%\?*}"
 	MAP_OPTIONS="${MAP#"$MAP_NAME"}"
 	if [[ "$MAP_NAME" != /* ]]; then
+		# (No match, or no manifest, is the message below rather than set -e's silent exit.)
 		MAP_PATH="$(cat "$PACKAGED"/Manifest_UFSFiles_*.txt 2> /dev/null | tr -d '\r' \
-			| sed -n "s#^Ramms/Content/\(\(.*/\)\{0,1\}$MAP_NAME\)\.umap.*#/Game/\1#p" | head -n 1)"
+			| sed -n "s#^Ramms/Content/\(\(.*/\)\{0,1\}$MAP_NAME\)\.umap.*#/Game/\1#p" | head -n 1 || true)"
 		if [ -z "$MAP_PATH" ]; then
 			log "ERROR: no map '$MAP_NAME' in the Shipping package at '$PACKAGED' (give its full path, /Game/..., if its manifest is gone)"
 			exit 1

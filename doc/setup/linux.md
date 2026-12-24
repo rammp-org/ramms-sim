@@ -212,8 +212,8 @@ the automation tests check the build:
   display but a real Vulkan renderer, so cameras render and the GPU sensors
   trace (`-nullrhi` would turn both off). `INSTANCE` keeps several on one
   machine apart: each has its own folder and ports.
-  `Scripts/headless/urlab_smoke.py --instance N` checks one through its URLab
-  bridge. The plan for cluster runs, with the container definition in
+  [Several headless instances](../parallel_headless.md) walks through starting,
+  checking and driving them. The plan for cluster runs, with the container definition in
   `containers/ramms.def`, is in
   [Parallel simulation](../PARALLEL_SIM_PLAN.md).
 - [Pixel Streaming](../PIXEL_STREAMING.md) streams a packaged build to a

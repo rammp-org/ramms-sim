@@ -378,8 +378,8 @@ real rendering, each instance with its own folder and ports, and
 powershell -ExecutionPolicy Bypass -File Scripts\run_headless.ps1 -Map Map_RammpGen1Curb_URL -Instance 0
 python Scripts\headless\urlab_smoke.py --instance 0
 ```
-[Parallel simulation](PARALLEL_SIM_PLAN.md#ports-for-headless-and-packaged-runs)
-lists the ports.
+[Several headless instances](parallel_headless.md) walks through running a number
+of them side by side, each with its own client.
 
 ### Cross-compile for Linux from Windows
 
@@ -423,7 +423,7 @@ powershell -ExecutionPolicy Bypass -File Scripts\build_linux_cross.ps1 -Package
 
 The packaged output lands in `Packaged\Linux` — copy it to a Linux machine
 (or bundle it with `containers/ramms.def`) and launch via
-`Scripts/run_headless.sh`. Both scripts check for the toolchain and fail
+`Scripts/run_headless.sh` ([walkthrough](parallel_headless.md)). Both scripts check for the toolchain and fail
 with install instructions if `LINUX_MULTIARCH_ROOT` is missing.
 
 **ARM64 Linux (`LinuxArm64`, e.g. a Jetson):** pass `-Platform LinuxArm64` to

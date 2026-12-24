@@ -53,6 +53,8 @@ $UERoot = if ($env:UE_ROOT) { $env:UE_ROOT } else { "C:\Program Files\Epic Games
 
 function Log($msg) { Write-Host "[build_linux_cross] $msg" -ForegroundColor Cyan }
 
+if ($Clean -and $SkipCook) { throw "-Clean wipes the cook that -SkipCook would reuse" }
+
 # URLab local patches: required here even when install-linux/ already exists,
 # because a git submodule update reverts the Build.cs install-linux fix and
 # the port-override feature this build compiles into the Linux binary.
@@ -115,7 +117,6 @@ if ($Package) {
         $Rhis = "-ini:Engine:[/Script/LinuxTargetPlatform.LinuxTargetSettings]"
         $UatArgs += "-AdditionalCookerOptions=${Rhis}:-TargetedRHIs=SF_VULKAN_SM6 ${Rhis}:+TargetedRHIs=SF_VULKAN_SM5"
     }
-    if ($Clean -and $SkipCook) { throw "-Clean wipes the cook that -SkipCook would reuse" }
     if ($Clean) {
         Log "-Clean: wiping the cooked and staged output for a from-scratch cook"
         foreach ($Dir in @("Saved\Cooked\$Platform", "Saved\StagedBuilds\$Platform", "Packaged\$Platform")) {
