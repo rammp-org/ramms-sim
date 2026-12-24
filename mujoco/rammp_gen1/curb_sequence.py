@@ -244,12 +244,15 @@ class Meter:
 
 
 class Crossing:
-    def __init__(self, variant, direction, h, clearance, stance=(0.0, 0.0, 0.0)):
+    """prepare: what to do to the scene's MjSpec before it is compiled (../training makes it the training model);
+    advance(m, d): one step of the physics, mujoco.mj_step unless something else steps it."""
+    def __init__(self, variant, direction, h, clearance, stance=(0.0, 0.0, 0.0), prepare=None, advance=mujoco.mj_step):
         self.powered = variant == "powered_front"
+        self.prepare, self.advance = prepare, advance
         self.dir, self.h, self.clr = direction, h, clearance
         f, e, r = (math.radians(v) for v in stance)
         self.stance = {"front_arm": f, "elevator_l": e, "elevator_r": e, "rear_lift": r}
-        spec = mujoco.MjSpec.from_file(os.path.join(HERE, "rammp_gen1_powered_front_scene.xml" if self.powered else "rammp_gen1_scene.xml"))
+        spec = self.scene()
         curb = spec.geom("curb")
         if direction == "up":
             curb.pos, curb.size = [FACE + 1.5, 0, h / 2], [1.5, 3, h / 2]
@@ -309,6 +312,12 @@ class Crossing:
         self.meter = Meter(self)               # the crossing's measurements (on from the start of the crossing proper)
 
     # --- model geometry
+    def scene(self):
+        spec = mujoco.MjSpec.from_file(os.path.join(HERE, "rammp_gen1_powered_front_scene.xml" if self.powered else "rammp_gen1_scene.xml"))
+        if self.prepare:
+            self.prepare(spec)
+        return spec
+
     def support_tables(self):
         """b(q): how far each support's bottom rises (m, chassis level) from the reference pose as its joint turns:
         the drive wheels and front omni wheels from the kinematics; the sprung rear through its linkage, unloaded."""
@@ -331,7 +340,7 @@ class Crossing:
     def rear_table(self):
         """The rear lift's b(q), unloaded: a copy of the robot with its chassis held, no gravity and no contacts,
         its rear lift stepped across its range and the linkage and damper left to settle at each step."""
-        spec = mujoco.MjSpec.from_file(os.path.join(HERE, "rammp_gen1_powered_front_scene.xml" if self.powered else "rammp_gen1_scene.xml"))
+        spec = self.scene()
         spec.delete(spec.joint("root"))
         for k in list(spec.keys):              # sized to the free robot's qpos
             spec.delete(k)
@@ -461,10 +470,10 @@ class Crossing:
                 if self.front["speed"] is None:  # freewheeling
                     self.front["i"][s] = d.ctrl[self.A["front_omni_" + s]] = 0.0
                     continue
-                e = self.front["speed"] - d.joint("front_omni_" + s).qvel[0]
+                e = self.front["speed"] - B.wheel_speed(m, d, "front_omni_" + s)
                 self.front["i"][s] = max(-1.0, min(1.0, self.front["i"][s] + e * dt))
                 d.ctrl[self.A["front_omni_" + s]] = max(-tq, min(tq, 3.0 * e + 10.0 * self.front["i"][s]))
-        mujoco.mj_step(m, d)
+        self.advance(m, d)
         _, strikes = self.contacts()
         for g in strikes:
             if not any(s[1] == g for s in self.strikes):

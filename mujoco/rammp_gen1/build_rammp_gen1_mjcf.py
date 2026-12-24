@@ -582,6 +582,18 @@ SCENE = """<mujoco model="%(name)s_scene">
 """
 
 
+def wheel_speed(m, d, joint):
+    """A wheel's speed about its axle (rad/s): its hinge's, or, for the balls the training model has (../training), the
+    part of the ball's speed about the axle. (A ball's qvel is in its own frame, which turns with it.)"""
+    j = m.joint(joint)
+    if m.jnt_type[j.id] != 3:
+        import mujoco
+        v = np.zeros(3)
+        mujoco.mju_rotVecQuat(v, d.qvel[j.dofadr[0]:j.dofadr[0] + 3], d.qpos[j.qposadr[0]:j.qposadr[0] + 4])
+        return float(v[1])
+    return float(d.qvel[j.dofadr[0]])
+
+
 def write(path, text):
     with open(path + ".tmp", "w", encoding="utf-8", newline="\n") as fh:
         fh.write(text)

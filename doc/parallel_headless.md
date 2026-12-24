@@ -173,6 +173,9 @@ What to know when you write your own:
 
   Once an instance is warm, a frame takes some 30 ms. The first one after a launch takes as long as the shaders do,
   so give it time, once.
+- **The scene as a file.** `python Scripts/headless/export_scene.py Saved/scene` saves instance 0's scene, as it was
+  compiled, as one MuJoCo model with its meshes, to open without Unreal (`pip install mujoco==3.11.0`). It ends the
+  session of a client that is using the instance. [Batched training](batched_training_plan.md) starts from it.
 - **`set_mode` with `mode="live"`** lets the simulation run by itself again, in real time. Only then does it publish its
   state stream (the port after the bridge's): in direct mode, the replies have the state.
 
