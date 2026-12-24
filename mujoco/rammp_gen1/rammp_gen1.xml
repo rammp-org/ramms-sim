@@ -3,12 +3,12 @@
        ../gen3_2f85/gen3_2f85_fixed.xml); edit the generator, not this file. Masses, joint ranges and actuator
        limits are PLACEHOLDERS (see PARAMS). -->
   <compiler angle="radian" autolimits="true"/>
-  <option timestep="0.002" integrator="implicitfast" cone="elliptic" impratio="10"/>
+  <option timestep="0.002" integrator="implicitfast" cone="elliptic" impratio="100"/>
   <default>
     <geom friction="1 0.005 0.0001" solref="0.01 1"/>
     <default class="visual"><geom type="mesh" contype="0" conaffinity="0" group="2" mass="0"/></default>
     <default class="collision"><geom contype="2" conaffinity="1" group="3" rgba="0.5 0.5 0.55 0.5"/></default>
-    <default class="roller"><geom type="mesh" contype="2" conaffinity="1" group="3" priority="1" solref="0.005 1" rgba="0.1 0.1 0.1 1"/></default>
+    <default class="roller"><geom type="ellipsoid" contype="2" conaffinity="1" group="3" priority="1" condim="6" solref="0.005 1" rgba="0.1 0.1 0.1 1"/></default>
     <default class="linkage"><joint damping="0.05" armature="0.001"/></default>
     <default class="arm_main">
       <geom contype="2" conaffinity="1" friction="1 0.005 0.0001" solref="0.02 1"/>
@@ -380,122 +380,122 @@
           <geom class="visual" mesh="front_caster_wheel_l__caster_metal" pos="-0.248744 -0.181936 -0.024427" rgba="0.298 0.298 0.298 1"/>
           <body name="front_omni_l_roller0_00" pos="0.00630943 -0.00956074 -0.0667369" axisangle="0 1 0 -0.0942617">
             <joint name="front_omni_l_roller0_00" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="front_omni_l_roller0_00" class="roller" mesh="omni_front_roller" mass="0.01"/>
+            <geom name="front_omni_l_roller0_00" class="roller" size="0.0270474 0.00955208 0.00955208" friction="1 0.002 0.000286562" mass="0.01"/>
             <geom class="visual" mesh="omni_front_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="front_omni_l_roller0_01" pos="0.0388326 -0.00956074 -0.0546411" axisangle="0 1 0 -0.61786">
             <joint name="front_omni_l_roller0_01" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="front_omni_l_roller0_01" class="roller" mesh="omni_front_roller" mass="0.01"/>
+            <geom name="front_omni_l_roller0_01" class="roller" size="0.0270474 0.00955208 0.00955208" friction="1 0.002 0.000286562" mass="0.01"/>
             <geom class="visual" mesh="omni_front_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="front_omni_l_roller0_02" pos="0.0609505 -0.00956074 -0.0279043" axisangle="0 1 0 -1.14146">
             <joint name="front_omni_l_roller0_02" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="front_omni_l_roller0_02" class="roller" mesh="omni_front_roller" mass="0.01"/>
+            <geom name="front_omni_l_roller0_02" class="roller" size="0.0270474 0.00955208 0.00955208" friction="1 0.002 0.000286562" mass="0.01"/>
             <geom class="visual" mesh="omni_front_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="front_omni_l_roller0_03" pos="0.0667369 -0.00956074 0.00630943" axisangle="0 1 0 -1.66506">
             <joint name="front_omni_l_roller0_03" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="front_omni_l_roller0_03" class="roller" mesh="omni_front_roller" mass="0.01"/>
+            <geom name="front_omni_l_roller0_03" class="roller" size="0.0270474 0.00955208 0.00955208" friction="1 0.002 0.000286562" mass="0.01"/>
             <geom class="visual" mesh="omni_front_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="front_omni_l_roller0_04" pos="0.0546411 -0.00956074 0.0388326" axisangle="0 1 0 -2.18866">
             <joint name="front_omni_l_roller0_04" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="front_omni_l_roller0_04" class="roller" mesh="omni_front_roller" mass="0.01"/>
+            <geom name="front_omni_l_roller0_04" class="roller" size="0.0270474 0.00955208 0.00955208" friction="1 0.002 0.000286562" mass="0.01"/>
             <geom class="visual" mesh="omni_front_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="front_omni_l_roller0_05" pos="0.0279043 -0.00956074 0.0609505" axisangle="0 1 0 -2.71226">
             <joint name="front_omni_l_roller0_05" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="front_omni_l_roller0_05" class="roller" mesh="omni_front_roller" mass="0.01"/>
+            <geom name="front_omni_l_roller0_05" class="roller" size="0.0270474 0.00955208 0.00955208" friction="1 0.002 0.000286562" mass="0.01"/>
             <geom class="visual" mesh="omni_front_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="front_omni_l_roller0_06" pos="-0.00630943 -0.00956074 0.0667369" axisangle="0 1 0 -3.23585">
             <joint name="front_omni_l_roller0_06" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="front_omni_l_roller0_06" class="roller" mesh="omni_front_roller" mass="0.01"/>
+            <geom name="front_omni_l_roller0_06" class="roller" size="0.0270474 0.00955208 0.00955208" friction="1 0.002 0.000286562" mass="0.01"/>
             <geom class="visual" mesh="omni_front_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="front_omni_l_roller0_07" pos="-0.0388326 -0.00956074 0.0546411" axisangle="0 1 0 -3.75945">
             <joint name="front_omni_l_roller0_07" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="front_omni_l_roller0_07" class="roller" mesh="omni_front_roller" mass="0.01"/>
+            <geom name="front_omni_l_roller0_07" class="roller" size="0.0270474 0.00955208 0.00955208" friction="1 0.002 0.000286562" mass="0.01"/>
             <geom class="visual" mesh="omni_front_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="front_omni_l_roller0_08" pos="-0.0609505 -0.00956074 0.0279043" axisangle="0 1 0 -4.28305">
             <joint name="front_omni_l_roller0_08" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="front_omni_l_roller0_08" class="roller" mesh="omni_front_roller" mass="0.01"/>
+            <geom name="front_omni_l_roller0_08" class="roller" size="0.0270474 0.00955208 0.00955208" friction="1 0.002 0.000286562" mass="0.01"/>
             <geom class="visual" mesh="omni_front_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="front_omni_l_roller0_09" pos="-0.0667369 -0.00956074 -0.00630943" axisangle="0 1 0 -4.80665">
             <joint name="front_omni_l_roller0_09" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="front_omni_l_roller0_09" class="roller" mesh="omni_front_roller" mass="0.01"/>
+            <geom name="front_omni_l_roller0_09" class="roller" size="0.0270474 0.00955208 0.00955208" friction="1 0.002 0.000286562" mass="0.01"/>
             <geom class="visual" mesh="omni_front_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="front_omni_l_roller0_10" pos="-0.0546411 -0.00956074 -0.0388326" axisangle="0 1 0 -5.33025">
             <joint name="front_omni_l_roller0_10" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="front_omni_l_roller0_10" class="roller" mesh="omni_front_roller" mass="0.01"/>
+            <geom name="front_omni_l_roller0_10" class="roller" size="0.0270474 0.00955208 0.00955208" friction="1 0.002 0.000286562" mass="0.01"/>
             <geom class="visual" mesh="omni_front_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="front_omni_l_roller0_11" pos="-0.0279043 -0.00956074 -0.0609505" axisangle="0 1 0 -5.85385">
             <joint name="front_omni_l_roller0_11" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="front_omni_l_roller0_11" class="roller" mesh="omni_front_roller" mass="0.01"/>
+            <geom name="front_omni_l_roller0_11" class="roller" size="0.0270474 0.00955208 0.00955208" friction="1 0.002 0.000286562" mass="0.01"/>
             <geom class="visual" mesh="omni_front_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="front_omni_l_roller1_00" pos="0.0233672 0.00956074 -0.0628299" axisangle="0 1 0 -0.356061">
             <joint name="front_omni_l_roller1_00" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="front_omni_l_roller1_00" class="roller" mesh="omni_front_roller" mass="0.01"/>
+            <geom name="front_omni_l_roller1_00" class="roller" size="0.0270474 0.00955208 0.00955208" friction="1 0.002 0.000286562" mass="0.01"/>
             <geom class="visual" mesh="omni_front_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="front_omni_l_roller1_01" pos="0.0516515 0.00956074 -0.0427287" axisangle="0 1 0 -0.87966">
             <joint name="front_omni_l_roller1_01" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="front_omni_l_roller1_01" class="roller" mesh="omni_front_roller" mass="0.01"/>
+            <geom name="front_omni_l_roller1_01" class="roller" size="0.0270474 0.00955208 0.00955208" friction="1 0.002 0.000286562" mass="0.01"/>
             <geom class="visual" mesh="omni_front_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="front_omni_l_roller1_02" pos="0.0660959 0.00956074 -0.0111783" axisangle="0 1 0 -1.40326">
             <joint name="front_omni_l_roller1_02" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="front_omni_l_roller1_02" class="roller" mesh="omni_front_roller" mass="0.01"/>
+            <geom name="front_omni_l_roller1_02" class="roller" size="0.0270474 0.00955208 0.00955208" friction="1 0.002 0.000286562" mass="0.01"/>
             <geom class="visual" mesh="omni_front_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="front_omni_l_roller1_03" pos="0.0628299 0.00956074 0.0233672" axisangle="0 1 0 -1.92686">
             <joint name="front_omni_l_roller1_03" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="front_omni_l_roller1_03" class="roller" mesh="omni_front_roller" mass="0.01"/>
+            <geom name="front_omni_l_roller1_03" class="roller" size="0.0270474 0.00955208 0.00955208" friction="1 0.002 0.000286562" mass="0.01"/>
             <geom class="visual" mesh="omni_front_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="front_omni_l_roller1_04" pos="0.0427287 0.00956074 0.0516515" axisangle="0 1 0 -2.45046">
             <joint name="front_omni_l_roller1_04" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="front_omni_l_roller1_04" class="roller" mesh="omni_front_roller" mass="0.01"/>
+            <geom name="front_omni_l_roller1_04" class="roller" size="0.0270474 0.00955208 0.00955208" friction="1 0.002 0.000286562" mass="0.01"/>
             <geom class="visual" mesh="omni_front_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="front_omni_l_roller1_05" pos="0.0111783 0.00956074 0.0660959" axisangle="0 1 0 -2.97405">
             <joint name="front_omni_l_roller1_05" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="front_omni_l_roller1_05" class="roller" mesh="omni_front_roller" mass="0.01"/>
+            <geom name="front_omni_l_roller1_05" class="roller" size="0.0270474 0.00955208 0.00955208" friction="1 0.002 0.000286562" mass="0.01"/>
             <geom class="visual" mesh="omni_front_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="front_omni_l_roller1_06" pos="-0.0233672 0.00956074 0.0628299" axisangle="0 1 0 -3.49765">
             <joint name="front_omni_l_roller1_06" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="front_omni_l_roller1_06" class="roller" mesh="omni_front_roller" mass="0.01"/>
+            <geom name="front_omni_l_roller1_06" class="roller" size="0.0270474 0.00955208 0.00955208" friction="1 0.002 0.000286562" mass="0.01"/>
             <geom class="visual" mesh="omni_front_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="front_omni_l_roller1_07" pos="-0.0516515 0.00956074 0.0427287" axisangle="0 1 0 -4.02125">
             <joint name="front_omni_l_roller1_07" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="front_omni_l_roller1_07" class="roller" mesh="omni_front_roller" mass="0.01"/>
+            <geom name="front_omni_l_roller1_07" class="roller" size="0.0270474 0.00955208 0.00955208" friction="1 0.002 0.000286562" mass="0.01"/>
             <geom class="visual" mesh="omni_front_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="front_omni_l_roller1_08" pos="-0.0660959 0.00956074 0.0111783" axisangle="0 1 0 -4.54485">
             <joint name="front_omni_l_roller1_08" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="front_omni_l_roller1_08" class="roller" mesh="omni_front_roller" mass="0.01"/>
+            <geom name="front_omni_l_roller1_08" class="roller" size="0.0270474 0.00955208 0.00955208" friction="1 0.002 0.000286562" mass="0.01"/>
             <geom class="visual" mesh="omni_front_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="front_omni_l_roller1_09" pos="-0.0628299 0.00956074 -0.0233672" axisangle="0 1 0 -5.06845">
             <joint name="front_omni_l_roller1_09" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="front_omni_l_roller1_09" class="roller" mesh="omni_front_roller" mass="0.01"/>
+            <geom name="front_omni_l_roller1_09" class="roller" size="0.0270474 0.00955208 0.00955208" friction="1 0.002 0.000286562" mass="0.01"/>
             <geom class="visual" mesh="omni_front_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="front_omni_l_roller1_10" pos="-0.0427287 0.00956074 -0.0516515" axisangle="0 1 0 -5.59205">
             <joint name="front_omni_l_roller1_10" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="front_omni_l_roller1_10" class="roller" mesh="omni_front_roller" mass="0.01"/>
+            <geom name="front_omni_l_roller1_10" class="roller" size="0.0270474 0.00955208 0.00955208" friction="1 0.002 0.000286562" mass="0.01"/>
             <geom class="visual" mesh="omni_front_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="front_omni_l_roller1_11" pos="-0.0111783 0.00956074 -0.0660959" axisangle="0 1 0 -6.11565">
             <joint name="front_omni_l_roller1_11" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="front_omni_l_roller1_11" class="roller" mesh="omni_front_roller" mass="0.01"/>
+            <geom name="front_omni_l_roller1_11" class="roller" size="0.0270474 0.00955208 0.00955208" friction="1 0.002 0.000286562" mass="0.01"/>
             <geom class="visual" mesh="omni_front_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
         </body>
@@ -506,122 +506,122 @@
           <geom class="visual" mesh="front_caster_wheel_r__caster_metal" pos="-0.248744 0.176822 -0.024427" rgba="0.298 0.298 0.298 1"/>
           <body name="front_omni_r_roller0_00" pos="0.0231582 -0.00956076 -0.0629072" axisangle="0 1 0 -0.352737">
             <joint name="front_omni_r_roller0_00" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="front_omni_r_roller0_00" class="roller" mesh="omni_front_roller" mass="0.01"/>
+            <geom name="front_omni_r_roller0_00" class="roller" size="0.0270475 0.00955213 0.00955213" friction="1 0.002 0.000286564" mass="0.01"/>
             <geom class="visual" mesh="omni_front_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="front_omni_r_roller0_01" pos="0.0515092 -0.00956076 -0.0429002" axisangle="0 1 0 -0.876335">
             <joint name="front_omni_r_roller0_01" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="front_omni_r_roller0_01" class="roller" mesh="omni_front_roller" mass="0.01"/>
+            <geom name="front_omni_r_roller0_01" class="roller" size="0.0270475 0.00955213 0.00955213" friction="1 0.002 0.000286564" mass="0.01"/>
             <geom class="visual" mesh="omni_front_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="front_omni_r_roller0_02" pos="0.0660584 -0.00956076 -0.011398" axisangle="0 1 0 -1.39993">
             <joint name="front_omni_r_roller0_02" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="front_omni_r_roller0_02" class="roller" mesh="omni_front_roller" mass="0.01"/>
+            <geom name="front_omni_r_roller0_02" class="roller" size="0.0270475 0.00955213 0.00955213" friction="1 0.002 0.000286564" mass="0.01"/>
             <geom class="visual" mesh="omni_front_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="front_omni_r_roller0_03" pos="0.0629072 -0.00956076 0.0231582" axisangle="0 1 0 -1.92353">
             <joint name="front_omni_r_roller0_03" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="front_omni_r_roller0_03" class="roller" mesh="omni_front_roller" mass="0.01"/>
+            <geom name="front_omni_r_roller0_03" class="roller" size="0.0270475 0.00955213 0.00955213" friction="1 0.002 0.000286564" mass="0.01"/>
             <geom class="visual" mesh="omni_front_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="front_omni_r_roller0_04" pos="0.0429002 -0.00956076 0.0515092" axisangle="0 1 0 -2.44713">
             <joint name="front_omni_r_roller0_04" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="front_omni_r_roller0_04" class="roller" mesh="omni_front_roller" mass="0.01"/>
+            <geom name="front_omni_r_roller0_04" class="roller" size="0.0270475 0.00955213 0.00955213" friction="1 0.002 0.000286564" mass="0.01"/>
             <geom class="visual" mesh="omni_front_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="front_omni_r_roller0_05" pos="0.011398 -0.00956076 0.0660584" axisangle="0 1 0 -2.97073">
             <joint name="front_omni_r_roller0_05" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="front_omni_r_roller0_05" class="roller" mesh="omni_front_roller" mass="0.01"/>
+            <geom name="front_omni_r_roller0_05" class="roller" size="0.0270475 0.00955213 0.00955213" friction="1 0.002 0.000286564" mass="0.01"/>
             <geom class="visual" mesh="omni_front_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="front_omni_r_roller0_06" pos="-0.0231582 -0.00956076 0.0629072" axisangle="0 1 0 -3.49433">
             <joint name="front_omni_r_roller0_06" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="front_omni_r_roller0_06" class="roller" mesh="omni_front_roller" mass="0.01"/>
+            <geom name="front_omni_r_roller0_06" class="roller" size="0.0270475 0.00955213 0.00955213" friction="1 0.002 0.000286564" mass="0.01"/>
             <geom class="visual" mesh="omni_front_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="front_omni_r_roller0_07" pos="-0.0515092 -0.00956076 0.0429002" axisangle="0 1 0 -4.01793">
             <joint name="front_omni_r_roller0_07" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="front_omni_r_roller0_07" class="roller" mesh="omni_front_roller" mass="0.01"/>
+            <geom name="front_omni_r_roller0_07" class="roller" size="0.0270475 0.00955213 0.00955213" friction="1 0.002 0.000286564" mass="0.01"/>
             <geom class="visual" mesh="omni_front_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="front_omni_r_roller0_08" pos="-0.0660584 -0.00956076 0.011398" axisangle="0 1 0 -4.54153">
             <joint name="front_omni_r_roller0_08" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="front_omni_r_roller0_08" class="roller" mesh="omni_front_roller" mass="0.01"/>
+            <geom name="front_omni_r_roller0_08" class="roller" size="0.0270475 0.00955213 0.00955213" friction="1 0.002 0.000286564" mass="0.01"/>
             <geom class="visual" mesh="omni_front_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="front_omni_r_roller0_09" pos="-0.0629072 -0.00956076 -0.0231582" axisangle="0 1 0 -5.06513">
             <joint name="front_omni_r_roller0_09" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="front_omni_r_roller0_09" class="roller" mesh="omni_front_roller" mass="0.01"/>
+            <geom name="front_omni_r_roller0_09" class="roller" size="0.0270475 0.00955213 0.00955213" friction="1 0.002 0.000286564" mass="0.01"/>
             <geom class="visual" mesh="omni_front_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="front_omni_r_roller0_10" pos="-0.0429002 -0.00956076 -0.0515092" axisangle="0 1 0 -5.58872">
             <joint name="front_omni_r_roller0_10" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="front_omni_r_roller0_10" class="roller" mesh="omni_front_roller" mass="0.01"/>
+            <geom name="front_omni_r_roller0_10" class="roller" size="0.0270475 0.00955213 0.00955213" friction="1 0.002 0.000286564" mass="0.01"/>
             <geom class="visual" mesh="omni_front_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="front_omni_r_roller0_11" pos="-0.011398 -0.00956076 -0.0660584" axisangle="0 1 0 -6.11232">
             <joint name="front_omni_r_roller0_11" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="front_omni_r_roller0_11" class="roller" mesh="omni_front_roller" mass="0.01"/>
+            <geom name="front_omni_r_roller0_11" class="roller" size="0.0270475 0.00955213 0.00955213" friction="1 0.002 0.000286564" mass="0.01"/>
             <geom class="visual" mesh="omni_front_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="front_omni_r_roller1_00" pos="0.00608752 0.00956075 -0.0667575" axisangle="0 1 0 -0.090937">
             <joint name="front_omni_r_roller1_00" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="front_omni_r_roller1_00" class="roller" mesh="omni_front_roller" mass="0.01"/>
+            <geom name="front_omni_r_roller1_00" class="roller" size="0.0270475 0.00955213 0.00955213" friction="1 0.002 0.000286564" mass="0.01"/>
             <geom class="visual" mesh="omni_front_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="front_omni_r_roller1_01" pos="0.0386507 0.00956075 -0.05477" axisangle="0 1 0 -0.614536">
             <joint name="front_omni_r_roller1_01" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="front_omni_r_roller1_01" class="roller" mesh="omni_front_roller" mass="0.01"/>
+            <geom name="front_omni_r_roller1_01" class="roller" size="0.0270475 0.00955213 0.00955213" friction="1 0.002 0.000286564" mass="0.01"/>
             <geom class="visual" mesh="omni_front_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="front_omni_r_roller1_02" pos="0.0608575 0.00956075 -0.0281068" axisangle="0 1 0 -1.13813">
             <joint name="front_omni_r_roller1_02" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="front_omni_r_roller1_02" class="roller" mesh="omni_front_roller" mass="0.01"/>
+            <geom name="front_omni_r_roller1_02" class="roller" size="0.0270475 0.00955213 0.00955213" friction="1 0.002 0.000286564" mass="0.01"/>
             <geom class="visual" mesh="omni_front_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="front_omni_r_roller1_03" pos="0.0667575 0.00956075 0.00608752" axisangle="0 1 0 -1.66173">
             <joint name="front_omni_r_roller1_03" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="front_omni_r_roller1_03" class="roller" mesh="omni_front_roller" mass="0.01"/>
+            <geom name="front_omni_r_roller1_03" class="roller" size="0.0270475 0.00955213 0.00955213" friction="1 0.002 0.000286564" mass="0.01"/>
             <geom class="visual" mesh="omni_front_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="front_omni_r_roller1_04" pos="0.05477 0.00956075 0.0386507" axisangle="0 1 0 -2.18533">
             <joint name="front_omni_r_roller1_04" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="front_omni_r_roller1_04" class="roller" mesh="omni_front_roller" mass="0.01"/>
+            <geom name="front_omni_r_roller1_04" class="roller" size="0.0270475 0.00955213 0.00955213" friction="1 0.002 0.000286564" mass="0.01"/>
             <geom class="visual" mesh="omni_front_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="front_omni_r_roller1_05" pos="0.0281068 0.00956075 0.0608575" axisangle="0 1 0 -2.70893">
             <joint name="front_omni_r_roller1_05" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="front_omni_r_roller1_05" class="roller" mesh="omni_front_roller" mass="0.01"/>
+            <geom name="front_omni_r_roller1_05" class="roller" size="0.0270475 0.00955213 0.00955213" friction="1 0.002 0.000286564" mass="0.01"/>
             <geom class="visual" mesh="omni_front_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="front_omni_r_roller1_06" pos="-0.00608752 0.00956075 0.0667575" axisangle="0 1 0 -3.23253">
             <joint name="front_omni_r_roller1_06" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="front_omni_r_roller1_06" class="roller" mesh="omni_front_roller" mass="0.01"/>
+            <geom name="front_omni_r_roller1_06" class="roller" size="0.0270475 0.00955213 0.00955213" friction="1 0.002 0.000286564" mass="0.01"/>
             <geom class="visual" mesh="omni_front_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="front_omni_r_roller1_07" pos="-0.0386507 0.00956075 0.05477" axisangle="0 1 0 -3.75613">
             <joint name="front_omni_r_roller1_07" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="front_omni_r_roller1_07" class="roller" mesh="omni_front_roller" mass="0.01"/>
+            <geom name="front_omni_r_roller1_07" class="roller" size="0.0270475 0.00955213 0.00955213" friction="1 0.002 0.000286564" mass="0.01"/>
             <geom class="visual" mesh="omni_front_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="front_omni_r_roller1_08" pos="-0.0608575 0.00956075 0.0281068" axisangle="0 1 0 -4.27973">
             <joint name="front_omni_r_roller1_08" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="front_omni_r_roller1_08" class="roller" mesh="omni_front_roller" mass="0.01"/>
+            <geom name="front_omni_r_roller1_08" class="roller" size="0.0270475 0.00955213 0.00955213" friction="1 0.002 0.000286564" mass="0.01"/>
             <geom class="visual" mesh="omni_front_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="front_omni_r_roller1_09" pos="-0.0667575 0.00956075 -0.00608752" axisangle="0 1 0 -4.80333">
             <joint name="front_omni_r_roller1_09" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="front_omni_r_roller1_09" class="roller" mesh="omni_front_roller" mass="0.01"/>
+            <geom name="front_omni_r_roller1_09" class="roller" size="0.0270475 0.00955213 0.00955213" friction="1 0.002 0.000286564" mass="0.01"/>
             <geom class="visual" mesh="omni_front_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="front_omni_r_roller1_10" pos="-0.05477 0.00956075 -0.0386507" axisangle="0 1 0 -5.32692">
             <joint name="front_omni_r_roller1_10" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="front_omni_r_roller1_10" class="roller" mesh="omni_front_roller" mass="0.01"/>
+            <geom name="front_omni_r_roller1_10" class="roller" size="0.0270475 0.00955213 0.00955213" friction="1 0.002 0.000286564" mass="0.01"/>
             <geom class="visual" mesh="omni_front_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="front_omni_r_roller1_11" pos="-0.0281068 0.00956075 -0.0608575" axisangle="0 1 0 -5.85052">
             <joint name="front_omni_r_roller1_11" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="front_omni_r_roller1_11" class="roller" mesh="omni_front_roller" mass="0.01"/>
+            <geom name="front_omni_r_roller1_11" class="roller" size="0.0270475 0.00955213 0.00955213" friction="1 0.002 0.000286564" mass="0.01"/>
             <geom class="visual" mesh="omni_front_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
         </body>
@@ -636,182 +636,182 @@
           <geom class="visual" mesh="rear_casteer_wheel_l__caster_metal" pos="0.779956 -0.112079 -0.049825" rgba="0.298 0.298 0.298 1"/>
           <body name="rear_omni_l_roller0_00" pos="0.0303814 -0.0127 -0.0861335" axisangle="0 1 0 -0.3391">
             <joint name="rear_omni_l_roller0_00" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_l_roller0_00" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_l_roller0_00" class="roller" size="0.0313732 0.00973831 0.00973831" friction="1 0.002 0.000292149" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_l_roller0_01" pos="0.0580085 -0.0127 -0.070548" axisangle="0 1 0 -0.688166">
             <joint name="rear_omni_l_roller0_01" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_l_roller0_01" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_l_roller0_01" class="roller" size="0.0313732 0.00973831 0.00973831" friction="1 0.002 0.000292149" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_l_roller0_02" pos="0.078639 -0.0127 -0.0464533" axisangle="0 1 0 -1.03723">
             <joint name="rear_omni_l_roller0_02" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_l_roller0_02" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_l_roller0_02" class="roller" size="0.0313732 0.00973831 0.00973831" friction="1 0.002 0.000292149" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_l_roller0_03" pos="0.0897845 -0.0127 -0.0167557" axisangle="0 1 0 -1.3863">
             <joint name="rear_omni_l_roller0_03" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_l_roller0_03" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_l_roller0_03" class="roller" size="0.0313732 0.00973831 0.00973831" friction="1 0.002 0.000292149" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_l_roller0_04" pos="0.0901006 -0.0127 0.0149629" axisangle="0 1 0 -1.73536">
             <joint name="rear_omni_l_roller0_04" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_l_roller0_04" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_l_roller0_04" class="roller" size="0.0313732 0.00973831 0.00973831" friction="1 0.002 0.000292149" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_l_roller0_05" pos="0.0795492 -0.0127 0.0448767" axisangle="0 1 0 -2.08443">
             <joint name="rear_omni_l_roller0_05" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_l_roller0_05" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_l_roller0_05" class="roller" size="0.0313732 0.00973831 0.00973831" friction="1 0.002 0.000292149" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_l_roller0_06" pos="0.0594031 -0.0127 0.0693778" axisangle="0 1 0 -2.43349">
             <joint name="rear_omni_l_roller0_06" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_l_roller0_06" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_l_roller0_06" class="roller" size="0.0313732 0.00973831 0.00973831" friction="1 0.002 0.000292149" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_l_roller0_07" pos="0.0320921 -0.0127 0.0855108" axisangle="0 1 0 -2.78256">
             <joint name="rear_omni_l_roller0_07" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_l_roller0_07" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_l_roller0_07" class="roller" size="0.0313732 0.00973831 0.00973831" friction="1 0.002 0.000292149" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_l_roller0_08" pos="0.000910234 -0.0127 0.09133" axisangle="0 1 0 -3.13163">
             <joint name="rear_omni_l_roller0_08" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_l_roller0_08" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_l_roller0_08" class="roller" size="0.0313732 0.00973831 0.00973831" friction="1 0.002 0.000292149" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_l_roller0_09" pos="-0.0303814 -0.0127 0.0861335" axisangle="0 1 0 -3.48069">
             <joint name="rear_omni_l_roller0_09" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_l_roller0_09" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_l_roller0_09" class="roller" size="0.0313732 0.00973831 0.00973831" friction="1 0.002 0.000292149" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_l_roller0_10" pos="-0.0580085 -0.0127 0.070548" axisangle="0 1 0 -3.82976">
             <joint name="rear_omni_l_roller0_10" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_l_roller0_10" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_l_roller0_10" class="roller" size="0.0313732 0.00973831 0.00973831" friction="1 0.002 0.000292149" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_l_roller0_11" pos="-0.078639 -0.0127 0.0464533" axisangle="0 1 0 -4.17882">
             <joint name="rear_omni_l_roller0_11" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_l_roller0_11" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_l_roller0_11" class="roller" size="0.0313732 0.00973831 0.00973831" friction="1 0.002 0.000292149" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_l_roller0_12" pos="-0.0897845 -0.0127 0.0167557" axisangle="0 1 0 -4.52789">
             <joint name="rear_omni_l_roller0_12" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_l_roller0_12" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_l_roller0_12" class="roller" size="0.0313732 0.00973831 0.00973831" friction="1 0.002 0.000292149" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_l_roller0_13" pos="-0.0901006 -0.0127 -0.0149629" axisangle="0 1 0 -4.87696">
             <joint name="rear_omni_l_roller0_13" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_l_roller0_13" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_l_roller0_13" class="roller" size="0.0313732 0.00973831 0.00973831" friction="1 0.002 0.000292149" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_l_roller0_14" pos="-0.0795492 -0.0127 -0.0448767" axisangle="0 1 0 -5.22602">
             <joint name="rear_omni_l_roller0_14" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_l_roller0_14" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_l_roller0_14" class="roller" size="0.0313732 0.00973831 0.00973831" friction="1 0.002 0.000292149" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_l_roller0_15" pos="-0.0594031 -0.0127 -0.0693778" axisangle="0 1 0 -5.57509">
             <joint name="rear_omni_l_roller0_15" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_l_roller0_15" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_l_roller0_15" class="roller" size="0.0313732 0.00973831 0.00973831" friction="1 0.002 0.000292149" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_l_roller0_16" pos="-0.0320921 -0.0127 -0.0855108" axisangle="0 1 0 -5.92415">
             <joint name="rear_omni_l_roller0_16" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_l_roller0_16" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_l_roller0_16" class="roller" size="0.0313732 0.00973831 0.00973831" friction="1 0.002 0.000292149" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_l_roller0_17" pos="-0.000910234 -0.0127 -0.09133" axisangle="0 1 0 -6.27322">
             <joint name="rear_omni_l_roller0_17" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_l_roller0_17" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_l_roller0_17" class="roller" size="0.0313732 0.00973831 0.00973831" friction="1 0.002 0.000292149" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_l_roller1_00" pos="0.0149629 0.0127 -0.0901006" axisangle="0 1 0 -0.164567">
             <joint name="rear_omni_l_roller1_00" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_l_roller1_00" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_l_roller1_00" class="roller" size="0.0313732 0.00973831 0.00973831" friction="1 0.002 0.000292149" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_l_roller1_01" pos="0.0448767 0.0127 -0.0795492" axisangle="0 1 0 -0.513633">
             <joint name="rear_omni_l_roller1_01" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_l_roller1_01" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_l_roller1_01" class="roller" size="0.0313732 0.00973831 0.00973831" friction="1 0.002 0.000292149" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_l_roller1_02" pos="0.0693778 0.0127 -0.0594031" axisangle="0 1 0 -0.862699">
             <joint name="rear_omni_l_roller1_02" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_l_roller1_02" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_l_roller1_02" class="roller" size="0.0313732 0.00973831 0.00973831" friction="1 0.002 0.000292149" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_l_roller1_03" pos="0.0855108 0.0127 -0.032092" axisangle="0 1 0 -1.21176">
             <joint name="rear_omni_l_roller1_03" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_l_roller1_03" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_l_roller1_03" class="roller" size="0.0313732 0.00973831 0.00973831" friction="1 0.002 0.000292149" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_l_roller1_04" pos="0.09133 0.0127 -0.000910212" axisangle="0 1 0 -1.56083">
             <joint name="rear_omni_l_roller1_04" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_l_roller1_04" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_l_roller1_04" class="roller" size="0.0313732 0.00973831 0.00973831" friction="1 0.002 0.000292149" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_l_roller1_05" pos="0.0861335 0.0127 0.0303814" axisangle="0 1 0 -1.9099">
             <joint name="rear_omni_l_roller1_05" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_l_roller1_05" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_l_roller1_05" class="roller" size="0.0313732 0.00973831 0.00973831" friction="1 0.002 0.000292149" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_l_roller1_06" pos="0.0705479 0.0127 0.0580085" axisangle="0 1 0 -2.25896">
             <joint name="rear_omni_l_roller1_06" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_l_roller1_06" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_l_roller1_06" class="roller" size="0.0313732 0.00973831 0.00973831" friction="1 0.002 0.000292149" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_l_roller1_07" pos="0.0464533 0.0127 0.078639" axisangle="0 1 0 -2.60803">
             <joint name="rear_omni_l_roller1_07" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_l_roller1_07" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_l_roller1_07" class="roller" size="0.0313732 0.00973831 0.00973831" friction="1 0.002 0.000292149" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_l_roller1_08" pos="0.0167557 0.0127 0.0897845" axisangle="0 1 0 -2.95709">
             <joint name="rear_omni_l_roller1_08" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_l_roller1_08" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_l_roller1_08" class="roller" size="0.0313732 0.00973831 0.00973831" friction="1 0.002 0.000292149" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_l_roller1_09" pos="-0.0149629 0.0127 0.0901006" axisangle="0 1 0 -3.30616">
             <joint name="rear_omni_l_roller1_09" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_l_roller1_09" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_l_roller1_09" class="roller" size="0.0313732 0.00973831 0.00973831" friction="1 0.002 0.000292149" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_l_roller1_10" pos="-0.0448767 0.0127 0.0795492" axisangle="0 1 0 -3.65523">
             <joint name="rear_omni_l_roller1_10" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_l_roller1_10" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_l_roller1_10" class="roller" size="0.0313732 0.00973831 0.00973831" friction="1 0.002 0.000292149" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_l_roller1_11" pos="-0.0693778 0.0127 0.0594031" axisangle="0 1 0 -4.00429">
             <joint name="rear_omni_l_roller1_11" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_l_roller1_11" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_l_roller1_11" class="roller" size="0.0313732 0.00973831 0.00973831" friction="1 0.002 0.000292149" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_l_roller1_12" pos="-0.0855108 0.0127 0.032092" axisangle="0 1 0 -4.35336">
             <joint name="rear_omni_l_roller1_12" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_l_roller1_12" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_l_roller1_12" class="roller" size="0.0313732 0.00973831 0.00973831" friction="1 0.002 0.000292149" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_l_roller1_13" pos="-0.09133 0.0127 0.000910212" axisangle="0 1 0 -4.70242">
             <joint name="rear_omni_l_roller1_13" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_l_roller1_13" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_l_roller1_13" class="roller" size="0.0313732 0.00973831 0.00973831" friction="1 0.002 0.000292149" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_l_roller1_14" pos="-0.0861335 0.0127 -0.0303814" axisangle="0 1 0 -5.05149">
             <joint name="rear_omni_l_roller1_14" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_l_roller1_14" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_l_roller1_14" class="roller" size="0.0313732 0.00973831 0.00973831" friction="1 0.002 0.000292149" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_l_roller1_15" pos="-0.0705479 0.0127 -0.0580085" axisangle="0 1 0 -5.40055">
             <joint name="rear_omni_l_roller1_15" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_l_roller1_15" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_l_roller1_15" class="roller" size="0.0313732 0.00973831 0.00973831" friction="1 0.002 0.000292149" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_l_roller1_16" pos="-0.0464533 0.0127 -0.078639" axisangle="0 1 0 -5.74962">
             <joint name="rear_omni_l_roller1_16" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_l_roller1_16" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_l_roller1_16" class="roller" size="0.0313732 0.00973831 0.00973831" friction="1 0.002 0.000292149" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_l_roller1_17" pos="-0.0167557 0.0127 -0.0897845" axisangle="0 1 0 -6.09869">
             <joint name="rear_omni_l_roller1_17" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_l_roller1_17" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_l_roller1_17" class="roller" size="0.0313732 0.00973831 0.00973831" friction="1 0.002 0.000292149" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
         </body>
@@ -821,182 +821,182 @@
           <geom class="visual" mesh="rear_caster_wheel_r__caster_metal" pos="0.779956 0.106739 -0.049825" rgba="0.298 0.298 0.298 1"/>
           <body name="rear_omni_r_roller0_00" pos="0.00619466 -0.0127 -0.0911242" axisangle="0 1 0 -0.0678759">
             <joint name="rear_omni_r_roller0_00" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_r_roller0_00" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_r_roller0_00" class="roller" size="0.031373 0.00973821 0.00973821" friction="1 0.002 0.000292146" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_r_roller0_01" pos="0.0369874 -0.0127 -0.0835101" axisangle="0 1 0 -0.416942">
             <joint name="rear_omni_r_roller0_01" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_r_roller0_01" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_r_roller0_01" class="roller" size="0.031373 0.00973821 0.00973821" friction="1 0.002 0.000292146" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_r_roller0_02" pos="0.0633189 -0.0127 -0.0658234" axisangle="0 1 0 -0.766008">
             <joint name="rear_omni_r_roller0_02" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_r_roller0_02" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_r_roller0_02" class="roller" size="0.031373 0.00973821 0.00973821" friction="1 0.002 0.000292146" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_r_roller0_03" pos="0.0820132 -0.0127 -0.0401974" axisangle="0 1 0 -1.11507">
             <joint name="rear_omni_r_roller0_03" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_r_roller0_03" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_r_roller0_03" class="roller" size="0.031373 0.00973821 0.00973821" friction="1 0.002 0.000292146" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_r_roller0_04" pos="0.0908155 -0.0127 -0.00972301" axisangle="0 1 0 -1.46414">
             <joint name="rear_omni_r_roller0_04" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_r_roller0_04" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_r_roller0_04" class="roller" size="0.031373 0.00973821 0.00973821" friction="1 0.002 0.000292146" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_r_roller0_05" pos="0.0886642 -0.0127 0.0219241" axisangle="0 1 0 -1.81321">
             <joint name="rear_omni_r_roller0_05" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_r_roller0_05" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_r_roller0_05" class="roller" size="0.031373 0.00973821 0.00973821" friction="1 0.002 0.000292146" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_r_roller0_06" pos="0.0758186 -0.0127 0.0509268" axisangle="0 1 0 -2.16227">
             <joint name="rear_omni_r_roller0_06" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_r_roller0_06" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_r_roller0_06" class="roller" size="0.031373 0.00973821 0.00973821" friction="1 0.002 0.000292146" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_r_roller0_07" pos="0.0538281 -0.0127 0.0737871" axisangle="0 1 0 -2.51134">
             <joint name="rear_omni_r_roller0_07" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_r_roller0_07" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_r_roller0_07" class="roller" size="0.031373 0.00973821 0.00973821" friction="1 0.002 0.000292146" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_r_roller0_08" pos="0.0253452 -0.0127 0.0877475" axisangle="0 1 0 -2.8604">
             <joint name="rear_omni_r_roller0_08" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_r_roller0_08" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_r_roller0_08" class="roller" size="0.031373 0.00973821 0.00973821" friction="1 0.002 0.000292146" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_r_roller0_09" pos="-0.00619466 -0.0127 0.0911242" axisangle="0 1 0 -3.20947">
             <joint name="rear_omni_r_roller0_09" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_r_roller0_09" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_r_roller0_09" class="roller" size="0.031373 0.00973821 0.00973821" friction="1 0.002 0.000292146" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_r_roller0_10" pos="-0.0369874 -0.0127 0.0835101" axisangle="0 1 0 -3.55853">
             <joint name="rear_omni_r_roller0_10" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_r_roller0_10" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_r_roller0_10" class="roller" size="0.031373 0.00973821 0.00973821" friction="1 0.002 0.000292146" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_r_roller0_11" pos="-0.0633189 -0.0127 0.0658234" axisangle="0 1 0 -3.9076">
             <joint name="rear_omni_r_roller0_11" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_r_roller0_11" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_r_roller0_11" class="roller" size="0.031373 0.00973821 0.00973821" friction="1 0.002 0.000292146" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_r_roller0_12" pos="-0.0820132 -0.0127 0.0401974" axisangle="0 1 0 -4.25667">
             <joint name="rear_omni_r_roller0_12" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_r_roller0_12" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_r_roller0_12" class="roller" size="0.031373 0.00973821 0.00973821" friction="1 0.002 0.000292146" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_r_roller0_13" pos="-0.0908155 -0.0127 0.00972301" axisangle="0 1 0 -4.60573">
             <joint name="rear_omni_r_roller0_13" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_r_roller0_13" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_r_roller0_13" class="roller" size="0.031373 0.00973821 0.00973821" friction="1 0.002 0.000292146" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_r_roller0_14" pos="-0.0886642 -0.0127 -0.0219241" axisangle="0 1 0 -4.9548">
             <joint name="rear_omni_r_roller0_14" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_r_roller0_14" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_r_roller0_14" class="roller" size="0.031373 0.00973821 0.00973821" friction="1 0.002 0.000292146" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_r_roller0_15" pos="-0.0758186 -0.0127 -0.0509268" axisangle="0 1 0 -5.30386">
             <joint name="rear_omni_r_roller0_15" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_r_roller0_15" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_r_roller0_15" class="roller" size="0.031373 0.00973821 0.00973821" friction="1 0.002 0.000292146" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_r_roller0_16" pos="-0.0538281 -0.0127 -0.0737871" axisangle="0 1 0 -5.65293">
             <joint name="rear_omni_r_roller0_16" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_r_roller0_16" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_r_roller0_16" class="roller" size="0.031373 0.00973821 0.00973821" friction="1 0.002 0.000292146" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_r_roller0_17" pos="-0.0253452 -0.0127 -0.0877475" axisangle="0 1 0 -6.002">
             <joint name="rear_omni_r_roller0_17" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_r_roller0_17" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_r_roller0_17" class="roller" size="0.031373 0.00973821 0.00973821" friction="1 0.002 0.000292146" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_r_roller1_00" pos="0.0219241 0.0127 -0.0886641" axisangle="0 1 0 -0.242409">
             <joint name="rear_omni_r_roller1_00" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_r_roller1_00" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_r_roller1_00" class="roller" size="0.031373 0.00973821 0.00973821" friction="1 0.002 0.000292146" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_r_roller1_01" pos="0.0509269 0.0127 -0.0758186" axisangle="0 1 0 -0.591475">
             <joint name="rear_omni_r_roller1_01" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_r_roller1_01" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_r_roller1_01" class="roller" size="0.031373 0.00973821 0.00973821" friction="1 0.002 0.000292146" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_r_roller1_02" pos="0.0737871 0.0127 -0.0538281" axisangle="0 1 0 -0.940541">
             <joint name="rear_omni_r_roller1_02" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_r_roller1_02" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_r_roller1_02" class="roller" size="0.031373 0.00973821 0.00973821" friction="1 0.002 0.000292146" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_r_roller1_03" pos="0.0877475 0.0127 -0.0253452" axisangle="0 1 0 -1.28961">
             <joint name="rear_omni_r_roller1_03" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_r_roller1_03" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_r_roller1_03" class="roller" size="0.031373 0.00973821 0.00973821" friction="1 0.002 0.000292146" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_r_roller1_04" pos="0.0911242 0.0127 0.00619468" axisangle="0 1 0 -1.63867">
             <joint name="rear_omni_r_roller1_04" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_r_roller1_04" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_r_roller1_04" class="roller" size="0.031373 0.00973821 0.00973821" friction="1 0.002 0.000292146" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_r_roller1_05" pos="0.0835101 0.0127 0.0369874" axisangle="0 1 0 -1.98774">
             <joint name="rear_omni_r_roller1_05" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_r_roller1_05" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_r_roller1_05" class="roller" size="0.031373 0.00973821 0.00973821" friction="1 0.002 0.000292146" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_r_roller1_06" pos="0.0658233 0.0127 0.0633189" axisangle="0 1 0 -2.3368">
             <joint name="rear_omni_r_roller1_06" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_r_roller1_06" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_r_roller1_06" class="roller" size="0.031373 0.00973821 0.00973821" friction="1 0.002 0.000292146" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_r_roller1_07" pos="0.0401974 0.0127 0.0820132" axisangle="0 1 0 -2.68587">
             <joint name="rear_omni_r_roller1_07" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_r_roller1_07" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_r_roller1_07" class="roller" size="0.031373 0.00973821 0.00973821" friction="1 0.002 0.000292146" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_r_roller1_08" pos="0.00972299 0.0127 0.0908155" axisangle="0 1 0 -3.03494">
             <joint name="rear_omni_r_roller1_08" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_r_roller1_08" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_r_roller1_08" class="roller" size="0.031373 0.00973821 0.00973821" friction="1 0.002 0.000292146" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_r_roller1_09" pos="-0.0219241 0.0127 0.0886641" axisangle="0 1 0 -3.384">
             <joint name="rear_omni_r_roller1_09" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_r_roller1_09" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_r_roller1_09" class="roller" size="0.031373 0.00973821 0.00973821" friction="1 0.002 0.000292146" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_r_roller1_10" pos="-0.0509269 0.0127 0.0758186" axisangle="0 1 0 -3.73307">
             <joint name="rear_omni_r_roller1_10" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_r_roller1_10" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_r_roller1_10" class="roller" size="0.031373 0.00973821 0.00973821" friction="1 0.002 0.000292146" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_r_roller1_11" pos="-0.0737871 0.0127 0.0538281" axisangle="0 1 0 -4.08213">
             <joint name="rear_omni_r_roller1_11" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_r_roller1_11" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_r_roller1_11" class="roller" size="0.031373 0.00973821 0.00973821" friction="1 0.002 0.000292146" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_r_roller1_12" pos="-0.0877475 0.0127 0.0253452" axisangle="0 1 0 -4.4312">
             <joint name="rear_omni_r_roller1_12" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_r_roller1_12" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_r_roller1_12" class="roller" size="0.031373 0.00973821 0.00973821" friction="1 0.002 0.000292146" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_r_roller1_13" pos="-0.0911242 0.0127 -0.00619468" axisangle="0 1 0 -4.78027">
             <joint name="rear_omni_r_roller1_13" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_r_roller1_13" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_r_roller1_13" class="roller" size="0.031373 0.00973821 0.00973821" friction="1 0.002 0.000292146" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_r_roller1_14" pos="-0.0835101 0.0127 -0.0369874" axisangle="0 1 0 -5.12933">
             <joint name="rear_omni_r_roller1_14" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_r_roller1_14" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_r_roller1_14" class="roller" size="0.031373 0.00973821 0.00973821" friction="1 0.002 0.000292146" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_r_roller1_15" pos="-0.0658233 0.0127 -0.0633189" axisangle="0 1 0 -5.4784">
             <joint name="rear_omni_r_roller1_15" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_r_roller1_15" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_r_roller1_15" class="roller" size="0.031373 0.00973821 0.00973821" friction="1 0.002 0.000292146" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_r_roller1_16" pos="-0.0401974 0.0127 -0.0820132" axisangle="0 1 0 -5.82746">
             <joint name="rear_omni_r_roller1_16" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_r_roller1_16" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_r_roller1_16" class="roller" size="0.031373 0.00973821 0.00973821" friction="1 0.002 0.000292146" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
           <body name="rear_omni_r_roller1_17" pos="-0.00972299 0.0127 -0.0908155" axisangle="0 1 0 -6.17653">
             <joint name="rear_omni_r_roller1_17" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>
-            <geom name="rear_omni_r_roller1_17" class="roller" mesh="omni_rear_roller" mass="0.01"/>
+            <geom name="rear_omni_r_roller1_17" class="roller" size="0.031373 0.00973821 0.00973821" friction="1 0.002 0.000292146" mass="0.01"/>
             <geom class="visual" mesh="omni_rear_roller" rgba="0.26 0.26 0.26 1"/>
           </body>
         </body>

@@ -28,6 +28,7 @@ and update the page it links.
 | Item | Status | Where |
 |---|---|---|
 | Arm gravity feed-forward (`bGravityFeedForward`), so the Gen3 holds the poses it is asked for | planned, not started | [Arm: gravity compensation](mujoco_sim_roadmap.md#arm-gravity-compensation) |
+| RAMMP Gen1's omni rollers: their drag (3% of the load) and the size of the patch they stand on are guesses. The steepest cross slope it stands on with the drive wheels up would measure the drag; a push sideways, timed to a stop, all that slows it | needs the robot | [The model](../mujoco/rammp_gen1/README.md#the-model) |
 | Rider collision: the rider is mass and inertia only, so nothing keeps the arm out of the rider | open | rammp-org/ramms-sim#65; [Rider and seat](mujoco_sim_roadmap.md#rider-and-seat) |
 | Articulated rider (RammsHumanPhysics holds only a README) | not started | [Rider and seat](mujoco_sim_roadmap.md#rider-and-seat) |
 | Boarding and alighting: a crowd member gets into a chair and out again | not started | [Rider and seat](mujoco_sim_roadmap.md#rider-and-seat) |
@@ -55,7 +56,6 @@ and update the page it links.
 | Item | Status | Where |
 |---|---|---|
 | Arm manipulation and curb climbing trained on MuJoCo Warp, thousands of robots in one process; then the policies run in RAMMS | next | [Phases](batched_training_plan.md#phases) |
-| RAMMP Gen1's omni wheels are not round: their rollers' meshes have 16 sides, so it stops when pushed sideways and turns a quarter short (`check_rammp_gen1.py` fails its turn). With an ellipsoid for each roller it passes, and crosses curbs as before | open | [What a training model must get right](batched_training_plan.md#what-a-training-model-must-get-right) |
 | Newton for soft bodies: seat cushions, cloth | planned, after the training work | [Phases](batched_training_plan.md#phases) |
 | MuJoCo 4 for RAMMS (URLab is on 3.11): about twice as fast on the GPU, and its Warp has the noslip pass | not started | [Decisions](batched_training_plan.md#decisions) |
 | Props weigh too much: MuJoCo counts a prop's visual mesh as well as its collision pieces, and overcounts a concave one (`inertia="exact"` measures it). The grasp map's table weighs 447 kg | open | [What a training model must get right](batched_training_plan.md#what-a-training-model-must-get-right) |

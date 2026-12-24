@@ -13,20 +13,20 @@ all robots together. Real time for one robot is 500.
 
 | | Steps/s |
 | --- | --- |
-| One robot, MuJoCo on one core | 7,300 |
-| One robot, MuJoCo Warp on the GPU | 480 (3.11), 640 (4.1) |
+| One robot, MuJoCo on one core | 9,600 |
+| One robot, MuJoCo Warp on the GPU | 360 (3.11), 530 (4.1) |
 | 8 headless RAMMS instances | 9,900 |
-| MuJoCo on all 48 threads | 219,000 |
-| 8,192 robots, MuJoCo Warp | 242,000 (3.11), 439,000 (4.1) |
+| MuJoCo on all 48 threads | 173,000 |
+| 8,192 robots, MuJoCo Warp | 173,000 (3.11), 323,000 (4.1) |
 
 So the GPU is for many robots at once, never for the one in the editor. With this robot it is no faster than the
 processor. With the [training model](../mujoco/training/README.md) of it, it is:
 
 | | Degrees of freedom | 8,192 robots on the GPU | MuJoCo on all 48 threads |
 | --- | --- | --- | --- |
-| RAMMP Gen1 as RAMMS has it | 170 | 242,000 | 219,000 |
-| Training model, for the arm | 40 | 1,964,000 | 395,000 |
-| Training model, for driving and curbs (arm stowed) | 25 | 3,286,000 | 844,000 |
+| RAMMP Gen1 as RAMMS has it | 170 | 173,000 | 173,000 |
+| Training model, for the arm | 42 | 2,242,000 | 364,000 |
+| Training model, for driving and curbs (arm stowed) | 27 | 3,699,000 | 766,000 |
 
 All with MuJoCo 3.11; 4.1 is about twice as fast again. These are for chairs driving about; climbing curbs and
 running a policy cost more.
@@ -62,9 +62,8 @@ Taken on 2026-12-24.
 
 ## What a training model must get right
 
-- **Rollers.** Solved, but it brought up the full model's: their meshes have 16 sides and roll like it. Pushed sideways
-  at 0.5 m/s on its omni wheels, RAMMP Gen1 stops within 17 cm, and it turns a quarter less than with round rollers. The
-  training model is round. Until RAMMS's is too, a policy meets a chair in RAMMS that turns less than the one it learnt on.
+- **Rollers.** Solved, but for the powered omni wheels: pushed sideways they roll on without their rollers' drag, some 5% of
+  the load, and they do not scrub when the chair turns.
 - **What RAMMS does to the model while it runs.** Brakes, stops, torque limits and stiffened drives are edits of the
   MuJoCo model at every step. In a batch they have to be applied per robot.
 - **Holding still.** RAMMS raises MuJoCo's noslip pass for what is parked or held. MuJoCo Warp 3.11 refuses it; 4.1 has

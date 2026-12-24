@@ -26,12 +26,12 @@ op state
 op expect_level 3
 
 echo "--- drive: half stick forward 2 s, then a half-right turn ---"
-op mark; op set drive.forward 0.5; sleep 2; op release drive.forward; sleep 1.5
+op mark; op hold drive.forward 0.5; sleep 2; op release drive.forward; sleep 1.5
 op expect_moved x 40 250
 op expect_yaw -5 5
-op mark; op set drive.turn 0.5; sleep 1.5; op release drive.turn; sleep 1.5
+op mark; op hold drive.turn 0.5; sleep 1.5; op release drive.turn; sleep 1.5
 op expect_yaw 10 120
-op expect_moved x -20 20
+op expect_axle_moved 0 20
 
 echo "--- lifts: each to a target in its own units (deg / cm), at its actuator's speed ---"
 op set lift.dw_main_plate_l 10; op set lift.dw_main_plate_r 10; sleep 7
@@ -66,14 +66,14 @@ op state
 # the arm's IK running.
 echo "--- arm (in the MJCF, on the seat): it moves on arm.up and stows on arm.stow; the gripper closes and opens; the base keeps its commands ---"
 op mark_body arm_bracelet_link; op expect_control arm.stowed 0.9 1.1
-op set arm.up 1; sleep 1.5; op release arm.up; sleep 1
+op hold arm.up 1; sleep 1.5; op release arm.up; sleep 1
 op expect_body_moved arm_bracelet_link 5 60
 op expect_control arm.stowed -0.1 0.1
 op trigger arm.stow; sleep 4
 op expect_control arm.stowed 0.9 1.1
 op expect_body_moved arm_bracelet_link 0 3
 # Stowed, it answers the arm controls again; then stowed once more for what follows.
-op set arm.up 1; sleep 1; op release arm.up; sleep 1
+op hold arm.up 1; sleep 1; op release arm.up; sleep 1
 op expect_body_moved arm_bracelet_link 5 60
 op trigger arm.stow; sleep 4
 op expect_control arm.stowed 0.9 1.1
@@ -83,7 +83,7 @@ op expect_control gripper.closed 0.9 1.1
 op expect_joint arm_2f85_right_driver_joint 0.6 0.85
 op trigger gripper.open; sleep 1.5
 op expect_joint arm_2f85_right_driver_joint -0.05 0.1
-op mark; op set drive.forward -0.5; sleep 2; op release drive.forward; sleep 1.5
+op mark; op hold drive.forward -0.5; sleep 2; op release drive.forward; sleep 1.5
 op expect_moved x -250 -40
 
 trap - EXIT

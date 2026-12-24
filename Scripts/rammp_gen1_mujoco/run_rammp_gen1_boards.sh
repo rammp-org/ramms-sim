@@ -51,7 +51,7 @@ echo "--- turn left in place: stick 0.6 left 3 s, then centred"
 op mark
 "$HMI_STUB" --enable --stick -0.6,0 --for 3 --stick 0,0 --for 3 >/dev/null 2>&1
 op expect_yaw -170 -30
-op expect_moved x -25 25
+op expect_axle_moved 0 20
 
 echo "--- the MIB gone mid-drive: drive_node stopped while the stick is forward"
 "$HMI_STUB" --enable --stick 0,0.6 --for 6 >/dev/null 2>&1 &
@@ -83,7 +83,8 @@ op trigger sim.reset
 sleep 1
 op mark
 sleep 3
-op expect_moved x -5 5
+# (Its wheels run free with the boards disarmed, so it rolls a few centimetres as it settles.)
+op expect_moved x -10 10
 op boards
 
 echo "--- drive_node's last lines"

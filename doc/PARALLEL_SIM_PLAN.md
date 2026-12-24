@@ -264,7 +264,8 @@ None known for headless runs on Windows. The four listed here until 2026-12-24 a
 - **Packaged MuJoCo scenes with meshes** (rammp-org/ramms-sim#56) compile. `DefaultGame.ini` stages
   the models' own files (`mujoco/`, 20 MB) as loose files with the package, so it compiles the same
   model as the editor. Where a file is missing, URLab falls back to the imported mesh's cooked
-  collision and warns: close, but not exact (RAMMP Gen1's omni-wheel rollers are off by up to 1.6 mm).
+  collision and warns: close, but not exact (RAMMP Gen1's omni-wheel rollers, meshes then, were off by
+  up to 1.6 mm).
   Checked in a package with the files hidden, three instances at once.
 - **Shipping packages** build and run. URLab leaves `DesktopPlatform` out of Shipping, RammsCrowd's
   headers include what they use, and the launchers pick the map: a Shipping build ignores the map on
