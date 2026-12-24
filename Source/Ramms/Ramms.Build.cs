@@ -34,7 +34,9 @@ public class Ramms : ModuleRules
 		// behind each drive axis: the ThirdParty/rammp-drive submodule. Without it the drive mode builds without boards.
 		string PaceRacerSim = System.IO.Path.Combine(
 			ModuleDirectory, "..", "..", "ThirdParty", "rammp-drive", "components", "pace_racer_sim", "include");
-		if (System.IO.File.Exists(System.IO.Path.Combine(PaceRacerSim, "pace_racer_sim", "board_emulator.hpp")))
+		string BoardEmulator = System.IO.Path.Combine(PaceRacerSim, "pace_racer_sim", "board_emulator.hpp");
+		ExternalDependencies.Add(BoardEmulator); // fetched or bumped after a build: these rules are read again
+		if (System.IO.File.Exists(BoardEmulator))
 		{
 			PrivateIncludePaths.Add(PaceRacerSim);
 			PrivateDefinitions.Add("RAMMS_WITH_PACE_RACER_SIM=1");

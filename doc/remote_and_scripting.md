@@ -236,7 +236,9 @@ board's (counter-clockwise looking at the wheel face from outside), so forward i
 The boards are a drive mode (`motor_boards`): the first command that asks a board to arm selects it, as the MIB taking
 the chair, and from then the boards have the wheels. Selecting another mode (the mode button steps through them all)
 takes the wheels back until the boards are next asked to arm, and RTPS stopping hands the robot back to its initial
-mode. The boards run on the robot's simulated clock, so a paused simulation trips no watchdog. Differences from the
+mode. A board that is given the wheels back holds them where they are then, not where it last held them. The boards run
+on the robot's simulated clock, so a paused simulation trips no watchdog, and resetting the simulation starts them
+again (`DISARMED`, uptime from zero). Differences from the
 chair: the torque ceiling defaults to none (the motor's own 60 N*m), because the MuJoCo Gen1 needs about 50 N*m to
 break into a turn in place and the real hub20 profile's 34 N*m leaves it standing (set `TorqueCeilingNm` to 34 to see
 it); and the sim's drive wheel is 18.4 cm in radius, the chair's 17.75 cm.

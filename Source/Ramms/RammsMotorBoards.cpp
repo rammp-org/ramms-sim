@@ -22,11 +22,27 @@
 
 struct URammsMotorBoardsDriveMode::FRuntime
 {
+#if RAMMS_WITH_MOTOR_BOARDS
+	/** The board, which can be told that its wheel is turned by something else. The emulator takes the angle it holds
+	 *  and the speed it ramps from when it arms or changes mode, as a real board does, whose wheel nobody else drives.
+	 *  Here another drive mode or a stop can have the wheel meanwhile, and a board given it back would otherwise turn it
+	 *  all the way back to where it last held it. */
+	struct FEmulator : rammp::sim::BoardEmulator
+	{
+		using BoardEmulator::BoardEmulator;
+		void FollowWheel(float Position, float Velocity)
+		{
+			hold_position_ = Position;
+			ramp_ = Velocity;
+		}
+	};
+#endif
+
 	struct FBoard
 	{
 		FRammsMotorBoard Spec;
 #if RAMMS_WITH_MOTOR_BOARDS
-		rammp::sim::BoardEmulator		 Emulator;
+		FEmulator						 Emulator;
 		rammp::sim::BoardEmulator::Drive Drive;
 
 		FBoard(const FRammsMotorBoard& InSpec, const rammp::sim::BoardEmulator::Config& Config)
@@ -60,6 +76,19 @@ struct URammsMotorBoardsDriveMode::FRuntime
 	const FBoard* Find(ERammpAxisId Axis) const
 	{
 		return Boards.FindByPredicate([Axis](const FBoard& B) { return B.Spec.Axis == Axis; });
+	}
+
+	/** Every board starts again: DISARMED, its uptime from zero, nothing received. */
+	void Reboot()
+	{
+#if RAMMS_WITH_MOTOR_BOARDS
+		for (FBoard& Board : Boards)
+		{
+			Board.Emulator.reboot();
+			Board.LastRequest = ERammpRequestedState::DISARMED;
+			Board.bServoLive = false;
+		}
+#endif
 	}
 };
 
@@ -391,16 +420,10 @@ void URammsMotorBoardsDriveMode::OnRobotStopped(ERammsStopCause Cause)
 
 void URammsMotorBoardsDriveMode::OnRobotPowerRestored()
 {
-#if RAMMS_WITH_MOTOR_BOARDS
 	if (Runtime)
 	{
-		for (FRuntime::FBoard& Board : Runtime->Boards)
-		{
-			Board.Emulator.reboot();
-			Board.LastRequest = ERammpRequestedState::DISARMED;
-		}
+		Runtime->Reboot();
 	}
-#endif
 }
 
 void URammsMotorBoardsDriveMode::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
@@ -415,7 +438,17 @@ void URammsMotorBoardsDriveMode::TickComponent(float DeltaTime, ELevelTick TickT
 	// The boards run on the robot's clock, in their own ticks: a frame's worth at a time, at most a quarter second of
 	// it (after a hitch they catch up no further), and nothing while the simulation stands still.
 	const double T = Now();
-	double		 Step = Runtime->LastTime >= 0.0 ? T - Runtime->LastTime : static_cast<double>(DeltaTime);
+	if (T < Runtime->LastTime)
+	{
+		// The simulation was reset, or put back to an earlier state: the wheels stand where they did then, so no angle a
+		// board holds means anything any more, and its last command is from a time still to come. They start again.
+		Runtime->Reboot();
+		for (FRuntime::FBoard& Board : Runtime->Boards)
+		{
+			Board.bReleased = false; // (whatever loop was left on the wheel goes too)
+		}
+	}
+	double Step = Runtime->LastTime >= 0.0 ? T - Runtime->LastTime : static_cast<double>(DeltaTime);
 	Runtime->LastTime = T;
 	if (!(Step > 0.0))
 	{
@@ -446,6 +479,7 @@ void URammsMotorBoardsDriveMode::TickComponent(float DeltaTime, ELevelTick TickT
 		}
 		if (!bDrive)
 		{
+			Board.Emulator.FollowWheel(Board.Position, Board.Velocity);
 			continue;
 		}
 

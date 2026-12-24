@@ -1,6 +1,6 @@
 # Robot control outside Unreal, over RTPS
 
-**Status (2026-12-19): Milestone 1 (driving RAMMP Gen1 in RAMMS with the controller outside Unreal) works end to end on Windows: rammp-drive's `drive_node` drives the MuJoCo Gen1 over RTPS through its motor boards (`Scripts/rammp_gen1_mujoco/run_rammp_gen1_boards.sh`). Left of it: a gamepad run on Windows and Linux, and the espp additions merged into its main. Milestones 2 to 6 are planned.**
+**Status (2026-12-24): Milestone 1 (driving RAMMP Gen1 in RAMMS with the controller outside Unreal) works end to end on Windows: rammp-drive's `drive_node` drives the MuJoCo Gen1 over RTPS through its motor boards (`Scripts/rammp_gen1_mujoco/run_rammp_gen1_boards.sh`). Left of it: a gamepad run on Windows and Linux. Milestones 2 to 6 are planned.**
 
 The goal is to run the RAMMP chairs' driving, self-levelling and curb traversal as portable C++ that runs the same way:
 - on the robots (the MIB's ESP32, or the Jetson);
@@ -112,8 +112,9 @@ Two roles for RAMMS on the network:
      - RAMMS: `URammsMotorBoardsDriveMode` (`Source/Ramms/RammsMotorBoards.h`) on the Gen1 MuJoCo pawn, with
        rammp-drive's board emulator (the `ThirdParty/rammp-drive` submodule, header-only) and the drive axes' command
        and state endpoints in the base RTPS profile. Arming a board selects the `motor_boards` drive mode. Checked by
-       `run_rammp_gen1_boards.sh`: forward 1.7 m, a left turn in place, and `drive_node` killed mid-drive leaves the
-       wheels held under `FAULT(WATCHDOG)`. Its torque ceiling is the motor's own: the MuJoCo Gen1 needs about 50 N*m
+       `run_rammp_gen1_boards.sh`: forward 1.7 m, a left turn in place, `drive_node` killed mid-drive leaves the
+       wheels held under `FAULT(WATCHDOG)`, and neither another drive mode's use of the wheels nor a simulation reset
+       sends the chair back to where a board last held. Its torque ceiling is the motor's own: the MuJoCo Gen1 needs about 50 N*m
        to break into a turn in place, the real hub20 profile allows 34.
      - [rammp-drive](https://github.com/rammp-org/rammp-drive): `rammp_drive` (the MIB's drive logic on espp; wheel speeds match the
        MIB's `DifferentialDrive` to 2e-6 rad/s), `rammp_drive_rtps`, `pace_racer_sim`, and `drive_node`, `fake_boards`

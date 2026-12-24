@@ -40,6 +40,7 @@
   rtps <on|off>              start RTPS with the next PIE (RAMMS Robot RTPS > Start RTPS, for this editor session only):
                              the robot's interface then takes its motor boards' commands (rammp/mib/motor_command/drive_*)
   boards                     the active drive mode, each motor board's state and its wheel's rate
+  mode <mode id>             select that drive mode, as the mode button does (it steps through them)
   expect_mode <mode id>      the drive mode selector's active mode is that one (motor_boards, differential, ...)
   hold_stick <forward> [turn] [crossing] [back_in PHASE]
                              hold the rider's stick there every frame (source Script: whichever drive mode has
@@ -357,10 +358,15 @@ else:
             + " (expect within %s deg, %s cm) -> %s" % (op[1], op[2], "FAIL" if bad else "ok"))
         if bad:
             raise RuntimeError("not back where they were: %s" % ", ".join(bad))
-    elif op[0] in ("boards", "expect_mode"):
+    elif op[0] in ("boards", "mode", "expect_mode"):
         selector = pawn.get_component_by_class(unreal.RammsDriveModeSelector)
         mode = str(selector.get_active_mode_id()) if selector else "(no selector)"
-        if op[0] == "expect_mode":
+        if op[0] == "mode":
+            ok = selector is not None and selector.set_active_mode(op[1])
+            log("drive mode %s -> %s: %s" % (mode, op[1], ok))
+            if not ok:
+                raise RuntimeError("the selector refused drive mode %s" % op[1])
+        elif op[0] == "expect_mode":
             log("drive mode %s (expect %s) -> %s" % (mode, op[1], "ok" if mode == op[1] else "FAIL"))
             if mode != op[1]:
                 raise RuntimeError("drive mode %s, not %s" % (mode, op[1]))

@@ -67,7 +67,8 @@ struct RAMMS_API FRammsMotorBoard
  * the active mode. A board asked to arm (requested_state ARMED, after anything else) selects it, as the MIB taking
  * the chair; selecting another mode by hand takes the wheels back, until the boards are next asked to arm. While
  * another mode has the wheels the boards still answer (their state machines run, their states report the wheels as
- * they are) but drive nothing. The boards run on the robot's simulated clock: a paused simulation trips no watchdog.
+ * they are) but drive nothing; given the wheels back, a board that holds holds them where they are then. The boards run
+ * on the robot's simulated clock: a paused simulation trips no watchdog, and a reset one starts them again.
  *
  * The RTPS side is the robot's interface (URammsRobotRtpsWorldSubsystem's base profile): URammsMotorCommandBinding
  * and URammsMotorStateBinding per board, which find this component on the robot. Without RTPS's native library the

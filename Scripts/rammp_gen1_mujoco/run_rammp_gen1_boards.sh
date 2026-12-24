@@ -1,7 +1,9 @@
 #!/bin/bash
 # PIE check of the RAMMP Gen1 MuJoCo pawn's motor boards (URammsMotorBoardsDriveMode) driven over RTPS by rammp-drive's
 # drive_node, with hmi_stub as the HMI: arming the boards selects their drive mode, the chair drives forward and turns
-# left in place, and drive_node stopping mid-drive leaves the boards in FAULT(WATCHDOG) holding the wheels. Needs a
+# left in place, and drive_node stopping mid-drive leaves the boards in FAULT(WATCHDOG) holding the wheels. The wheels
+# taken back by hand, driven off and given to the boards again are held where they are then, and a simulation reset
+# starts the boards afresh: neither sends the chair back to where a board last held. Needs a
 # running editor (Scripts/editor_remote_exec.py) and rammp-drive built: RAMMP_DRIVE_BIN is its build's apps folder (with
 # drive_node/ and hmi_stub/ in it), or a folder holding both executables. Domain 46, RAMMS's. PYTHON overrides the
 # interpreter. Exit status: nonzero if any check failed (PIE is still ended).
@@ -62,6 +64,27 @@ op mark
 sleep 2
 op expect_moved x -5 5
 wait "$STUB"
+
+echo "--- the wheels taken back by hand and driven off, then given to the boards again: held where they are now"
+op mode differential
+op hold_stick -0.5
+sleep 3
+op release_stick
+sleep 2
+op boards
+op mark
+op mode motor_boards
+sleep 3
+op expect_moved x -5 5
+op boards
+
+echo "--- the simulation reset: the boards start again, and the chair stands where it starts"
+op trigger sim.reset
+sleep 1
+op mark
+sleep 3
+op expect_moved x -5 5
+op boards
 
 echo "--- drive_node's last lines"
 tail -n 8 "$LOG"
