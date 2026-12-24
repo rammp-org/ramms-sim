@@ -19,6 +19,7 @@ Robot software can run against it unchanged: the simulator publishes over RTPS w
 - [Scripting and remote control](remote_and_scripting.md): Python in the editor, the ramms-tools command-line tools, robot software over RTPS, Pixel Streaming and the MCP server.
 - [World generation](world_generation.md): presets, seeds, the ground-truth manifest and the example levels.
 - [Pixel Streaming](PIXEL_STREAMING.md): viewing and driving the simulator from a browser.
+- [Several headless instances](parallel_headless.md): a walkthrough for running N packaged instances side by side without windows, each stepped by its own client, for training and data collection.
 
 ## Plans and design records
 

@@ -234,6 +234,7 @@ The guides, plans and design records in [`doc/`](doc) are also published, with s
 | [Scripting and remote control](doc/remote_and_scripting.md) | Python Remote Execution, recording runs for video, ramms-tools over the Remote Control API, robot software over RTPS, Pixel Streaming, the MCP server and RAMMS toolset |
 | [World generation](doc/world_generation.md) | Presets, seeds, the manifest and the example levels |
 | [Pixel Streaming](doc/PIXEL_STREAMING.md) | Launch flags per platform, architecture, troubleshooting, multiple viewers, and how RammpUI streams instead |
+| [Several headless instances](doc/parallel_headless.md) | A walkthrough: package, start N instances side by side without windows, check, drive and stop them; ports, settings, how many fit, the Jetson, troubleshooting |
 
 Plans and open work in [`doc/`](doc): [open work](doc/open_work.md) (the work
 planned or left open, in one list), [MuJoCo simulation](doc/mujoco_sim_roadmap.md) and
@@ -282,14 +283,11 @@ and CLIs that drive the sim from outside the editor
 
 The main open work; [Open work](doc/open_work.md) has the full list:
 
-- **MuJoCo in packaged builds**: a packaged MuJoCo scene with meshes does not
-  compile yet ([#56](https://github.com/rammp-org/ramms-sim/issues/56)), which
-  blocks headless runs of URLab maps.
 - **Parallel headless simulation** on SLURM GPU clusters for policy training
   and dataset collection. Linux builds (x86_64 and ARM64) cross-compile from
-  Windows and launch headless with `Scripts/run_headless.sh`. Next: a packaged
-  instance verified end to end, several instances per node, SLURM templates
-  and dataset collection, and watching cluster instances live over Pixel
+  Windows, and packages run headless, several side by side on one machine
+  ([walkthrough](doc/parallel_headless.md)). Next: SLURM templates and dataset
+  collection, and watching cluster instances live over Pixel
   Streaming ([plan](doc/PARALLEL_SIM_PLAN.md)).
 - **Episodes in generated worlds**: an episode driver with domain
   randomisation over RammsWorldGen scenes, which already export to MuJoCo
