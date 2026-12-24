@@ -105,7 +105,7 @@ class Sim:
                 if self.front_goal is None:
                     self.front_integ[s] = self.d.ctrl[self.act["front_omni_" + s]] = 0.0
                     continue
-                e = self.front_goal[s] - self.d.actuator_velocity[self.act["front_omni_" + s]]
+                e = self.front_goal[s] - B.wheel_speed(self.m, self.d, "front_omni_" + s)
                 self.front_integ[s] = max(-1.0, min(1.0, self.front_integ[s] + e * dt))
                 tq = P["front_omni_drive"]["torque"]
                 self.d.ctrl[self.act["front_omni_" + s]] = max(-tq, min(tq, 3.0 * e + 10.0 * self.front_integ[s]))

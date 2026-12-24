@@ -16,20 +16,20 @@ all robots together. Real time for one robot is 500.
 | One robot, MuJoCo on one core | 7,300 |
 | One robot, MuJoCo Warp on the GPU | 480 (3.11), 640 (4.1) |
 | 8 headless RAMMS instances | 9,900 |
-| MuJoCo on all 48 threads | 216,000 |
-| 8,192 robots, MuJoCo Warp | 245,000 (3.11), 439,000 (4.1) |
+| MuJoCo on all 48 threads | 219,000 |
+| 8,192 robots, MuJoCo Warp | 242,000 (3.11), 439,000 (4.1) |
 
 So the GPU is for many robots at once, never for the one in the editor. With this robot it is no faster than the
 processor. With the [training model](../mujoco/training/README.md) of it, it is:
 
 | | Degrees of freedom | 8,192 robots on the GPU | MuJoCo on all 48 threads |
 | --- | --- | --- | --- |
-| RAMMP Gen1 as RAMMS has it | 170 | 245,000 | 220,000 |
-| Training model, for the arm | 40 | 2,129,000 | 423,000 |
-| Training model, for driving and curbs (arm stowed) | 25 | 3,589,000 | 973,000 |
+| RAMMP Gen1 as RAMMS has it | 170 | 242,000 | 219,000 |
+| Training model, for the arm | 40 | 1,964,000 | 395,000 |
+| Training model, for driving and curbs (arm stowed) | 25 | 3,286,000 | 844,000 |
 
-All with MuJoCo 3.11; 4.1 is about twice as fast again (4.0 and 6.7 million on the GPU). At 3.6 million steps a second,
-all 8,192 chairs climb a curb, 27 s each, in 31 s.
+All with MuJoCo 3.11; 4.1 is about twice as fast again. These are for chairs driving about; climbing curbs and
+running a policy cost more.
 
 ## Decisions
 
@@ -51,7 +51,8 @@ Taken on 2026-12-24.
 2. **A training model of RAMMP Gen1.** Done, in [`mujoco/training`](../mujoco/training/README.md). `Scripts/headless/export_scene.py` saves any RAMMS
    map's scene as one model file, and `training_model.py` makes the training model of it: each omni wheel is a sphere,
    on a ball joint its motor turns about the axle, instead of 24 to 36 rollers. It drives, climbs and descends curbs of
-   8 and 15 cm and picks up a box and a can as the full model does, on MuJoCo and on MuJoCo Warp (`compare.py`).
+   8 and 15 cm, stops where the full model does at gaps, ledges and steps, and picks up a box and a can as it does, on
+   MuJoCo and on MuJoCo Warp (`compare.py`).
 3. **Thousands of robots in one process.** Resets, randomisation, and RAMMS's torque limits, brakes and drive profiles
    applied to every robot, set up as mjlab tasks: reaching for and grasping an object with the arm, and climbing a curb.
    *Done when* a first policy for each trains on the PC.

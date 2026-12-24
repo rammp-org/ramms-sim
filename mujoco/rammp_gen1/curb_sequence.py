@@ -470,7 +470,7 @@ class Crossing:
                 if self.front["speed"] is None:  # freewheeling
                     self.front["i"][s] = d.ctrl[self.A["front_omni_" + s]] = 0.0
                     continue
-                e = self.front["speed"] - d.actuator_velocity[self.A["front_omni_" + s]]
+                e = self.front["speed"] - B.wheel_speed(m, d, "front_omni_" + s)
                 self.front["i"][s] = max(-1.0, min(1.0, self.front["i"][s] + e * dt))
                 d.ctrl[self.A["front_omni_" + s]] = max(-tq, min(tq, 3.0 * e + 10.0 * self.front["i"][s]))
         self.advance(m, d)

@@ -44,7 +44,7 @@ The builder and the checks need `mujoco` and `numpy`; `--clip` also needs `image
   - front: 2 × 12 rollers;
   - rear: 2 × 18 rollers, with treads 2.5 cm outboard of the physics asset's hulls.
 
-  Each roller's profile follows the wheel's circle, so the wheel rolls round. In `rammp_gen1_powered_front` the front hubs have torque motors (positive forward); otherwise they turn freely.
+  Each roller's profile follows the wheel's circle, so the wheel rolls round. The rollers have 16 sides and do not: the robot does not coast sideways, and turns a quarter short ([Open work](../../doc/open_work.md)). In `rammp_gen1_powered_front` the front hubs have torque motors (positive forward); otherwise they turn freely.
 
 The lift joints are driven directly by position actuators; the rear one sits at the suspension arm. The linear actuators and their links are light bodies that follow those joints through loop closures, the physics asset's user constraints, so the meshes move as the robot moves. Apart from the rear chain, they carry no load. The robot's geoms collide only with the world.
 

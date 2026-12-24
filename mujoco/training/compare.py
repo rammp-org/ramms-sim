@@ -2,7 +2,7 @@
 """Does the training model behave as the full one? RAMMP Gen1 driven, taken over curbs and made to pick things up, both
 ways.
 
-    python mujoco/training/compare.py [--warp] [--only drive|curb|grasp] [--csv out.csv]
+    python mujoco/training/compare.py [--warp] [--only built|drive|edges|curb|grasp] [--csv out.csv]
 
 Everything runs in MuJoCo on the processor; --warp adds the training model stepped by MuJoCo Warp, on the GPU if there
 is one, with the same controllers, which read its state back at every step. Prints each measurement side by side, and PASS
@@ -97,6 +97,64 @@ def drive(prepare, advance):
     return out
 
 
+def built(prepare, advance):
+    """What the model is, before anything moves: its weight, where it is, and the room its drive wheels take."""
+    s = check_rammp_gen1.Sim(SCENE, on_the_floor(prepare), advance)
+    m, d = s.m, s.d
+    root = m.body("chassis").id
+    out = {"weight, kg": float(m.body_subtreemass[root])}
+    out.update({"centre of mass %s, cm" % a: float(d.subtree_com[root][i] * 100) for i, a in enumerate("xyz")})
+    sides = []
+    for w in ("drive_wheel_l", "drive_wheel_r"):
+        for g in s.wheel_geoms[w]:
+            if m.geom_contype[g]:
+                sides += [d.geom_xpos[g][1] + side * reach(m, g, d.geom_xmat[g].reshape(3, 3).T[:, 1]) for side in (-1, 1)]
+    out["width over the drive wheels, cm"] = float(max(sides) - min(sides)) * 100
+    return out
+
+
+def reach(m, g, axis):
+    """How far geom g goes from its middle along axis, given in its own frame."""
+    size, kind = m.geom_size[g], m.geom_type[g]
+    if kind == mujoco.mjtGeom.mjGEOM_ELLIPSOID:
+        return float(np.linalg.norm(size * axis))
+    round_, straight = size[0], size[1] * abs(axis[2])
+    return float(straight + (round_ if kind == mujoco.mjtGeom.mjGEOM_CAPSULE else round_ * math.hypot(axis[0], axis[1])))
+
+
+def edges(prepare, advance):
+    """Where a wheel's width counts: a gap 7 cm wider than the chair, the edge of a 15 cm platform with the left drive
+    wheel 1.6 cm past it, and a 5 cm step met at 55 degrees, which the chair does not climb."""
+    def box(spec, name, pos, size, quat=(1, 0, 0, 0)):
+        spec.worldbody.add_geom(name=name, type=mujoco.mjtGeom.mjGEOM_BOX, pos=pos, size=size, quat=quat, contype=1, conaffinity=1)
+
+    def gap(spec):
+        for y in (-1, 1):
+            box(spec, "wall%d" % y, [1.0, y * (0.375 + 0.1), 0.5], [0.3, 0.1, 0.5])
+
+    def ledge(spec):
+        box(spec, "platform", [2.0, 0.25 - 2.0, 0.075], [6.0, 2.0, 0.075])
+        b = spec.body("chassis")
+        b.pos = np.array(b.pos) + [0, 0, 0.15]
+
+    def step(spec):
+        a = math.radians(55)
+        box(spec, "step", [1.0 + 2 * math.cos(a), 2 * math.sin(a), 0.025], [2.0, 6.0, 0.025], [math.cos(a / 2), 0, 0, math.sin(a / 2)])
+    out = {}
+    for name, place, seconds in (("a 75 cm gap", gap, 6.0), ("along a ledge", ledge, 3.0), ("a step at 55 deg", step, 4.0)):
+        def scene(spec, place=place):
+            on_the_floor(prepare)(spec)
+            place(spec)
+        s = check_rammp_gen1.Sim(SCENE, scene, advance)
+        s.run(seconds=1.0)
+        p0 = s.body("chassis")
+        s.run(seconds=seconds, wheels=(3, 3))
+        out[name + ": driven, m"] = float(np.linalg.norm((s.body("chassis") - p0)[:2]))
+        if place is not gap:
+            out[name + ": roll, deg"] = s.pitch_roll_yaw()[1]
+    return out
+
+
 def curb(prepare, advance, direction, height):
     """One rolling crossing from the outdoor stance (curb_sequence.py --sequence blended), with its measurements."""
     cx = curb_sequence.Crossing("powered_front", direction, height, 0.03, OUTDOOR, prepare, advance)
@@ -133,7 +191,7 @@ def table(prepare, shape):
     return f
 
 
-def reach(m, d, target, q):
+def arm_to(m, d, target, q):
     """The arm's joint angles that put the gripper's pinch point at target, pointing straight down, from q."""
     site, joints = m.site("arm_2f85_pinch").id, [m.joint("arm_joint_%d" % (i + 1)) for i in range(7)]
     qa, va = [j.qposadr[0] for j in joints], [j.dofadr[0] for j in joints]
@@ -170,8 +228,8 @@ def grasp(prepare, advance, shape):
     plan = mujoco.MjData(m)
     plan.qpos[:] = d.qpos
     at = np.array([SPOT[0], SPOT[1], TABLE_Z + 0.045])
-    over = reach(m, plan, at + [0, 0, 0.15], OVER)
-    on = reach(m, plan, at, over)
+    over = arm_to(m, plan, at + [0, 0, 0.15], OVER)
+    on = arm_to(m, plan, at, over)
     stowed = np.array(m.numeric("arm_stow").data)
     arm, fingers = [m.actuator("arm_joint_%d" % (i + 1)).id for i in range(7)], m.actuator("arm_2f85_fingers_actuator").id
     site, obj = m.site("arm_2f85_pinch").id, m.body("object").id
@@ -202,21 +260,31 @@ def grasp(prepare, advance, shape):
 
 # How far the training model may be from the reference: what is measured, by the end of its name. The least stability margin
 # is one instant's: the full model's own is 5.8 cm on one machine and 8.8 on another.
-LIMITS = (("crossed", 0), ("held", 0), ("frame hits", 0), ("straight, m", 0.03), ("back, m", 0.03), ("arc, m", 0.05), (", m", 0.08), ("straight, deg", 3), ("back, deg", 3),
+LIMITS = (("weight, kg", 0.01), ("centre of mass x, cm", 0.2), ("centre of mass y, cm", 0.2), ("centre of mass z, cm", 0.2),
+          ("drive wheels, cm", 1.5), (": driven, m", 0.25), (": roll, deg", 2.0),
+          ("crossed", 0), ("held", 0), ("frame hits", 0), ("straight, m", 0.03), ("back, m", 0.03), ("arc, m", 0.05), (", m", 0.08), ("straight, deg", 3), ("back, deg", 3),
           ("stopped, s", 1.0), ("pitch, deg", 0.5), ("margin, cm", 3.5), ("clearance, cm", 0.5), ("slip in 5 s, mm", 3.0), ("turn in 5 s, deg", 2.0), ("gripper, mm", 5.0), (", deg", 12))
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--warp", action="store_true", help="also step the training model with MuJoCo Warp")
-    ap.add_argument("--only", choices=("drive", "curb", "grasp"))
+    ap.add_argument("--only", choices=("built", "drive", "edges", "curb", "grasp"))
     ap.add_argument("--csv", help="write the table to this file")
     args = ap.parse_args()
+    if args.warp:
+        Warp()                                      # not after minutes of the rest, if it is not installed
+    if args.csv:
+        open(args.csv, "w").close()
     stowed = lambda spec: training_model(spec, "stowed")  # noqa: E731
     step = mujoco.mj_step
     tests = []
+    if args.only in (None, "built"):
+        tests.append(("the model", built, (), "full", stowed))
     if args.only in (None, "drive"):
         tests.append(("driving", drive, (), "round", stowed))
+    if args.only in (None, "edges"):
+        tests.append(("gaps, ledges and steps", edges, (), "round", stowed))
     if args.only in (None, "curb"):
         tests += [("curb %s, %.0f cm" % (way, h * 100), curb, (way, h), "full", stowed) for way, h in CURBS]
     if args.only in (None, "grasp"):
@@ -231,9 +299,11 @@ def main():
         for k in dict.fromkeys(k for g in got.values() for k in g):
             limit = next((v for end, v in LIMITS if k.endswith(end)), 0)
             bad = [c for c in ("training", "warp") if c in got and not abs(got[c].get(k, math.nan) - got[against].get(k, math.nan)) <= limit]
+            if k in ("crossed", "held"):            # both failing alike is no agreement
+                bad = [c for c in got if got[c][k] != 1.0]
             fails += len(bad)
             cells = ["%9.2f" % got[c][k] if c in got and k in got[c] else "%9s" % "" for c in ("full", "round", "training", "warp")]
-            print("   %-34s %s  %s" % (k, " ".join(cells), "FAIL (within %g)" % limit if bad else "PASS"), flush=True)
+            print("   %-34s %s  %s" % (k, " ".join(cells), "FAIL (%s; within %g)" % (", ".join(bad), limit) if bad else "PASS"), flush=True)
             rows.append([title, k] + [got[c].get(k) if c in got else None for c in ("full", "round", "training", "warp")] + [limit, not bad])
     if args.csv:
         with open(args.csv, "w", newline="", encoding="utf-8") as fh:
