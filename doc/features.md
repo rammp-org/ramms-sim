@@ -80,7 +80,9 @@ linkage controller then commands motors by id. The same controllers run on:
   `BP_RammpGen1_Mujoco`), with MJCF import, 40+ sensors and record/replay.
 - **Newton** (experimental): URLab's MuJoCo data model stepped by an
   out-of-process [Newton](https://github.com/newton-physics/newton) worker on
-  NVIDIA Warp (`BP_Kinova_Gen3_Newton`).
+  NVIDIA Warp, for loose objects and a plain URLab arm. A robot with brakes,
+  stops or torque limits stays on MuJoCo, because Newton would not see them
+  ([how it decides](https://github.com/rammp-org/ramms-newton-physics#readme)).
 
 <p align="center"><img src="images/newton_gen3_unreal.gif" width="420" alt="A Kinova Gen3 stepped by the Newton worker inside Unreal"></p>
 

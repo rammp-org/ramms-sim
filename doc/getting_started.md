@@ -489,7 +489,7 @@ ramms-sim/
 ├── Config/                    Project configuration (.ini files)
 ├── Content/                   Blueprints, materials, meshes, levels
 │   ├── BP_RammpGen1GameMode     The default game mode (next to BP_RammpGen1MujocoGameMode, BP_Gen3_GameMode, BP_Gen3_Mujoco_GameMode)
-│   ├── Blueprints/              Props and helpers (articulated furniture, Newton test bodies)
+│   ├── Blueprints/              Props and helpers (articulated furniture)
 │   ├── Maps/                    Test and demo levels (Map_Demo, Map_ArmTest, Map_RampTest, ...)
 │   │   ├── Curb/                Curb-crossing maps (ARammsRobotGameMode, the robot picker)
 │   │   └── Gen/                 Generated example worlds (Map_Gen_Downtown, _Park, _Office, ...)

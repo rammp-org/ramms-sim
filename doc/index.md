@@ -24,6 +24,7 @@ Robot software can run against it unchanged: the simulator publishes over RTPS w
 ## Plans and design records
 
 - [Open work](open_work.md): the work planned or left open, in one list, with where each item's detail is. The plans with most still to do are [MuJoCo simulation](mujoco_sim_roadmap.md) and [Parallel simulation](PARALLEL_SIM_PLAN.md).
+- [Batched training](batched_training_plan.md): thousands of chairs and arms on one GPU with MuJoCo Warp, first for arm manipulation and curb climbing.
 - [Robot control over RTPS](robot_control_plan.md): the chairs' driving, self-levelling and curb traversal as portable C++ on espp, brought up against RAMMS over RTPS before the robots (Milestone 1, driving Gen1 through its motor boards, works).
 - The design records describe built work: how and why it was designed, what landed, and what was left open (the Chaos backend still has phases to go):
   - [Robot base component](base_component_controls.md)

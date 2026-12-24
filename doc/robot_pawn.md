@@ -53,7 +53,7 @@ player's robot. A pawn spawned at player login would never be simulated, so the 
 
 | Game mode | Pawn | Controller | Maps |
 |---|---|---|---|
-| `BP_RammpGen1GameMode` (the project default, `GlobalDefaultGameMode` in `Config/DefaultEngine.ini`) | `BP_RammpGen1_Ramms` | `ARammsPlayerController` | `Map_Demo`, `Map_RampTest`, `Map_CrowdTest`, `Map_Dojo`, the generated `Map_Gen_*` levels, and every map without an override (`Map_BaseTest`, `Map_CurbTest`, `Map_StairTest`, `Map_DoorTest`, `Map_NewtonTest`) |
+| `BP_RammpGen1GameMode` (the project default, `GlobalDefaultGameMode` in `Config/DefaultEngine.ini`) | `BP_RammpGen1_Ramms` | `ARammsPlayerController` | `Map_Demo`, `Map_RampTest`, `Map_CrowdTest`, `Map_Dojo`, the generated `Map_Gen_*` levels, and every map without an override (`Map_BaseTest`, `Map_CurbTest`, `Map_StairTest`, `Map_DoorTest`) |
 | `BP_RammpGen1MujocoGameMode` (a plain game mode: URLab's hotkeys and simulate widget stay on) | `BP_RammpGen1_Mujoco` | `ARammsPlayerController` | `Map_RammpTest_URL` |
 | `BP_Gen3_GameMode`; `BP_Gen3_Mujoco_GameMode` (plain, as above) | `BP_Kinova_Gen3_Pawn`, placed in the map; `BP_Gen3_Mujoco` | the engine's default | `Map_ArmTest`, `Map_GraspTest`; `Map_GraspTestURL` |
 | `BP_RammpGen1PoweredFrontGameMode` (child of `ARammsMujocoTestGameMode`) | `BP_RammpGen1PoweredFront_Ramms` | `APlayerController` | `Map_RammpGen1Curb_URL` |

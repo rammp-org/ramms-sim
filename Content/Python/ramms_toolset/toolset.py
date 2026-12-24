@@ -235,20 +235,19 @@ class RammsToolset(unreal.ToolsetDefinition):
     def physics_status(robot: str) -> str:
         """Report which physics backend a robot drives, plus every motor's state.
 
-        Covers the shared robot base (Chaos or MuJoCo) and, when the Newton
-        component is present, the Newton bridge: whether its runtime library
-        loaded and what its own summary says. The per-motor value and velocity
-        are the readback the backends agree on, so they are the right thing to
-        compare when checking one backend against another.
+        Covers the shared robot base (Chaos or MuJoCo). The per-motor value and
+        velocity are the readback the backends agree on, so they are the right
+        thing to compare when checking one backend against another. Whether
+        Newton steps the scene in MuJoCo's place is newton_status's to say.
 
         Args:
             robot: Partial actor name. Pass "" for the only robot present.
 
         Returns:
-            JSON with the robot base, its motors, and any Newton backend status.
+            JSON with the robot base and its motors.
         """
         actor = H.find_robot(robot)
-        payload = {"robot": actor.get_name(), "robot_base": None, "newton": None}
+        payload = {"robot": actor.get_name(), "robot_base": None}
 
         base = H.component_named(actor, "RammsRobotBaseComponent")
         if base is not None:
@@ -271,21 +270,6 @@ class RammsToolset(unreal.ToolsetDefinition):
                 "motors": motors,
             }
 
-        newton = H.component_named(actor, "RammsNewtonPhysicsComponent")
-        if newton is None:
-            newton = H.component_named(actor, "RammsNewtonArticulatedRobotComponent")
-        if newton is not None and hasattr(newton, "get_backend_status"):
-            st = newton.get_backend_status()
-            payload["newton"] = {
-                "component": newton.get_name(),
-                "mode": H.enum_name(st.get_editor_property("mode")),
-                "runtime_ready": bool(st.get_editor_property("runtime_ready")),
-                "runtime_library_loaded": bool(st.get_editor_property("runtime_library_loaded")),
-                "source_checkout_detected": bool(st.get_editor_property("source_checkout_detected")),
-                "headers_detected": bool(st.get_editor_property("headers_detected")),
-                "runtime_library_path": str(st.get_editor_property("runtime_library_path")),
-                "summary": str(st.get_editor_property("summary")),
-            }
         return H.dumps(payload)
 
     @toolset_registry.tool_call
@@ -314,7 +298,7 @@ class RammsToolset(unreal.ToolsetDefinition):
         caps = sub.probe_availability(bool(force_reprobe))
         payload = {"probing": bool(sub.is_probing())}
         for name in ("probed", "available", "newton_version", "python_version",
-                     "cuda_available", "error", "solvers"):
+                     "cuda_available", "cuda_device_name", "cuda_error", "error", "solvers"):
             try:
                 value = caps.get_editor_property(name)
                 payload[name] = [str(v) for v in value] if hasattr(value, "__iter__") and not isinstance(value, str) else value
@@ -341,7 +325,8 @@ class RammsToolset(unreal.ToolsetDefinition):
 
         The solver binds to URLab's physics engine and takes over stepping by
         installing a custom step handler, so "is it stepping" is the question
-        that matters; the status text carries the reason when it is not.
+        that matters; the status text carries the reason when it is not. A
+        robot with brakes, stops or torque limits is left to MuJoCo.
 
         Args:
             robot: Partial actor name. Pass "" for the only robot present, or
