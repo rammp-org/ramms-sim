@@ -101,6 +101,12 @@ PARAMS = {
     "translator": {"kp": 30000.0, "kv": 2000.0, "force": 1500.0, "speed_cm_s": 13.0},  # N/m, N*s/m, N; 80 cm in 6 s
     # N*m; 9 rad/s ~ 6 km/h; the geared motor's inertia at the wheel, kg*m^2 (with less, a wheel that slips spins up at once)
     "drive": {"torque": 60.0, "max_speed_rad_s": 9.0, "armature": 0.1},
+    # The omni wheels' rollers: their rolling friction as a share of their load, and the radius of the patch one stands on.
+    # With the damping of the rollers' own joints, the robot coasts sideways as if on 5.5% of its weight.
+    "omni_roller_drag": 0.03, "omni_roller_patch": 0.003,
+    # How much stiffer the contacts' friction is than their normal force. MuJoCo's friction gives way a little at any load,
+    # the more the smaller it is: at 10 the rollers' drag let the robot creep 2 cm/s down a 2% cross slope, at 100 2 mm/s.
+    "impratio": 100,
     "front_omni_drive": {"torque": 15.0, "max_speed_rad_s": 22.0},                     # the powered-front variant
     # The arm stowed (rammp_seat_arm.ARM_STOW, the Gen3's Retract position): folded upright over its base beside the rider
     # and behind the front omni wheels.
@@ -247,6 +253,14 @@ def roller_mesh(radius, axis_radius, half_length, rings=9, segments=16):
             a, b = ring[end][j], ring[end][(j + 1) % segments]
             tris.append((ctr, b, a) if sign < 0 else (ctr, a, b))
     return tris
+
+
+def roller_ellipsoid(radius, axis_radius):
+    """The barrel's collision shape: the ellipsoid as thick as it whose outline bends with the wheel's circle. A mesh of
+    the barrel has flat sides and rolls like it (16 of them stopped the robot within 17 cm when it was pushed sideways
+    at 0.5 m/s). It is within 0.1 mm of the barrel over the barrel's length, and past its ends inside the wheel's circle."""
+    r = radius - axis_radius
+    return [math.sqrt(radius * r), r, r]
 
 
 class Model:
@@ -397,6 +411,8 @@ def omni_wheel(model, name, parent, P, ind, powered):
          '%s  <inertial pos="0 0 0" mass="%s" diaginertia="%s %s %s"/>' % (pad, f(hub), f(i_across), f(i_axle), f(i_across))]
     L += [pad + "  " + g for g in model.visuals(name)]
     mesh = "omni_%s_roller" % roller_kind(name)
+    size = roller_ellipsoid(o["radius"], d)
+    friction = (1, 2 / 3 * P["omni_roller_patch"], P["omni_roller_drag"] * size[1])
     for row, (dy, phase) in enumerate(o["rows"]):
         for k in range(o["n"]):
             phi = phase + 2 * math.pi * k / o["n"]           # 0 at the bottom, positive towards +X
@@ -404,7 +420,7 @@ def omni_wheel(model, name, parent, P, ind, powered):
             rn = "%s_roller%d_%02d" % (name, row, k)
             L += ['%s  <body name="%s" pos="%s" axisangle="0 1 0 %s">' % (pad, rn, fv(c), f(-phi)),
                   '%s    <joint name="%s" type="hinge" axis="1 0 0" damping="0.0005" armature="0.00001"/>' % (pad, rn),
-                  '%s    <geom name="%s" class="roller" mesh="%s" mass="%s"/>' % (pad, rn, mesh, f(P["mass"]["omni_roller"])),
+                  '%s    <geom name="%s" class="roller" size="%s" friction="%s" mass="%s"/>' % (pad, rn, fv(size), fv(friction), f(P["mass"]["omni_roller"])),
                   '%s    <geom class="visual" mesh="%s" rgba="0.26 0.26 0.26 1"/>' % (pad, mesh),
                   '%s  </body>' % pad]
     L.append('%s</body>' % pad)
@@ -420,12 +436,12 @@ def build(m, P, powered_front):
          '       ../gen3_2f85/gen3_2f85_fixed.xml); edit the generator, not this file. Masses, joint ranges and actuator',
          '       limits are PLACEHOLDERS (see PARAMS). -->',
          '  <compiler angle="radian" autolimits="true"/>',
-         '  <option timestep="0.002" integrator="implicitfast" cone="elliptic" impratio="10"/>',
+         '  <option timestep="0.002" integrator="implicitfast" cone="elliptic" impratio="%s"/>' % f(P["impratio"]),
          '  <default>',
          '    <geom friction="1 0.005 0.0001" solref="0.01 1"/>',
          '    <default class="visual"><geom type="mesh" contype="0" conaffinity="0" group="2" mass="0"/></default>',
          '    <default class="collision"><geom contype="2" conaffinity="1" group="3" rgba="0.5 0.5 0.55 0.5"/></default>',
-         '    <default class="roller"><geom type="mesh" contype="2" conaffinity="1" group="3" priority="1" solref="0.005 1" rgba="0.1 0.1 0.1 1"/></default>',
+         '    <default class="roller"><geom type="ellipsoid" contype="2" conaffinity="1" group="3" priority="1" condim="6" solref="0.005 1" rgba="0.1 0.1 0.1 1"/></default>',
          '    <default class="linkage"><joint damping="0.05" armature="0.001"/></default>',
          '  </default>',
          '  <custom>']

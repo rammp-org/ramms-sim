@@ -11,7 +11,7 @@ Step 3 of 3 (after import_rammp_gen1_mjcf.py and make_rammp_gen1_pawn.py). Write
                                                     on at the near face, descend off the far one)
 
 The level's URLab manager carries the scene options the omni wheels' rollers need: elliptic friction
-cones with impratio 10 (braked rollers creep on pyramidal cones), at the MJCF's 2 ms step. The floor
+cones with impratio 100, as the MJCF has it (below that, or on pyramidal cones, its rollers creep), at the MJCF's 2 ms step. The floor
 and the platforms are static, quick-converted boxes; the platform tops are flat and their faces square.
 
 Run inside the editor, with PIE stopped:
@@ -30,6 +30,7 @@ PLATFORMS = [("Curb15", 300.0, 0.0, 300.0, 300.0, 15.0), ("Curb8", 300.0, 400.0,
 FRICTION = (1.0, 0.005, 0.0001)   # MuJoCo's default sliding / torsional / rolling
 CURB_MATERIAL, CURB_COLOR = "/Game/Robots/RammpGen1/MI_RammpGen1Curb", (0.55, 0.30, 0.10)   # the platforms stand out from the floor
 TIMESTEP = 0.002
+IMPRATIO = 100.0    # the MJCF's
 
 EAL = unreal.EditorAssetLibrary
 AT = unreal.AssetToolsHelpers.get_asset_tools()
@@ -117,7 +118,7 @@ option = manager.get_editor_property("scene_option")   # an object, edited in pl
 option.modify()
 option.set_timestep(TIMESTEP)
 option.set_cone(unreal.MjCone.ELLIPTIC)
-option.set_impratio(10.0)
+option.set_impratio(IMPRATIO)
 if hasattr(unreal, "MjIntegrator") and hasattr(option, "set_integrator"):
     option.set_integrator(unreal.MjIntegrator.IMPLICITFAST)
 manager.modify()
@@ -148,7 +149,7 @@ check = ues.get_editor_world()
 managers = [a for a in ell.get_all_level_actors() if a.get_class().get_name() == "AMjManager"]
 opt = managers[0].get_editor_property("scene_option") if managers else None
 if len(managers) != 1 or check.get_world_settings().get_editor_property("default_game_type") != gm.generated_class() \
-        or opt.get_cone() != unreal.MjCone.ELLIPTIC or abs(opt.get_impratio() - 10.0) > 1e-9 or abs(opt.get_timestep() - TIMESTEP) > 1e-12:
+        or opt.get_cone() != unreal.MjCone.ELLIPTIC or abs(opt.get_impratio() - IMPRATIO) > 1e-9 or abs(opt.get_timestep() - TIMESTEP) > 1e-12:
     raise RuntimeError("%s did not read back as written" % MAP)
-print("[rammp_gen1_map] saved %s: %s; timestep %g, elliptic cones, impratio 10" % (
-    MAP, ", ".join("%s %.0f cm at x %.0f..%.0f" % (p[0], p[5], p[1], p[1] + p[3]) for p in PLATFORMS), TIMESTEP))
+print("[rammp_gen1_map] saved %s: %s; timestep %g, elliptic cones, impratio %g" % (
+    MAP, ", ".join("%s %.0f cm at x %.0f..%.0f" % (p[0], p[5], p[1], p[1] + p[3]) for p in PLATFORMS), TIMESTEP, IMPRATIO))

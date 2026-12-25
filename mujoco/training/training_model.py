@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""RAMMP Gen1 made light enough to train on: the same robot with 40 degrees of freedom instead of 170.
+"""RAMMP Gen1 made light enough to train on: the same robot with 42 degrees of freedom instead of 170.
 
     python mujoco/training/training_model.py SCENE.xml OUT_DIR [--arm moving|stowed]
 
@@ -12,16 +12,16 @@ export_scene.py writes it. What changes, everywhere else it is the model it was 
     drives and holds along the wheel, up to what friction allows, and rolls freely sideways. Its speed is its motor's
     (actuator_velocity, as old as mj_step leaves it) or build_rammp_gen1_mjcf.wheel_speed: a ball's qvel is in its own,
     turning frame.
-  - Free: fixed to its arm and frictionless, which is what a wheel that rolls every way does. Its two rows of rollers
-    touch the ground side by side and scrub when the robot turns, so it keeps that much torsional friction. (A powered
-    one turns freely about the vertical instead, and does not scrub.)
-  The rollers' own damping is lost: pushed sideways, the training model coasts further.
+  - Free: on its hub as before, with no more friction than it takes to push its rollers sideways: that turns the hub, and
+    drags within 15% of what they do up to walking speed. Its two rows of rollers touch the ground side by side and scrub
+    when the robot turns, so it keeps that much torsional friction. (A powered one turns freely sideways and about the
+    vertical: no drag, no scrub.)
 - A drive wheel is two thin discs, ellipsoids, one at each edge of its tread. MuJoCo Warp gives a cylinder on a box one
   contact, which jumps from side to side; the discs get one each, where MuJoCo puts the cylinder's.
 - The linkages that only follow (the elevators', the front arm's and the rear actuator's) are fixed where they are. The
   rear's working chain, with its damper, is kept.
 - Drawing-only geoms are gone, and convex pieces that are boxes are boxes.
-- With --arm stowed the arm is part of the seat, folded as it is for driving: 25 degrees of freedom are left.
+- With --arm stowed the arm is part of the seat, folded as it is for driving: 27 degrees of freedom are left.
 
 Compared with the full model by compare.py.
 """
@@ -139,6 +139,10 @@ def roller_wheel(spec, m, p, name):
     mass = float(m.body_subtreemass[i])
     axle = float(m.body_inertia[i].max() + sum(m.body_mass[j] * (m.body_pos[j][0] ** 2 + m.body_pos[j][2] ** 2) for j in ids))
     g0 = next(g for g in range(m.ngeom) if m.geom_bodyid[g] == ids[0] and (m.geom_contype[g] or m.geom_conaffinity[g]))
+    slide, twist, roll = m.geom_friction[g0]
+    # Pushed sideways, a roller drags by its rolling friction, and by its twist on the ground as it leans with the wheel. (The
+    # sum is close for the model as built. Its joint's damping, at speed another 1% of the load, is left out.)
+    drag = (roll + twist * math.sin(math.pi / len(rollers))) / m.geom_size[g0].min()
     for b in rollers:
         spec.delete(b)
     body.mass, body.ipos, body.iquat, body.inertia = mass, [0, 0, 0], [1, 0, 0, 0], [axle] * 3
@@ -152,8 +156,7 @@ def roller_wheel(spec, m, p, name):
         for a in motors:
             a.trntype, a.gear = mujoco.mjtTrn.mjTRN_JOINTINPARENT, [0, a.gear[0], 0, 0, 0, 0]
     else:
-        spec.delete(joint)
-        ball.condim, ball.friction = 4, [1e-4, float(m.geom_friction[g0][0]) * rows, 1e-4]
+        ball.condim, ball.friction = 4, [drag, slide * rows + twist, 1e-4]
         ball.priority = int(m.geom_priority.max()) + 1                 # its friction, whatever it stands on
 
 

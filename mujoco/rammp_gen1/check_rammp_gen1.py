@@ -15,6 +15,7 @@ import os
 import sys
 
 import mujoco
+import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -203,15 +204,15 @@ def check_scene(scene):
     check("drive wheels + drive forward, straight", dx > 0.4 and abs(yaw - yaw0) < 5, "%+.2f m, yaw %+.1f deg" % (dx, yaw - yaw0))
 
     # In place: about the drive axle's midpoint (the chassis origin is aft of it and circles in a correct turn). Loaded
-    # with the seat, rider and arm the drive wheels scrub a few centimetres sideways; a turn about the chassis origin
-    # would carry the midpoint about 25 cm.
+    # with the seat, rider and arm the drive wheels scrub some 10 cm sideways; a turn about the chassis origin
+    # would carry the midpoint about 80 cm.
     axle0 = (s.body("drive_wheel_l") + s.body("drive_wheel_r"))[:2] / 2
     s.run(seconds=2.0, wheels=(-2.0, 2.0))
     s.run(seconds=1.0, wheels=(0.0, 0.0))
     _, _, yaw2 = s.pitch_roll_yaw()
     dyaw = (yaw2 - yaw + 180) % 360 - 180
     drift = float(((s.body("drive_wheel_l") + s.body("drive_wheel_r"))[:2] / 2 - axle0) @ ((s.body("drive_wheel_l") + s.body("drive_wheel_r"))[:2] / 2 - axle0)) ** 0.5
-    check("left -, right + turns left in place", dyaw > 30 and drift < 0.12, "yaw %+.0f deg, drive axle midpoint moved %.1f cm" % (dyaw, drift * 100))
+    check("left -, right + turns left in place", dyaw > 30 and drift < 0.15, "yaw %+.0f deg, drive axle midpoint moved %.1f cm" % (dyaw, drift * 100))
 
     if "front_omni_l" in s.act:
         s.run(goals={"elevator_l": deg(-15), "elevator_r": deg(-15)})
@@ -224,6 +225,31 @@ def check_scene(scene):
         check("powered front omni wheels drive it on its omnis", dx > 0.5 and not on & {"drive_wheel_l", "drive_wheel_r"},
               "%+.2f m forward with the drive wheels up" % dx)
         s.run(goals={"elevator_l": 0.0, "elevator_r": 0.0})
+
+    # Given a push of 0.5 m/s to its left on its omni wheels alone, its rollers' drag stops it; flat sides on them would
+    # stop it sooner, and no drag would let it roll on for metres.
+    s.run(goals={"elevator_l": deg(-15), "elevator_r": deg(-15)})
+    p0, left = s.body("chassis"), s.d.body("chassis").xmat.reshape(3, 3)[:, 1].copy()
+    s.d.qvel[0:3] = 0.5 * left
+    s.run(seconds=3.0)
+    dy = float((s.body("chassis") - p0) @ left)
+    p1 = s.body("chassis")
+    s.run(seconds=3.0)
+    still = float(abs((s.body("chassis") - p1) @ left))
+    check("its rollers roll sideways, and stop", 0.2 < dy < 0.6 and still < 0.002, "%.2f m from a push at 0.5 m/s, then %.1f mm in 3 s" % (dy, still * 1000))
+
+    # The same on a slope across it: their drag holds the robot on a gentle one, and no more than that.
+    slid = []
+    for slope in (0.02, 0.08):
+        s.m.opt.gravity[:] = 9.81 * (math.sin(math.atan(slope)) * left - math.cos(math.atan(slope)) * np.array([0, 0, 1]))
+        s.run(seconds=1.0)
+        p1 = s.body("chassis")
+        s.run(seconds=2.0)
+        slid.append(float((s.body("chassis") - p1) @ left))
+    s.m.opt.gravity[:] = [0, 0, -9.81]
+    s.run(seconds=1.0)
+    check("its rollers hold it across a 2% slope, not an 8% one", abs(slid[0]) < 0.01 and slid[1] > 0.1, "%.1f mm and %.0f cm in 2 s" % (slid[0] * 1000, slid[1] * 100))
+    s.run(goals={"elevator_l": 0.0, "elevator_r": 0.0})
 
     check("linkages stay closed", gap[0] < 1.0, "largest loop-closure gap %.2f mm" % gap[0])
     return fails

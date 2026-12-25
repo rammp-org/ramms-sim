@@ -1,6 +1,6 @@
 # A RAMMP Gen1 to train on
 
-Training runs thousands of robots at once on the GPU ([the plan](../../doc/batched_training_plan.md)). RAMMS's own RAMMP Gen1 is heavy for that: 120 of its 170 degrees of freedom are the omni wheels' rollers. This folder makes a training model of any scene with that robot. For driving and curbs it is 14 times as fast as the full model, for the arm 8 times, and it does both the same way.
+Training runs thousands of robots at once on the GPU ([the plan](../../doc/batched_training_plan.md)). RAMMS's own RAMMP Gen1 is heavy for that: 120 of its 170 degrees of freedom are the omni wheels' rollers. This folder makes a training model of any scene with that robot. For driving and curbs it is 21 times as fast as the full model, for the arm 13 times, and it does both the same way.
 
 | File | What it does |
 |---|---|
@@ -27,7 +27,7 @@ They need `mujoco` 3.11 and `numpy`; `--warp` and `bench.py` also need `mujoco-w
 | | Full model | Training model |
 |---|---|---|
 | Omni wheel with a motor | 24 barrel rollers on a hub | a sphere on a ball joint, its motor turning it about the axle |
-| Omni wheel without | 24 or 36 rollers on a hub | a sphere fixed to its arm, without friction but for the scrub of its two rows when the robot turns |
+| Omni wheel without | 24 or 36 rollers on a hub | a sphere on the hub, with no more friction than pushing its rollers sideways takes, and the scrub of its two rows when the robot turns |
 | Drive wheel | cylinder | a thin disc at each edge of its tread (MuJoCo Warp gives a cylinder on a box one contact, the discs one each); 5 mm wider each side |
 | Linkages that only follow | bodies closed by constraints | part of what they hang on, as posed at the lifts' zero |
 | Pieces that are boxes | convex meshes, from RAMMS | boxes |
@@ -37,7 +37,7 @@ Everything else stays as it was, names and masses included, so a controller for 
 
 - **A powered omni wheel is a ball, so do not read its joint.** The joint's speed is in the ball's own turning frame, and the motor's `actuator_length`, its angle, jumps at half a turn. Its speed is the motor's `actuator_velocity`, or `wheel_speed` in `rammp_gen1/build_rammp_gen1_mjcf.py`, which works for both models.
 - **`--arm stowed` takes the arm out** (its joints, motors and `arm_stow`), as weight on the seat: for driving and curbs. The default, `--arm moving`, keeps it whole.
-- **It coasts further.** The rollers' damping is gone: pushed sideways at 0.5 m/s on its omni wheels alone, it goes 3.8 m in 8 s, where the full model with round rollers goes 1.5 m. A powered omni wheel does not scrub when the robot turns.
+- **It slips sideways more easily.** A powered omni wheel has neither its rollers' drag nor their scrub. Pushed sideways at 0.5 m/s on its omni wheels alone, the training model goes 0.71 m, the full one 0.24 m.
 - **A plane is the best floor.** On a box, MuJoCo Warp's contact normals for the discs are off by some 0.003 rad.
 
 `training_model.convert` turns a state of the full model into one of the training model. The named keyframes come across that way.
@@ -54,20 +54,20 @@ python mujoco/training/training_model.py Saved/train/grasp_full/scene.xml Saved/
 
 `compare.py --warp` on 2026-12-24 (MuJoCo and MuJoCo Warp 3.11.0, RTX 5090):
 
-| | Full model | with round rollers | Training model | on MuJoCo Warp |
-|---|---|---|---|---|
-| Wheels at ±2 rad/s for 2 s, left | 94° | 119° | 119° | 119° |
-| the same, right | −81° | −108° | −117° | −117° |
-| An arc, wheels at 1 and 3 rad/s | 50° | 62° | 60° | 60° |
-| Through a 75 cm gap in 6 s | 3.10 m | 3.10 m | 3.11 m | 3.11 m |
-| A drive wheel over a ledge: roll | −6.4° | −6.6° | −7.5° | −7.6° |
-| A 5 cm step met at 55°: how far in 4 s, not up it | 0.56 m | 0.78 m | 0.94 m | 0.94 m |
-| Up a 15 cm curb: from the edge to stopped | 18.2 s | 18.2 s | 18.1 s | 18.1 s |
-| worst pitch | 2.8° | 2.7° | 2.8° | 2.8° |
-| Down a 15 cm curb: from the edge to stopped | 17.4 s | 17.4 s | 17.3 s | 17.3 s |
-| least stability margin | 7.7 cm | 7.9 cm | 7.4 cm | 5.7 cm |
-| A 300 g box lifted and held: slip in 5 s | 2.3 mm | 2.4 mm | 2.3 mm | 1.8 mm |
+| | Full model | Training model | on MuJoCo Warp |
+|---|---|---|---|
+| Wheels at ±2 rad/s for 2 s, left | 110° | 106° | 106° |
+| the same, right | −100° | −102° | −102° |
+| An arc, wheels at 1 and 3 rad/s | 55° | 50° | 50° |
+| Pushed ahead at 0.5 m/s, on its omni wheels alone | 1.07 m | 1.44 m | 1.44 m |
+| Pushed sideways | 0.24 m | 0.71 m | 0.71 m |
+| Through a 75 cm gap in 6 s | 3.10 m | 3.11 m | 3.11 m |
+| A drive wheel over a 15 cm ledge: roll | −6.2° | −7.1° | −7.0° |
+| A 5 cm step met at 55°: how far in 4 s, not up it | 0.73 m | 0.89 m | 0.89 m |
+| Up a 15 cm curb: from the edge to stopped | 18.2 s | 18.1 s | 18.1 s |
+| worst pitch | 2.8° | 2.8° | 2.8° |
+| Down a 15 cm curb: from the edge to stopped | 17.4 s | 17.3 s | 17.3 s |
+| stability margin | 9.6 cm | 9.6 cm | 8.8 cm |
+| A 300 g box lifted and held: slip in 5 s | 0.5 mm | 0.6 mm | 0.6 mm |
 
-At the curbs every other measurement is within 0.2 s, 0.1° and 0.1 cm of clearance of the full model's. The least stability margin is one instant's and moves by itself: the full model's own, down an 8 cm curb, is 5.8 cm on one machine and 8.8 cm on another.
-
-The full model turns a quarter less than the others, and slides some 20 cm while it does. Its roller meshes have 16 sides and roll like it: pushed sideways at 0.5 m/s on its omni wheels alone, the robot stops within 17 cm. So driving is held against the full model with round rollers, an ellipsoid each. With them it turns 9° less to the right than the training model, by the rollers' damping.
+At the curbs every other measurement is within 0.1 s, 0.1° and 0.1 cm of the full model's. The stability margin is the least but for 2% of the crossing: the very least is one instant's, and differs by centimetres from one machine to another.

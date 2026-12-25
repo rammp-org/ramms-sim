@@ -7,7 +7,9 @@
                              ARammsRobotGameMode spawns; its own map's game mode spawns it anyway)
   end                        stop PIE (and clear ramms.Robot)
   state                      the chassis's position and attitude, every motor, the lift controls
-  set <control id> <value>   a control-surface command (source Remote)
+  set <control id> <value>   a control-surface command (source Remote), once: a drive or an arm axis springs back by
+                             itself when nothing renews it (the surface's deadman), a lift's target stays
+  hold <control id> <value>  the same, renewed every frame until it is released, as a client driving the robot does
   trigger <control id>       a control-surface action (curb.negotiate, curb.abort)
   estop | reset | power_loss | power_restore
                              the robot's stops, through the control surface's Safety group (safety.estop, safety.reset,
@@ -24,9 +26,10 @@
   pad <key> <value> [...]    gamepad keys at values (URammsInputTestLibrary: through Enhanced Input)
   pad_key <key> <down|up>    a gamepad button (or any key) pressed or let go
   pad_release                every injected key back to rest
-  drive_to <x cm> <stick>    one poll: drive forward at the stick until the chassis passes x, then release
+  drive_to <x cm> <stick>    one poll: the stick held forward at that value until the chassis passes x, then released
   mark                       remember the chassis's pose (for the expect_* ops)
   expect_moved <axis> <lo> <hi>    the chassis moved along its own forward (x) or left (y) axis by lo..hi cm since mark
+  expect_axle_moved <lo> <hi>      the drive axle's midpoint, what it turns in place about, moved lo..hi cm since mark
   expect_yaw <lo> <hi>       the heading changed by lo..hi degrees since mark (positive: clockwise from above)
   expect_motor <id> <lo> <hi>      a motor's value (rad or cm) is in lo..hi
   expect_level <deg>         |pitch| and |roll| are under deg
@@ -83,6 +86,40 @@ def pose(chassis):
     q = chassis.get_world_rotation()
     rot = q.rotator() if hasattr(q, "rotator") else q
     return loc, rot
+
+
+def axle(pawn):
+    """The drive axle's midpoint (cm): what the robot turns in place about, 48 cm ahead of the chassis's origin."""
+    wheels = [c.get_world_location() for c in pawn.get_components_by_class(unreal.SceneComponent) if c.get_name() in ("drive_wheel_l", "drive_wheel_r")]
+    if len(wheels) != 2:
+        raise RuntimeError("%s has %d drive wheel bodies, not 2" % (pawn.get_name(), len(wheels)))
+    return (wheels[0].x + wheels[1].x) / 2, (wheels[0].y + wheels[1].y) / 2
+
+
+def stop_hold(control):
+    """Stop renewing a held control (it is not released: release does that)."""
+    handle = getattr(unreal, "_ramms_rammp_gen1_held", {}).pop(control, None)
+    if handle is not None:
+        unreal.unregister_slate_post_tick_callback(handle)
+
+
+def start_hold(cs, control, value):
+    """Set a control and renew it every frame until stop_hold, or the end of PIE."""
+    held = unreal.__dict__.setdefault("_ramms_rammp_gen1_held", {})
+    stop_hold(control)
+    if not cs.set_control(control, value, SRC):
+        raise RuntimeError("set_control(%s, %g) refused" % (control, value))
+
+    # Everything it reads bound here: remote execution reuses one namespace, so later ops reassign its globals.
+    def renew(dt, cs=cs, control=control, value=value, src=SRC, ues=ues, stop=stop_hold):
+        try:
+            if ues.get_game_world() is None:
+                stop(control)
+            else:
+                cs.set_control(control, value, src)
+        except Exception:  # noqa: BLE001  (PIE ended under it)
+            stop(control)
+    held[control] = unreal.register_slate_post_tick_callback(renew)
 
 
 def stop_stick():
@@ -188,7 +225,11 @@ else:
                 s.max_abs_pitch_deg, s.max_abs_roll_deg, s.max_pitch_rate_deg_s, s.peak_rider_accel_ms2,
                 s.peak_rider_fore_aft_accel_ms2, s.peak_rider_vertical_accel_ms2, s.rms_rider_accel_ms2,
                 s.min_stability_margin_cm, s.min_margin_phase.name, frame))
+    elif op[0] == "hold":
+        start_hold(cs, op[1], float(op[2]))
+        log("holding %s at %s" % (op[1], op[2]))
     elif op[0] == "release":
+        stop_hold(op[1])
         cs.release_control(op[1], SRC)
         log("released %s" % op[1])
     elif op[0] == "pad_key":
@@ -216,18 +257,21 @@ else:
                     raise RuntimeError("could not set %s" % k)
             log("pad " + " ".join(op[1:]))
     elif op[0] == "drive_to":
-        # One poll: forward at the stick value until the chassis passes x (cm), then release. The caller
+        # One poll: the stick held forward at that value until the chassis passes x (cm), then released. The caller
         # repeats it; a loop here would hold the game thread and stop the simulation it waits on.
         loc, _ = pose(chassis)
         if loc.x >= float(op[1]):
+            stop_hold("drive.forward")
             cs.release_control("drive.forward", SRC)
             log("arrived at x %.1f" % loc.x)
         else:
-            cs.set_control("drive.forward", float(op[2]), SRC)
+            if "drive.forward" not in getattr(unreal, "_ramms_rammp_gen1_held", {}):
+                start_hold(cs, "drive.forward", float(op[2]))
             log("driving, x %.1f" % loc.x)
     elif op[0] == "mark":
         loc, rot = pose(chassis)
         unreal._ramms_rammp_gen1_mark = (loc.x, loc.y, loc.z, rot.yaw)
+        unreal._ramms_rammp_gen1_axle_mark = axle(pawn)
         log("mark (%.1f, %.1f, %.1f) yaw %+.1f" % unreal._ramms_rammp_gen1_mark)
     elif op[0] == "expect_moved":
         loc, rot = pose(chassis)
@@ -239,6 +283,12 @@ else:
         log("moved %+.1f cm along %s (expect %g..%g) -> %s" % (along, op[1], lo, hi, "ok" if lo <= along <= hi else "FAIL"))
         if not lo <= along <= hi:
             raise RuntimeError("moved %.1f cm along %s, outside %g..%g" % (along, op[1], lo, hi))
+    elif op[0] == "expect_axle_moved":
+        dist = math.dist(axle(pawn), unreal._ramms_rammp_gen1_axle_mark)
+        lo, hi = float(op[1]), float(op[2])
+        log("the drive axle's midpoint moved %.1f cm (expect %g..%g) -> %s" % (dist, lo, hi, "ok" if lo <= dist <= hi else "FAIL"))
+        if not lo <= dist <= hi:
+            raise RuntimeError("the drive axle's midpoint moved %.1f cm, outside %g..%g" % (dist, lo, hi))
     elif op[0] == "expect_yaw":
         _, rot = pose(chassis)
         d = (rot.yaw - unreal._ramms_rammp_gen1_mark[3] + 180.0) % 360.0 - 180.0
