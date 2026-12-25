@@ -102,6 +102,7 @@ Content/MuJoCoImports/sr_*
 Content/Maps/SimReady/
 Content/ChaosProto/
 __pycache__
+MUJOCO_LOG.TXT
 Packaged/
 
 # Crowd motion matching: only AnimsFK/ and DatabasesFK/ are used and committed.

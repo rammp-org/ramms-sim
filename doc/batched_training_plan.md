@@ -1,6 +1,6 @@
 # Batched training on MuJoCo Warp
 
-**Status (2026-12-24): agreed; phases 1 and 2 are done, phase 3 is next.**
+**Status (2026-12-24): agreed; phases 1 to 3 are done, phase 4 is next.**
 
 Train policies for RAMMP's chairs and arms with thousands of simulated robots on one GPU, then run them in RAMMS, where
 there are cameras, people and the robots' own controllers. [Parallel simulation](PARALLEL_SIM_PLAN.md) is the other half:
@@ -53,9 +53,10 @@ Taken on 2026-12-24.
    on a ball joint its motor turns about the axle, instead of 24 to 36 rollers. It drives, climbs and descends curbs of
    8 and 15 cm, stops where the full model does at gaps, ledges and steps, and picks up a box and a can as it does, on
    MuJoCo and on MuJoCo Warp (`compare.py`).
-3. **Thousands of robots in one process.** Resets, randomisation, and RAMMS's torque limits, brakes and drive profiles
-   applied to every robot, set up as mjlab tasks: reaching for and grasping an object with the arm, and climbing a curb.
-   *Done when* a first policy for each trains on the PC.
+3. **Thousands of robots in one process.** Done, for a first policy each: picking a box up from a table with the arm, and
+   crossing a curb up or down. Both are mjlab tasks in [`mujoco/training`](../mujoco/training/README.md#training-a-policy),
+   8,192 robots at a time, with the motors' torque limits and the lifts' and joints' own speeds. `check_policy.py` runs a
+   policy on the full robot in MuJoCo, outside Unreal. Not in it yet: RAMMS's brakes and its controllers' drive profiles.
 4. **Back into RAMMS.** The policies run in headless instances on MuJoCo with cameras, and a sample of the training
    robots can be watched in Unreal. *Done when* a policy's results in training and in RAMMS can be compared side by side.
 5. **Newton for soft bodies.** Seat cushions, cloth and other deformables.
