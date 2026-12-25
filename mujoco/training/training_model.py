@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """RAMMP Gen1 made light enough to train on: the same robot with 42 degrees of freedom instead of 170.
 
-    python mujoco/training/training_model.py SCENE.xml OUT_DIR [--arm moving|stowed]
+    python mujoco/training/training_model.py SCENE.xml OUT_DIR [--arm moving|stowed] [--chair moving|parked]
 
 SCENE.xml is any MJCF with one RAMMP Gen1 in it: rammp_gen1/rammp_gen1_powered_front_scene.xml, or a RAMMS map as
 export_scene.py writes it. What changes, everywhere else it is the model it was given (names, masses, actuators):
@@ -22,6 +22,7 @@ export_scene.py writes it. What changes, everywhere else it is the model it was 
   rear's working chain, with its damper, is kept.
 - Drawing-only geoms are gone, and convex pieces that are boxes are boxes.
 - With --arm stowed the arm is part of the seat, folded as it is for driving: 27 degrees of freedom are left.
+- With --chair parked the chair is fixed where its body stands and only the arm moves: 15 degrees of freedom are left.
 
 Compared with the full model by compare.py.
 """
@@ -284,7 +285,40 @@ def dress(spec, masses=None, fixed=(), dropped=()):
     return said
 
 
-def training_model(spec, arm="moving"):
+def park(spec, p):
+    """Fixes the chair where its body stands, whatever the keyframes say, its lifts at their zero: only its arm is left to
+    move. What drives, ties and measures the chair's own joints goes with them; what ties one to something else is an error."""
+    arm = spec.body(p + "arm_base_link")
+    if arm is None:
+        raise ValueError("no RAMMP Gen1 with an arm in the scene, to park it")
+    moves = {b.name for b in subtree(arm)}
+    held = {j.name for b in subtree(spec.body(p + "chassis")) if b.name not in moves for j in b.joints}
+    own = {b.name for b in subtree(spec.body(p + "chassis"))} - moves
+    joint, body, motor = mujoco.mjtObj.mjOBJ_JOINT, mujoco.mjtObj.mjOBJ_BODY, mujoco.mjtObj.mjOBJ_ACTUATOR
+    for t in spec.tendons:
+        if any(getattr(w.target, "name", "") in held for w in t.path if w.type == mujoco.mjtWrap.mjWRAP_JOINT):
+            raise ValueError("the tendon %s is on one of the chair's joints, which parking it takes away" % t.name)
+    for e in list(spec.equalities):
+        ends = {e.name1, e.name2} - {""}
+        if e.type == mujoco.mjtEq.mjEQ_JOINT and ends & held:
+            if ends - held:
+                raise ValueError("%s are tied together, and parking the chair takes one of them away" % " and ".join(sorted(ends)))
+            spec.delete(e)
+        elif e.objtype == body and ends <= own:
+            spec.delete(e)
+    gone = set()
+    for a in list(spec.actuators):
+        if a.target in held and a.trntype in (mujoco.mjtTrn.mjTRN_JOINT, mujoco.mjtTrn.mjTRN_JOINTINPARENT):
+            gone.add(a.name)
+            spec.delete(a)
+    for s in list(spec.sensors):
+        if (s.objtype == joint and s.objname in held) or (s.objtype == motor and s.objname in gone):
+            spec.delete(s)
+    for name in held:
+        spec.delete(spec.joint(name))
+
+
+def training_model(spec, arm="moving", chair="moving"):
     """Turns spec (a scene with one RAMMP Gen1, or none) into its training model, in place, and returns it."""
     name_all(spec)
     full = spec.copy().compile()
@@ -314,6 +348,10 @@ def training_model(spec, arm="moving"):
             b = spec.body(p + "arm_base_link")
             fold(spec, full, d, b, b.parent)
             spec.delete(spec.numeric(p + "arm_stow"))
+    if chair == "parked":
+        if p is None or arm == "stowed":
+            raise ValueError("--chair parked is for a RAMMP Gen1 with its arm moving")
+        park(spec, p)
     keep = {x.objname for x in spec.sensors} | {x.refname for x in spec.sensors} | {n for x in spec.pairs for n in (x.geomname1, x.geomname2)}
     keep = (keep | {getattr(w.target, "name", "") for t in spec.tendons for w in t.path}) - {""}
     for b in spec.bodies:
@@ -365,6 +403,7 @@ def main():
     ap.add_argument("scene")
     ap.add_argument("out", help="a folder for the training scene, not the one the scene is in")
     ap.add_argument("--arm", choices=("moving", "stowed"), default="moving")
+    ap.add_argument("--chair", choices=("moving", "parked"), default="moving", help="parked: it stands where it is, and only the arm moves")
     ap.add_argument("--mass", action="append", default=[], metavar="NAME=KG", help="what a thing in the scene weighs, by part of its or its mesh's name")
     ap.add_argument("--fix", action="append", default=[], metavar="NAME", help="a thing that is not to move, like the table")
     ap.add_argument("--drop", action="append", default=[], metavar="NAME", help="a thing to leave out")
@@ -378,7 +417,7 @@ def main():
     try:
         for line in dress(spec, masses, args.fix, args.drop) if masses or args.fix or args.drop else ():
             print(line)
-        training_model(spec, args.arm)
+        training_model(spec, args.arm, args.chair)
         path = save(spec, args.scene, args.out)
     except ValueError as e:
         ap.error(e)

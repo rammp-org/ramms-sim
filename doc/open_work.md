@@ -55,7 +55,8 @@ and update the page it links.
 
 | Item | Status | Where |
 |---|---|---|
-| Arm manipulation and curb climbing trained on MuJoCo Warp, thousands of robots in one process; then the policies run in RAMMS | next | [Phases](batched_training_plan.md#phases) |
+| The first policies, for picking up a box and crossing curbs ([Training a policy](../mujoco/training/README.md#training-a-policy)), run in RAMMS: headless instances take their commands and give them what they see | next | [Phases](batched_training_plan.md#phases) |
+| RAMMS's brakes and its controllers' drive profiles are not in the training tasks: a wheel holds by its motor alone | open | [Phases](batched_training_plan.md#phases) |
 | Newton for soft bodies: seat cushions, cloth | planned, after the training work | [Phases](batched_training_plan.md#phases) |
 | MuJoCo 4 for RAMMS (URLab is on 3.11): about twice as fast on the GPU, and its Warp has the noslip pass | not started | [Decisions](batched_training_plan.md#decisions) |
 | Props weigh too much: MuJoCo counts a prop's visual mesh as well as its collision pieces, and overcounts a concave one (`inertia="exact"` measures it). The grasp map's table weighs 447 kg | open | [What a training model must get right](batched_training_plan.md#what-a-training-model-must-get-right) |
