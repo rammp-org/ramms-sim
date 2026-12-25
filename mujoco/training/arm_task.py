@@ -10,7 +10,6 @@ A step is 20 ms. The policy sets how fast each joint's target moves, no faster t
 gripper is to close. What it does goes to the model's own servos, with their gains and torque limits.
 """
 import math
-import os
 from dataclasses import dataclass
 
 import mujoco
@@ -28,23 +27,22 @@ from mjlab.managers.observation_manager import ObservationGroupCfg, ObservationT
 from mjlab.managers.reward_manager import RewardTermCfg
 from mjlab.managers.scene_entity_config import SceneEntityCfg
 from mjlab.managers.termination_manager import TerminationTermCfg
-from mjlab.rl import RslRlModelCfg, RslRlOnPolicyRunnerCfg, RslRlPpoAlgorithmCfg
 from mjlab.scene import SceneCfg
 from mjlab.sensor import ContactMatch, ContactSensorCfg
-from mjlab.sim import MujocoCfg, SimulationCfg
 from mjlab.terrains import TerrainEntityCfg
 from mjlab.utils.lab_api.math import matrix_from_quat, quat_from_euler_xyz
 from mjlab.utils.noise import UniformNoiseCfg
 from mjlab.viewer import ViewerConfig
 
+import gen1
 import training_model
+from gen1 import see_action
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-GEN1 = os.path.join(HERE, "..", "rammp_gen1", "rammp_gen1_powered_front.xml")
 ARM = ["arm_joint_%d" % n for n in range(1, 8)]
-SPEED = [1.39] * 4 + [1.22] * 3                 # what the Gen3's joints turn at (rad/s)
+SPEED = [1.39] * 4 + [1.22] * 3                 # what the Gen3's joints turn at, by Kinova's user guide (rad/s)
 LEAD = 0.25                                     # how far a joint's target may be ahead of the joint (rad)
 TOUCH = 5.0                                     # the arm touching its rider harder than this has failed (N)
+STRUCK = 100.0                                  # so has it if it strikes the table harder than this (N)
 ROOM = 0.01                                     # how much bigger its rider is in training, all round, so that it keeps clear of them (m)
 GRIP_TIME = 0.7                                 # the gripper from open to closed (s)
 PADS = "arm_2f85_(left|right)_pad[12]"
@@ -64,7 +62,7 @@ RIDER = {"torso": ((-0.30, 0, 0.76), (0.13, 0.20, 0.29)), "head": ((-0.27, 0, 1.
 def chair():
     """RAMMP Gen1 as training_model makes it, standing still, with its rider. The arm collides with both here; in RAMMS the
     robot collides only with the world."""
-    spec = mujoco.MjSpec.from_file(GEN1)
+    spec = mujoco.MjSpec.from_file(gen1.MODEL)
     training_model.training_model(spec, "moving", chair="parked")
     arm = {b.name for b in training_model.subtree(spec.body("arm_base_link"))}
     seat_rider(spec, room=ROOM, contype=1, conaffinity=2)
@@ -88,13 +86,13 @@ def seat_rider(spec, room=0.0, **how):
 
 def folded():
     """The arm's joints as it is stowed, by name (rad)."""
-    m = mujoco.MjModel.from_xml_path(GEN1)
+    m = mujoco.MjModel.from_xml_path(gen1.MODEL)
     return dict(zip(ARM, (float(q) for q in m.numeric("arm_stow").data)))
 
 
 def whole():
     """The robot as RAMMS has it, on its wheels, for check_policy. Its arm collides with the chair and its rider here too."""
-    spec = mujoco.MjSpec.from_file(GEN1)
+    spec = mujoco.MjSpec.from_file(gen1.MODEL)
     arm = {b.name for b in training_model.subtree(spec.body("arm_base_link"))}
     for b in spec.bodies:
         for g in b.geoms:
@@ -109,8 +107,8 @@ def whole():
     return spec
 
 
-def stand(m, d):
-    """Whole, its drive wheels are braked: how, for each step. (Fixed, it needs none.)"""
+def stand(m):
+    """Whole, its drive wheels are braked: what check_policy is to do before each physics step. (Fixed, it needs none.)"""
     if not any(m.joint(j).name == "robot/drive_wheel_l" for j in range(m.njnt)):
         return None
     wheels = [(m.joint("robot/drive_wheel_" + s), m.actuator("robot/drive_" + s).id) for s in ("l", "r")]
@@ -158,7 +156,9 @@ class Robot:
         self.goal = zeros(3)                    # where the box is to go (m)
         self.wrong = zeros(3)                   # what is wrong with where the robot takes the box to be (m)
         self.held = zeros()                     # for how long it has been held there (s)
-        self.touch = zeros()                    # the hardest the arm or the box has touched its rider or their seat (N)
+        self.touch = zeros()                    # the hardest the arm or the box has touched its rider or their seat (N),
+        self.struck = zeros()                   # and the arm the table
+        self.fastest = zeros()                  # the fastest a joint has turned, by what it can
 
 
 def robot(env):
@@ -172,6 +172,7 @@ def robot(env):
 @dataclass(kw_only=True)
 class ArmActionCfg(ActionTermCfg):
     entity_name: str = "robot"
+    late: tuple = gen1.LATE
 
     def build(self, env):
         return ArmAction(self, env)
@@ -193,7 +194,7 @@ class ArmAction(ActionTerm):
             lo, hi = m.joint("robot/" + j).range if m.joint("robot/" + j).limited[0] else (home - math.pi, home + math.pi)
             low, high = low + [lo + 0.02], high + [hi - 0.02]
         self.low, self.high = torch.tensor(low, device=dev, dtype=torch.float), torch.tensor(high, device=dev, dtype=torch.float)
-        self.raw = torch.zeros(n, 8, device=dev)
+        self.raw, self.late = torch.zeros(n, 8, device=dev), gen1.Late(cfg.late, env, 8)
         self.target = self.home.repeat(n, 1)
         self.grip = torch.zeros(n, 1, device=dev)                                   # 0 open, 1 closed
 
@@ -207,7 +208,7 @@ class ArmAction(ActionTerm):
 
     def process_actions(self, actions):
         self.raw[:] = actions
-        a = actions.clamp(-1, 1)
+        a = self.late(actions).clamp(-1, 1)
         q = self._env.sim.data.qpos[:, self.of.q]
         self.target = (self.target + a[:, :7] * self.step).clamp(q - LEAD, q + LEAD).clamp(self.low, self.high)
         most = self._env.step_dt / GRIP_TIME
@@ -223,6 +224,7 @@ class ArmAction(ActionTerm):
         self.raw[ids] = 0
         self.grip[ids] = 0
         self.target[ids] = self._env.sim.data.qpos[ids][:, self.of.q]
+        self.late.reset(ids)
 
 
 # --- an episode's beginning
@@ -275,13 +277,14 @@ def begin(env, env_ids, joints=0.10, table_z=(-0.05, 0.40), tilt=0.0):
     env.sim.data.qvel[env_ids] = 0
     o.goal[env_ids] = torch.stack([x + (u[:, 5] - 0.7) * 0.2, y + (u[:, 6] - 0.5) * 0.3, z + high + 0.10 + 0.20 * u[:, 7]], -1) + base
     o.wrong[env_ids] = (u[:, 17:20] * 2 - 1) * WRONG
-    o.held[env_ids] = o.touch[env_ids] = 0
+    for x in (o.held, o.touch, o.struck, o.fastest):
+        x[env_ids] = 0
 
 
 # --- where things are
 
 class State:
-    """What the terms below share, worked out once a step. From the arm's base and level, but for what is seen."""
+    """Where the hand, the box and the rest are, from the arm's base and level."""
 
     def __init__(self, env):
         o, d = robot(env), env.sim.data
@@ -319,10 +322,8 @@ class State:
 
 
 def state(env):
-    now = env.common_step_counter
-    if getattr(env, "_state_of", None) != now:
-        env._state, env._state_of = State(env), now
-    return env._state
+    """For the rewards and terminations."""
+    return gen1.after_step(env, State)
 
 
 # --- what the policy sees: its own joints and gripper, the box, the table and the goal
@@ -366,10 +367,6 @@ def see_goal(env, exact=False):
     return s.seen(s.goal - s.box - (0 if exact else robot(env).wrong))
 
 
-def see_action(env):
-    return env.action_manager.action
-
-
 def see_more(env):
     """What the robot could not know, for the critic alone."""
     s = State(env)
@@ -406,21 +403,27 @@ def bringing(env, scale):
     return s.grip * (s.reach < 0.04) * (s.rise > 0.02) * torch.exp(-(s.off / scale) ** 2)
 
 
+def there_now(env):
+    s = state(env)
+    return s.grip & (s.off < 0.03) & (s.speed[:, :3].norm(dim=-1) < 0.05) & (s.upright > 0.9)
+
+
 def there(env):
     """The box at the goal, held still and upright."""
-    s = state(env)
-    ok = s.grip & (s.off < 0.03) & (s.speed[:, :3].norm(dim=-1) < 0.05) & (s.upright > 0.9)
-    o = robot(env)
-    o.held = torch.where(ok, o.held + env.step_dt, torch.zeros_like(o.held))
-    return ok.float()
+    return there_now(env).float()
 
 
 def tipping(env):
     return (1 - state(env).upright).clamp(0, 1)
 
 
+def hardest(env, sensor):
+    """The most this contact has borne since the last step (N)."""
+    return torch.nan_to_num(env.scene[sensor].data.force_history.norm(dim=-1).amax((1, 2)))
+
+
 def table_knocked(env):
-    return (torch.nan_to_num(env.scene["on_table"].data.force.norm(dim=-1).sum(-1)) / 20).clamp(0, 1)
+    return (hardest(env, "on_table") / 20).clamp(0, 1)
 
 
 def lost(env):
@@ -432,23 +435,41 @@ def pressing(env):
     return ((state(env).press - 15) / 50).clamp(0, 1)
 
 
+def haste(env):
+    """How fast each joint turns, by what it can."""
+    return env.sim.data.qvel[:, robot(env).v].abs() / env.action_manager.get_term("arm").step * env.step_dt
+
+
+def rushing(env):
+    """Joints faster than they can be: overshooting."""
+    return (haste(env) - 1).clamp(0, 1).sum(-1)
+
+
 def fell(env):
     s = state(env)
     return (s.rise < -0.05) | (s.upright < 0.3)
 
 
 def touched(env):
-    """The arm, or the box, against its rider or their seat, at any time since the last step."""
+    """The arm, or the box, against its rider or their seat. The first of the terminations, so it keeps the try's record
+    too: for how long the box has been held at the goal, the hardest touches, and the fastest joint."""
     o = robot(env)
-    for k in ("arm_on_rider", "box_on_rider"):
-        o.touch = torch.maximum(o.touch, torch.nan_to_num(env.scene[k].data.force_history.norm(dim=-1).amax((1, 2))))
+    o.held = torch.where(there_now(env), o.held + env.step_dt, 0.0)
+    o.touch = torch.stack([o.touch, hardest(env, "arm_on_rider"), hardest(env, "box_on_rider")]).amax(0)
+    o.struck = torch.maximum(o.struck, hardest(env, "on_table"))
+    o.fastest = torch.maximum(o.fastest, haste(env).amax(-1))
     return o.touch > TOUCH
 
 
+def struck(env):
+    """The arm against the table, hard."""
+    return robot(env).struck > STRUCK
+
+
 def success(env):
-    """Held at the goal for its last half second, and the rider left alone."""
+    """Held at the goal for its last half second, the rider left alone, and the table never struck."""
     o = robot(env)
-    return ((o.held > 0.5) & (o.touch <= TOUCH)).float()
+    return ((o.held > 0.5) & (o.touch <= TOUCH) & (o.struck <= STRUCK)).float()
 
 
 # --- the task
@@ -461,7 +482,8 @@ def again(env, k, n):
 def outcome(env):
     o, s = robot(env), State(env)
     return {"success": bool(success(env)[0]), "off the goal, cm": float(s.off[0]) * 100, "lifted, cm": float(s.rise[0]) * 100,
-            "box, kg": float(o.mass[0]), "table, cm": float(o.table[0, 2]) * 100, "touched the rider, N": float(o.touch[0])}
+            "box, kg": float(o.mass[0]), "table, cm": float(o.table[0, 2]) * 100, "touched the rider, N": float(o.touch[0]),
+            "struck the table, N": float(o.struck[0]), "fastest joint, %": float(o.fastest[0]) * 100}
 
 
 def draw(env, scene):
@@ -475,9 +497,10 @@ def env_cfg(play=False, full=False):
     """play: for check_policy, on a level chair. full: the full robot."""
     noise = lambda x: UniformNoiseCfg(n_min=-x, n_max=x)  # noqa: E731
     T = ObservationTermCfg
-    seen = {"joints": T(func=see_joints, noise=noise(0.005)), "speeds": T(func=see_speeds, noise=noise(0.05), scale=0.5),
-            "grip": T(func=see_grip), "hand": T(func=see_hand), "box": T(func=see_box, noise=noise(0.005)),
-            "place": T(func=see_place), "goal": T(func=see_goal, noise=noise(0.005)), "action": T(func=see_action)}
+    felt, looked = gen1.FELT, gen1.LOOKED
+    seen = {"joints": T(func=see_joints, noise=noise(0.005), **felt), "speeds": T(func=see_speeds, noise=noise(0.05), scale=0.5, **felt),
+            "grip": T(func=see_grip, **felt), "hand": T(func=see_hand, **felt), "box": T(func=see_box, noise=noise(0.005), **looked),
+            "place": T(func=see_place), "goal": T(func=see_goal, noise=noise(0.005), **looked), "action": T(func=see_action)}
     R = RewardTermCfg
     return ManagerBasedRlEnvCfg(
         scene=SceneCfg(
@@ -489,7 +512,7 @@ def env_cfg(play=False, full=False):
                 ContactSensorCfg(name="pads", primary=ContactMatch(mode="geom", pattern=PADS, entity="robot"), secondary=ContactMatch(mode="body", pattern="thing", entity="thing"),
                                  fields=("found", "force"), reduce="netforce"),
                 ContactSensorCfg(name="on_table", primary=ContactMatch(mode="body", pattern="table", entity="table"), secondary=ContactMatch(mode="subtree", pattern="arm_shoulder_link", entity="robot"),
-                                 fields=("found", "force"), reduce="netforce"),
+                                 fields=("found", "force"), reduce="netforce", history_length=10),
                 ContactSensorCfg(name="arm_on_rider", primary=ContactMatch(mode="subtree", pattern="arm_half_arm_1_link", entity="robot"), secondary=ContactMatch(mode="body", pattern="seat", entity="robot"),
                                  fields=("found", "force"), reduce="netforce", history_length=10),
                 ContactSensorCfg(name="box_on_rider", primary=ContactMatch(mode="body", pattern="thing", entity="thing"), secondary=ContactMatch(mode="body", pattern="seat", entity="robot"),
@@ -505,19 +528,13 @@ def env_cfg(play=False, full=False):
             "reaching": R(func=reaching, weight=2.0), "taking": R(func=taking, weight=2.0), "closing": R(func=closing, weight=1.0), "lifting": R(func=lifting, weight=5.0),
             "bringing": R(func=bringing, weight=5.0, params={"scale": 0.25}), "exactly": R(func=bringing, weight=5.0, params={"scale": 0.05}),
             "there": R(func=there, weight=5.0),
-            "tipping": R(func=tipping, weight=-3.0), "pressing": R(func=pressing, weight=-2.0), "on_table": R(func=table_knocked, weight=-1.0), "lost": R(func=lost, weight=-250.0), "jerk": R(func=action_rate_l2, weight=-0.004)},
-        terminations={"time": TerminationTermCfg(func=time_out, time_out=True), "fell": TerminationTermCfg(func=fell), "touched": TerminationTermCfg(func=touched), "nan": TerminationTermCfg(func=nan_detection)},
+            "tipping": R(func=tipping, weight=-3.0), "pressing": R(func=pressing, weight=-2.0), "on_table": R(func=table_knocked, weight=-1.0), "rushing": R(func=rushing, weight=-1.0),
+            "lost": R(func=lost, weight=-250.0), "jerk": R(func=action_rate_l2, weight=-0.004)},
+        terminations={"touched": TerminationTermCfg(func=touched), "struck": TerminationTermCfg(func=struck), "time": TerminationTermCfg(func=time_out, time_out=True), "fell": TerminationTermCfg(func=fell), "nan": TerminationTermCfg(func=nan_detection)},
         metrics={"success": MetricsTermCfg(func=success, reduce="last")},
         viewer=ViewerConfig(lookat=(0.35, -0.2, 0.7), distance=2.0, elevation=-20.0, azimuth=140.0),
-        sim=SimulationCfg(nconmax=30, njmax=160, mujoco=MujocoCfg(timestep=0.002, integrator="implicitfast", cone="elliptic", impratio=100, iterations=20, ls_iterations=30)),
-        decimation=10, episode_length_s=8.0)
+        sim=gen1.physics(contacts=30, rows=160), decimation=gen1.STEP, episode_length_s=8.0)
 
 
 def rl_cfg():
-    net = dict(hidden_dims=(256, 256, 128), activation="elu", obs_normalization=True)
-    return RslRlOnPolicyRunnerCfg(
-        actor=RslRlModelCfg(**net, distribution_cfg={"class_name": "GaussianDistribution", "init_std": 1.0, "std_type": "scalar"}),
-        critic=RslRlModelCfg(**net),
-        algorithm=RslRlPpoAlgorithmCfg(value_loss_coef=1.0, use_clipped_value_loss=True, clip_param=0.2, entropy_coef=0.003, num_learning_epochs=5, num_mini_batches=4,
-                                       learning_rate=1e-3, schedule="adaptive", gamma=0.985, lam=0.95, desired_kl=0.01, max_grad_norm=1.0),
-        experiment_name="arm", save_interval=100, num_steps_per_env=24, max_iterations=3000, logger="tensorboard", upload_model=False)
+    return gen1.ppo("arm", steps=24, iterations=3000, gamma=0.985)

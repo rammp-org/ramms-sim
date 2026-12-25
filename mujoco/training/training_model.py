@@ -22,7 +22,7 @@ export_scene.py writes it. What changes, everywhere else it is the model it was 
   rear's working chain, with its damper, is kept.
 - Drawing-only geoms are gone, and convex pieces that are boxes are boxes.
 - With --arm stowed the arm is part of the seat, folded as it is for driving: 27 degrees of freedom are left.
-- With --chair parked the chair is fixed where it stands and only the arm moves: 15 degrees of freedom are left.
+- With --chair parked the chair is fixed where its body stands and only the arm moves: 15 degrees of freedom are left.
 
 Compared with the full model by compare.py.
 """
@@ -286,19 +286,33 @@ def dress(spec, masses=None, fixed=(), dropped=()):
 
 
 def park(spec, p):
-    """Fixes the chair where it stands, its lifts at their zero: only its arm is left to move."""
+    """Fixes the chair where its body stands, whatever the keyframes say, its lifts at their zero: only its arm is left to
+    move. What drives, ties and measures the chair's own joints goes with them; what ties one to something else is an error."""
     arm = spec.body(p + "arm_base_link")
+    if arm is None:
+        raise ValueError("no RAMMP Gen1 with an arm in the scene, to park it")
     moves = {b.name for b in subtree(arm)}
     held = {j.name for b in subtree(spec.body(p + "chassis")) if b.name not in moves for j in b.joints}
     own = {b.name for b in subtree(spec.body(p + "chassis"))} - moves
+    joint, body, motor = mujoco.mjtObj.mjOBJ_JOINT, mujoco.mjtObj.mjOBJ_BODY, mujoco.mjtObj.mjOBJ_ACTUATOR
+    for t in spec.tendons:
+        if any(getattr(w.target, "name", "") in held for w in t.path if w.type == mujoco.mjtWrap.mjWRAP_JOINT):
+            raise ValueError("the tendon %s is on one of the chair's joints, which parking it takes away" % t.name)
     for e in list(spec.equalities):
-        if e.name1 in (held if e.type == mujoco.mjtEq.mjEQ_JOINT else own):
+        ends = {e.name1, e.name2} - {""}
+        if e.type == mujoco.mjtEq.mjEQ_JOINT and ends & held:
+            if ends - held:
+                raise ValueError("%s are tied together, and parking the chair takes one of them away" % " and ".join(sorted(ends)))
             spec.delete(e)
+        elif e.objtype == body and ends <= own:
+            spec.delete(e)
+    gone = set()
     for a in list(spec.actuators):
-        if a.target in held:
+        if a.target in held and a.trntype in (mujoco.mjtTrn.mjTRN_JOINT, mujoco.mjtTrn.mjTRN_JOINTINPARENT):
+            gone.add(a.name)
             spec.delete(a)
     for s in list(spec.sensors):
-        if s.objname in held:
+        if (s.objtype == joint and s.objname in held) or (s.objtype == motor and s.objname in gone):
             spec.delete(s)
     for name in held:
         spec.delete(spec.joint(name))
