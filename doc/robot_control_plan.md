@@ -68,7 +68,7 @@ the MIB's `DifferentialDrive` to 2e-6 rad/s.
 
 2. **Extract and share.** The laws in RammsCore move into `rammp-level` and `rammp-curb`. RammsCore then links those libraries, so the sim and the robots run the same code. The order of the work:
    1. Port a module to the library, in espp's types (below).
-   2. Hold it to RammsCore's own version. RammsCore's dry runs (`RammsLevelDryRun`, `RammsCurbDryRun`) and plan replays record golden traces, and the library's host tests replay them.
+   2. Hold it to RammsCore's own version. RammsCore's dry runs (`RammsLevelDryRun`, `RammsCurbDryRun`) and plan replays record golden traces, and the library's host tests replay them. For curbs this much is there: RammsCore's `Tools/CurbBench` compiles the planner and the executor as they are, without Unreal, runs their own tests, and makes the editor's plans to the last digit. [`Scripts/curb_bench`](../Scripts/curb_bench/README.md) compares two versions on thousands of crossings.
    3. Switch RammsCore to the library. The Unreal-only parts stay in RammsCore as adapters: the plants that read the physics engine, the curb scope and the stability probe that query the world.
 
    About 40k lines are involved. Only the plants, `RammsCurbScope` and `RammsCurbStabilityProbe` touch the Unreal world. The rest uses Unreal's math and containers only (`FVector`, `FQuat`, `TArray`, `FMath`).
