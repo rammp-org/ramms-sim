@@ -312,6 +312,7 @@ finished crossing hands back to the differential mode in the stance it started f
 four sliders (`curb.pref.speed`, `curb.pref.smoothness`, `curb.pref.tilt`, `curb.pref.seat`) shape
 the next crossing planned. Running and measuring crossings from scripts: `Scripts/curb_runner/`
 and ramms-tools' `ramms-curb` ([Scripting and remote control](remote_and_scripting.md#ramms-tools-remote-control-api)).
+Trying the planners themselves on thousands of crossings, without Unreal: [`Scripts/curb_bench/`](../Scripts/curb_bench/README.md).
 
 ## Level assist
 
