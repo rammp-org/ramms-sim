@@ -9,10 +9,11 @@ Runs a RAMMS robot's components (its base, drive modes, linkages, seat, curb con
 On Windows or Linux, without Unreal:
 
 1. A C++20 compiler and CMake: Visual Studio 2022 or later with "Desktop development with C++" (it brings CMake), GCC 13 or Clang 18.
-2. This repository and three of its plugins. Its assets are not needed, so leave them where they are:
+2. The scripts of this repository and three of its plugins. In a checkout of all of RAMMS they are there already; without its assets it is 50 MB:
 
    ```bash
-   git -c filter.lfs.smudge= -c filter.lfs.required=false clone https://github.com/rammp-org/ramms-sim && cd ramms-sim
+   git clone --filter=blob:none --sparse https://github.com/rammp-org/ramms-sim && cd ramms-sim
+   git sparse-checkout set Scripts mujoco
    git submodule update --init Plugins/RammsCore Plugins/RammsControl Plugins/RammsMujocoSupport
    ```
 3. Python 3.10 or later with `pip install "mujoco==3.11.*" numpy pyzmq msgpack` (the last two only to talk to Unreal).
