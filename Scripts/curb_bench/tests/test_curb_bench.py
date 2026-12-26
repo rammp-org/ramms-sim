@@ -12,6 +12,7 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import curb_bench  # noqa: E402
 import gen2  # noqa: E402
+import processes  # noqa: E402
 import report  # noqa: E402
 import scenarios as S  # noqa: E402
 
@@ -77,6 +78,48 @@ class Bound(unittest.TestCase):
         self.assertAlmostEqual(curb_bench.upper(0, 59), 0.0495, places=3)
         self.assertAlmostEqual(curb_bench.upper(2, 3000), 0.002097, places=5)
         self.assertEqual(curb_bench.upper(5, 5), 1.0)
+
+
+def third_ends(k):
+    if k == 3:
+        os._exit(1)
+    return k
+
+
+def nothing():
+    pass
+
+
+def no_robot():
+    raise RuntimeError("no robot")
+
+
+class Processes(unittest.TestCase):
+    def test_in_order_and_one_that_ends_is_said(self):
+        self.assertEqual(list(processes.each(abs, [-3, 1, -2], 2, nothing)), [3, 1, 2])
+        got = []
+        with self.assertRaisesRegex(SystemExit, "one of the processes ended"):
+            for k in processes.each(third_ends, list(range(6)), 1, nothing):
+                got.append(k)
+        self.assertEqual(got, [0, 1, 2])
+
+    def test_one_that_cannot_begin_is_said(self):
+        with self.assertRaisesRegex(SystemExit, "one of the processes ended"), contextlib.redirect_stderr(io.StringIO()):
+            list(processes.each(abs, [1, 2], 2, no_robot))
+
+
+class Words(unittest.TestCase):
+    def test_numbers(self):
+        self.assertEqual([repr(curb_bench.number(t)) for t in ("1", "40.0", "PerAxle", "-3")], ["1", "40.0", "'PerAxle'", "-3"])
+
+    def test_nearest_to_failing(self):
+        row = dict(verdict="crossed", margin=-20.0, clearance=2.0, seconds=9.0)
+        self.assertEqual(curb_bench.slack(row), 0.0)              # it rocked, and came through: not as bad as one that did not
+        self.assertLess(curb_bench.slack(dict(row, verdict="failed")), curb_bench.slack(row))
+
+    def test_what_is_told_of_a_run(self):
+        row = dict(verdict="crossed", margin=-2.0, clearance=None, seconds=9.0, tilt=1.5, rocked=0.25)
+        self.assertIn("rocked in 1 of them", curb_bench.tell([row, dict(row, margin=3.0, rocked=0)]))
 
 
 class Bench(unittest.TestCase):

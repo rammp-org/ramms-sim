@@ -56,7 +56,7 @@ def build(core=CORE):
         raise SystemExit("no %s: this RammsCore is from before the bench" % source)
     if not os.path.exists(os.path.join(out, "CMakeCache.txt")):
         _call([cmake(), "-S", source, "-B", out, "-DCMAKE_BUILD_TYPE=Release"])
-    _call([cmake(), "--build", out, "--config", "Release", "--target", "curb_bench", "-j"])
+    _call([cmake(), "--build", out, "--config", "Release", "--target", "curb_bench", "-j", str(os.cpu_count() or 1)])
     for name in (os.path.join("Release", "curb_bench.exe"), "curb_bench.exe", "curb_bench"):
         if os.path.exists(os.path.join(out, name)):
             return os.path.join(out, name)
@@ -151,12 +151,15 @@ def show(scenario, settings, args):
     return "\n".join(out)
 
 
+def commit(path):
+    """What of a repository is checked out."""
+    done = subprocess.run(["git", "-C", path, "describe", "--always", "--dirty"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    return done.stdout.strip()
+
+
 def about(args):
     """What was tried, for the report."""
-    def commit(path):
-        done = subprocess.run(["git", "-C", path, "describe", "--always", "--dirty"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
-        return done.stdout.strip()
-    return {"robot": os.path.basename(args.robot) if args.robot else "made up", "ramms-core": commit(CORE) if os.path.isdir(CORE) else ""}
+    return {"robot": os.path.basename(args.robot) if args.robot else "made up", "ramms-core": commit(CORE)}
 
 
 if __name__ == "__main__":

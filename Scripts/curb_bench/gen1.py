@@ -9,6 +9,8 @@ import math
 import os
 import sys
 
+import processes
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 
@@ -140,14 +142,10 @@ def stance_of(s, args):
 
 def run(work, cores, args):
     """A row for each (scenario, settings), in order, as they are done."""
-    from multiprocessing import get_context
     unknown = {name for _, settings in work for name in settings} - set(SETTINGS)
     if unknown:
         raise SystemExit("gen1 has no setting %s (there are %s)" % (", ".join(sorted(unknown)), ", ".join(SETTINGS)))
-    for name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):    # a process a core is all of them
-        os.environ.setdefault(name, "1")
-    with get_context("spawn").Pool(min(cores, len(work)), load) as pool:
-        yield from pool.imap(one, [(s, settings, stance_of(s, args)) for s, settings in work])
+    yield from processes.each(one, [(s, settings, stance_of(s, args)) for s, settings in work], cores, load)
 
 
 def show(scenario, settings, args):
