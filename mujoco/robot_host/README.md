@@ -4,6 +4,22 @@ Runs a RAMMS robot's components (its base, drive modes, linkages, seat, curb con
 
 [`Scripts/curb_bench`](../../Scripts/curb_bench/README.md) tries thousands of curb crossings with it (`--planner simulated`).
 
+## Set up
+
+On Windows or Linux, without Unreal:
+
+1. A C++20 compiler and CMake: Visual Studio 2022 or later with "Desktop development with C++" (it brings CMake), GCC 13 or Clang 18.
+2. This repository and three of its plugins. Its assets are not needed, so leave them where they are:
+
+   ```bash
+   git -c filter.lfs.smudge= -c filter.lfs.required=false clone https://github.com/rammp-org/ramms-sim && cd ramms-sim
+   git submodule update --init Plugins/RammsCore Plugins/RammsControl Plugins/RammsMujocoSupport
+   ```
+3. Python 3.10 or later with `pip install "mujoco==3.11.*" numpy pyzmq msgpack` (the last two only to talk to Unreal).
+4. The robot's folder (below), made once in the editor, by whoever has it. Then it can be copied.
+
+The library is built the first time it is needed, and whenever something of it has changed.
+
 ## Use
 
 ```bash
@@ -15,7 +31,7 @@ python Scripts/headless/export_scene.py Saved/RobotHost/<robot>                 
 python Scripts/curb_bench/curb_bench.py run --planner simulated --scene Saved/RobotHost/<robot> --n 2000 --out Saved/CurbBench/now
 ```
 
-It needs `mujoco` 3.11 and `numpy`, and CMake and a C++20 compiler (Visual Studio 2022 or later, GCC 13, Clang 18). It builds what has changed each time, in `Saved/RobotHost/build`. **A private robot's folder has its geometry, masses and settings: keep it out of this repository.**
+The record is of the robot's settings as they were then: make it again when its Blueprint, its tables or its model change. Its C++ needs no new one. **A private robot's folder has its geometry, masses and settings: keep it out of this repository.**
 
 From your own Python:
 
@@ -31,7 +47,7 @@ while data.time < 5:
     r.step(63)                                        # its physics: the motors' own loops run before each step
 ```
 
-`r.negotiate()` asks for the crossing of the curb ahead, `r.state()`, `r.crossing()` and `r.notes()` say how it is, and `r.measured()` has what MuJoCo knows and the robot does not (after `r.meter()`): how far its center of mass is inside the wheels that stand, its tilt, what else touched the ground, how hard its motors worked, and what the rider felt.
+`r.negotiate()` asks for the crossing of the curb ahead, `r.state()`, `r.crossing()` and `r.notes()` say how it is, and `r.measured()` has what MuJoCo knows and the robot does not (after `r.meter()`): how far its center of mass is inside the wheels that stand (and for how long it was not), its tilt, what else touched the ground, how hard its motors worked, and what the rider felt.
 
 ## What is the robot's and what is not
 
@@ -42,7 +58,7 @@ while data.time < 5:
 | Written for this | `Plugins/RammsCore/Tools/CurbBench/shim`: the part of Unreal's Core and Engine they use. `urlab/`: the part of URLab's. `src/robot.cpp`: the frame, the traces, the measuring |
 | Not here | Cameras, sensors, the arm's controllers (its joints are held where they were), network, anything drawn, Chaos |
 
-A frame goes as in Unreal with `urlab.LockedFrameSeconds`: the state is published, every component ticks on it, then the frame's physics steps are taken. Traces find the scene's boxes, meshes and height fields.
+A frame goes as in Unreal with `urlab.LockedFrameSeconds`: the state is published, every component ticks on it, then the frame's physics steps are taken. Traces find the scene's boxes, meshes and height fields. Every clock is the simulation's, so nothing depends on how busy the computer is.
 
 **Next to the editor.** On 2026-12-25 RAMMP Gen2 crossed the 13 [curb maps](../../Scripts/curb_maps/README.md) up and down in both. All 26 crossings came through in both, their times within 0.7 s of each other and mostly within 0.2 s, and until a crossing began its joints were the same to a thousandth of a radian. During one the two drift apart by up to 2 cm: contact is not the same to the last digit in two builds of MuJoCo. So a crossing that only just holds here may not there. Take what the bench finds to the editor ([`Scripts/curb_runner`](../../Scripts/curb_runner/README.md)) before believing it.
 
@@ -59,4 +75,4 @@ A frame goes as in Unreal with `urlab.LockedFrameSeconds`: the state is publishe
 python -m unittest discover -s mujoco/robot_host/tests
 ```
 
-A two-wheeled cart, its motor table and three components: it drives at the speed asked, takes a setting, says what it does not know, and does the same twice.
+A two-wheeled cart, its motor table and three components: it drives at the speed asked, takes a setting, refuses what is none, says what it does not know, and does the same twice.

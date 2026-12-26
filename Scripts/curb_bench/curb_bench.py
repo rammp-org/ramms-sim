@@ -6,7 +6,7 @@
     python Scripts/curb_bench/curb_bench.py compare Saved/CurbBench/now Saved/CurbBench/new
     python Scripts/curb_bench/curb_bench.py hunt --planner gen1 --out Saved/CurbBench/hunt
     python Scripts/curb_bench/curb_bench.py tune --planner gen1 --settings CRAWL,LEAD_UP --out Saved/CurbBench/tune
-    python Scripts/curb_bench/curb_bench.py show Saved/CurbBench/now 1234
+    python Scripts/curb_bench/curb_bench.py show Saved/CurbBench/now 1234 [--unreal]
 
 README.md, beside this, says what each does.
 """
@@ -44,10 +44,13 @@ def pairs(items):
 
 
 def number(text):
-    try:
-        return float(text)
-    except ValueError:
-        return text
+    """'40' -> 40, '4.1' -> 4.1, and what is no number as it is."""
+    for kind in (int, float):
+        try:
+            return kind(text)
+        except ValueError:
+            pass
+    return text
 
 
 def settings_of(args):
@@ -117,7 +120,11 @@ def tell(rows):
                      % (tried, 100 * count["failed"] / tried, 100 * upper(count["failed"], tried)))
     if crossed:
         lines.append("crossed in %.1f s on average; least margin %.1f cm, least clearance %.1f cm"
-                     % (mean(crossed, "seconds"), min(r["margin"] for r in crossed), min(r["clearance"] for r in crossed if r["clearance"] is not None)))
+                     % (mean(crossed, "seconds"), min(r["margin"] for r in crossed), min((r["clearance"] for r in crossed if r["clearance"] is not None), default=0.0)))
+        rocked = [r["rocked"] for r in crossed if r.get("rocked")]
+        if rocked:
+            lines.append("rocked in %d of them, its center of mass outside the wheels it stood on: for %.2f s at most, %.1f deg at most"
+                         % (len(rocked), max(rocked), max(r["tilt"] for r in crossed if r.get("rocked"))))
     for verdict in ("failed", "refused", "error"):
         for why, n in report.reasons(rows, verdict)[:4]:
             lines.append("  %-8s %5d  %s" % (verdict, n, why[:150]))
@@ -141,7 +148,7 @@ def read(folder):
 
 
 def meta_of(args, planner, settings, ranges, **more):
-    own = {k: getattr(args, k) for k in ("robot", "stance") if getattr(args, k, None)}
+    own = {k: getattr(args, k) for k in ("robot", "stance", "scene", "start_cm") if getattr(args, k, None)}
     return dict({"planner": planner.NAME, "settings": settings, "ranges": ranges, "dirs": args.dirs, "own": own, "about": planner.about(args),
                  "when": time.strftime("%Y-%m-%d %H:%M")}, **more)
 
@@ -202,7 +209,7 @@ def slack(row):
         return -1.0
     if row["verdict"] != "crossed":
         return 2.0                                # it said no, which is safe
-    return min(row["margin"] / 6.0, (row["clearance"] if row["clearance"] is not None else 9.0) / 4.0, 60.0 / max(row["seconds"], 1.0) / 3.0)
+    return max(0.0, min(row["margin"] / 6.0, (row["clearance"] if row["clearance"] is not None else 9.0) / 4.0, 60.0 / max(row["seconds"], 1.0) / 3.0))
 
 
 def hunt(args):

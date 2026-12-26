@@ -97,6 +97,17 @@ class RobotHost(unittest.TestCase):
         _, _, notes = self.drive(1, {})
         self.assertTrue(any("nolongerthere" in n.lower() for n in notes), notes)
 
+    def test_what_is_no_number_is_refused(self):
+        for name, value in (("Drive.MaxVelocity", "6O"), ("Drive.HoldWhenIdle", "perhaps"), ("Ramms.Curb.PlanInStep", "yes")):
+            with self.assertRaises(KeyError):
+                self.drive(1, {}, [(name, value)])
+        self.drive(1, {}, [("Drive.HoldWhenIdle", 0), ("Drive.HoldWhenIdle", "true"), ("Ramms.Curb.PlanInStep", 1.0)])
+
+    def test_a_record_cut_short_is_refused(self):
+        m = mujoco.MjModel.from_xml_string(CART)
+        with self.assertRaisesRegex(RuntimeError, "not JSON"):
+            robot.Robot(self.library, m, mujoco.MjData(m), record()[:-40])
+
     def test_the_same_twice(self):
         once, again = (self.drive(100, {"drive.forward": 0.7, "drive.turn": 0.3})[0] for _ in range(2))
         np.testing.assert_array_equal(once, again)

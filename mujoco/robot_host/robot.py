@@ -8,8 +8,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
-PHASES = ("Idle", "Approach", "Prepare", "Lift", "Shift", "Advance", "Plant", "Settle", "Done", "Aborted", "Faulted", "Cross", "Hold", "Paused")
-NEVER_BEGUN, OVER = ("Idle",), ("Idle", "Done", "Aborted", "Faulted")
+OVER = ("Idle", "Done", "Aborted", "Faulted")     # the curb controller's phases (state()["phase"]) with no crossing under way
 
 _library = None
 
@@ -32,8 +31,15 @@ def build(out=os.path.join(ROOT, "Saved", "RobotHost", "build")):
         done = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
         if done.returncode:
             raise SystemExit("%s failed:\n%s" % (" ".join(command), done.stdout[-4000:]))
-    if not os.path.exists(os.path.join(out, "CMakeCache.txt")):
+    # Made for one Python's MuJoCo: another one's (a new environment, an update) is made afresh.
+    import mujoco
+    cache, stamp, made_for = os.path.join(out, "CMakeCache.txt"), os.path.join(out, "made_for.txt"), "%s %s" % (sys.executable, mujoco.__version__)
+    if not (os.path.exists(cache) and os.path.exists(stamp) and open(stamp, encoding="utf-8").read() == made_for):
+        if os.path.exists(cache):
+            os.remove(cache)
         call([cmake(), "-S", HERE, "-B", out, "-DCMAKE_BUILD_TYPE=Release", "-DPython3_EXECUTABLE=" + sys.executable.replace("\\", "/")])
+        with open(stamp, "w", encoding="utf-8") as f:
+            f.write(made_for)
     call([cmake(), "--build", out, "--config", "Release", "-j", str(os.cpu_count() or 1)])
     for name in (os.path.join("Release", "robot_host.dll"), "robot_host.dll", "librobot_host.so", "librobot_host.dylib"):
         if os.path.exists(os.path.join(out, name)):
@@ -111,14 +117,15 @@ class Robot:
             raise RuntimeError("nothing to measure: the robot has no curb controller with legs")
 
     def measured(self):
+        """What the physics said since meter(): see README.md."""
         return json.loads(self.lib.robot_measured(self.handle))
 
     def state(self, motors=False):
-        out = json.loads(self.lib.robot_state(self.handle, motors))
-        out["phase"] = PHASES[out.get("phase", 0)]
-        return out
+        """Its drive mode, the curb controller's phase, status, margin (cm) and speed; with motors, each one's value, rate and commands."""
+        return dict({"phase": "Idle"}, **json.loads(self.lib.robot_state(self.handle, motors)))
 
     def crossing(self, lines=False):
+        """The last crossing's figures; with lines, its plan and what was logged too."""
         return json.loads(self.lib.robot_crossing(self.handle, lines))
 
     def notes(self):

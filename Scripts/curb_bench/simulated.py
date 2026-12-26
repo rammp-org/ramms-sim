@@ -14,6 +14,10 @@ import json
 import math
 import os
 import sys
+import tempfile
+
+import gen2
+import processes
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
@@ -42,15 +46,13 @@ _robot = {}
 def add_arguments(parser):
     parser.add_argument("--scene", help="simulated: the robot's folder (scene.xml and robot.json)")
     parser.add_argument("--start-cm", type=float, default=START_CM, help="simulated: from the robot's origin to the edge (default %(default)g)")
+    parser.add_argument("--unreal", action="store_true", help="simulated, show: drawn in a running editor as it goes (in_unreal.py)")
+    parser.add_argument("--speed", type=float, default=1.0, help="simulated, show --unreal: by the clock (default %(default)g)")
 
 
-def load(folder, library):
-    """The robot's model on two surfaces of its own instead of the map's, once a process."""
-    if _robot:
-        return _robot
-    sys.path.insert(0, HOST)
+def take(folder):
+    """The robot of a folder: its model, on two surfaces of its own instead of the map's, its record, and the stance it starts in."""
     import mujoco
-    import robot
     with open(os.path.join(folder, "robot.json"), encoding="utf-8") as f:
         record = f.read()
     pawn = json.loads(record)["pawns"][0]
@@ -83,10 +85,17 @@ def load(folder, library):
             spec.delete(body)
     for name in ("low", "high"):
         spec.worldbody.add_body(name=name).add_geom(name=name, type=mujoco.mjtGeom.mjGEOM_BOX, size=BOX, **(ground or {}))
-    m = spec.compile()
-    _robot.update(m=m, prefix=prefix, record=record, qpos=qpos, controls=controls, library=library, host=robot,
-                  free=next(j for j in range(m.njnt) if m.jnt_type[j] == mujoco.mjtJoint.mjJNT_FREE))
-    return _robot
+    spec.compiler.discardvisual = True            # what is only seen is most of a model's size, and nothing to its physics
+    return {"m": spec.compile(), "prefix": prefix, "record": record, "qpos": qpos, "controls": controls}
+
+
+def begin(robot, library):
+    """A robot (take(), its model as it is or the path of it saved) ready to cross, once a process."""
+    import mujoco
+    sys.path.insert(0, HOST)
+    import robot as host
+    m = robot["m"] if isinstance(robot["m"], mujoco.MjModel) else mujoco.MjModel.from_binary_path(robot["m"])
+    _robot.update(robot, m=m, library=library, host=host, free=next(j for j in range(m.njnt) if m.jnt_type[j] == mujoco.mjtJoint.mjJNT_FREE))
 
 
 def edge(s):
@@ -118,7 +127,7 @@ def lay(m, name, up, way, height, outward, under):
 
 
 def world(s):
-    """The robot's model in the scenario's world, and the normal of the surface it starts on."""
+    """The robot's model in the scenario's world, and the normals of the surfaces it starts and ends on."""
     import mujoco
     import numpy as np
     m, prefix = copy.copy(_robot["m"]), _robot["prefix"]
@@ -137,7 +146,7 @@ def world(s):
         m.body_sameframe[rider] = 0
     m.geom_friction[:, 0] *= s.get("grip", 1.0)
     mujoco.mj_setConst(m, mujoco.MjData(m))
-    return m, near[0]
+    return m, near[0], far[0]
 
 
 def stand(m, up, short):
@@ -165,30 +174,33 @@ def stand(m, up, short):
 
 
 def crossing(s, settings, start_cm=START_CM, lines=False, watch=None, settle=SETTLE_S):
-    """One crossing: its row. watch(robot, model, data), where given, is called every frame."""
-    import numpy as np
-    m, up = world(s)
+    """One crossing: its row. watch(robot, model, data), where given, is called four times a frame, a sixtieth of a second apart or so."""
+    m, up, beyond = world(s)
     d = stand(m, up, start_cm / 100)
     r = _robot["host"].Robot(_robot["library"], m, d, _robot["record"])
     try:
-        return cross(r, m, d, s, settings, up, lines, watch, settle, np)
+        return cross(r, m, d, s, settings, min(up[2], beyond[2]), lines, watch, settle)
     finally:
         r.free()
 
 
-def cross(r, m, d, s, settings, up, lines, watch, settle, np):
+def cross(r, m, d, s, settings, upright, lines, watch, settle):
+    import numpy as np
     r.set("Ramms.Curb.PlanInStep", 1)             # a plan is waited for: the same crossing is the same every time
     for name, value in settings.items():
-        r.set("CurbNegotiation.Tuning." + name[2:] if name.startswith("T.") else name, value)
+        try:
+            r.set("CurbNegotiation.Tuning." + name[2:] if name.startswith("T.") else name, value)
+        except KeyError:                          # and so it would be for every crossing
+            raise SystemExit("no setting %s, or not one that takes %s: T.<a field of the tuning>, Component.Property or a console variable" % (name, value))
     for name, value in _robot["controls"].items():
         r.hold(name, value)
     if s.get("edge_err") or s.get("step_err"):
         a = math.radians(s.get("approach", 0.0))
         r.seen((0.0, 0.0), (math.cos(a), math.sin(a)), s.get("edge_err", 0.0), 0.0, -s.get("step_err", 0.0))
     r.begin()
-    row, over, OVER = dict(s), None, r_over()
+    row, over = dict(s), None
     steps, asked, ended = max(1, round(STEPS_S / m.opt.timestep)), None, None
-    slope = math.degrees(math.acos(min(1.0, up[2])))
+    slope = math.degrees(math.acos(min(1.0, upright)))
     while over is None:
         r.tick(FRAME_S)
         now, state = d.time, r.state()
@@ -199,25 +211,27 @@ def cross(r, m, d, s, settings, up, lines, watch, settle, np):
                     return dict(row, verdict="refused", why=why)
                 asked = now
                 r.meter()
-        elif ended is None and state["phase"] in OVER:
+        elif ended is None and state["phase"] in _robot["host"].OVER:
             ended = now, state["phase"], state["status"]
         if asked is not None:
             r.control("drive.forward", 1.0 if ended is None else None)
-        if watch:
-            watch(r, m, d)
         if ended and now - ended[0] >= (AFTER_S if ended[1] == "Done" else 0.5):
             over = ended
         elif asked is not None and now - asked > TIMEOUT_S:
             over = now, "", "it never finished: " + state["status"]
         else:
-            r.step(steps)
+            for k in range(4) if watch else ():
+                r.step(steps * (k + 1) // 4 - steps * k // 4)
+                watch(r, m, d)
+            if not watch:
+                r.step(steps)
             if not np.isfinite(d.qpos).all():
                 over = now, "", "the simulation came apart"
     felt, told = r.measured(), r.crossing(lines)
     stats = told["stats"]
-    row.update(seconds=round(over[0] - asked, 2), margin=felt["margin"], clearance=stats["MinSwingClearanceCm"], tilt=felt["tilt"], stops=stats["Stops"],
-               plan_margin=stats["MinPlannedMarginCm"], told_margin=stats["MinMeasuredMarginCm"], holds=stats["Holds"], replans=stats["Replans"],
-               drift=round(stats["LateralDriftCm"], 2), effort=felt["effort"], at_limit=felt["at_limit"], seat_effort=felt["seat_effort"], seat_at_limit=felt["seat_at_limit"], peak=felt["peak"], shake=felt["shake"], status=over[2])
+    row.update({k: felt[k] for k in ("margin", "rocked", "tilt", "peak", "shake", "effort", "at_limit", "seat_effort", "seat_at_limit")},
+               seconds=round(over[0] - asked, 2), clearance=stats["MinSwingClearanceCm"], stops=stats["Stops"], plan_margin=stats["MinPlannedMarginCm"],
+               told_margin=stats["MinMeasuredMarginCm"], holds=stats["Holds"], replans=stats["Replans"], drift=round(stats["LateralDriftCm"], 2), status=over[2])
     why = ""
     if over[1] == "Faulted" and stats["CrossingSeconds"] == 0 and "refused" in over[2]:
         return dict(row, verdict="refused", why=over[2])
@@ -231,10 +245,6 @@ def cross(r, m, d, s, settings, up, lines, watch, settle, np):
     if lines:
         row.update(log=told["log"], plan=told["plan"], felt=felt)
     return row
-
-
-def r_over():
-    return _robot["host"].OVER
 
 
 def one(job):
@@ -259,23 +269,29 @@ def build():
 
 def run(work, cores, args):
     """A row for each (scenario, settings), in order, as they are done."""
-    from multiprocessing import get_context
-    where, library = folder(args), build()
-    for name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):    # a process a core is all of them
-        os.environ.setdefault(name, "1")
-    # (A process does a hundred or so and makes way: the controllers were never meant to come and go by the thousand.)
-    with get_context("spawn").Pool(min(cores, len(work)), load, (where, library), maxtasksperchild=100) as pool:
-        yield from pool.imap(one, [(s, settings, args.start_cm) for s, settings in work])
+    import mujoco
+    robot, library = take(folder(args)), build()
+    with tempfile.TemporaryDirectory() as there:  # compiled once, and small to load: a process of a hundred MB or two, not of a whole one
+        model = os.path.join(there, "robot.mjb")
+        mujoco.mj_saveModel(robot["m"], model)
+        yield from processes.each(one, [(s, settings, args.start_cm) for s, settings in work], cores, begin, (dict(robot, m=model), library))
 
 
 def show(scenario, settings, args):
     """One crossing in full: its plan, what the controller logged, and what was measured."""
-    load(folder(args), build())
-    row = crossing(scenario, settings, args.start_cm, lines=True)
+    begin(take(folder(args)), build())
+    window = None
+    if args.unreal:
+        import in_unreal
+        window = in_unreal.Window(scenario, _robot["m"], _robot["prefix"], speed=args.speed)
+    row = crossing(scenario, settings, args.start_cm, lines=True, watch=window)
+    if window:
+        window.close()
     out = ["%s: %s %s" % (scenario, row["verdict"], row["why"]), ""] + row.pop("plan", []) + [""] + row.pop("log", [])
     return "\n".join(out + ["", json.dumps(row)])
 
 
 def about(args):
+    """What was tried, for the report."""
     import mujoco
-    return {"robot": os.path.basename(folder(args)), "mujoco": mujoco.__version__}
+    return {"robot": os.path.basename(folder(args)), "mujoco": mujoco.__version__, "ramms-core": gen2.commit(gen2.CORE)}

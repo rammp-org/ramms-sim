@@ -230,8 +230,8 @@ namespace
 		double				MinMargin = 1e9, MinMarginAt = 0.0, MaxTilt = 0.0, MaxTiltAt = 0.0;
 		double				Strike = 0.0, StrikeAt = 0.0; // the hardest a body that is no wheel met the ground (N)
 		int					StrikeBody = -1;
-		std::vector<bool>	Seat; // whether it is one of the seat's
-		double				Steps = 0.0;
+		std::vector<bool>	Seat;					   // whether it is one of the seat's
+		double				Steps = 0.0, Rocked = 0.0; // in all, and with its center of mass outside what it stands on
 		struct FWork
 		{
 			double AtLimit = 0.0, Most = 0.0; // steps with one at its limit, and the most any gave of what it can
@@ -344,6 +344,7 @@ namespace
 				}
 			}
 			const double Margin = Inside(Pts, D->subtree_com + 3 * Root);
+			Rocked += Margin < 0.0 ? 1.0 : 0.0;
 			if (Margin < MinMargin)
 			{
 				MinMargin = Margin;
@@ -430,7 +431,7 @@ namespace
 			{
 				Out += '\\';
 			}
-			Out += C == '\n' ? ' ' : C;
+			Out += static_cast<unsigned char>(C) < 0x20 ? ' ' : C;
 		}
 		return Out;
 	}
@@ -538,6 +539,10 @@ ROBOT_API void* robot_new(mjModel* Model, mjData* Data, const char* Record, char
 		std::snprintf(Why, WhySize, "%s", S.c_str());
 		return nullptr;
 	};
+	if (mj_version() != mjVERSION_HEADER)
+	{
+		return Fail("built with MuJoCo " + std::to_string(mjVERSION_HEADER) + ", running with " + std::to_string(mj_version()));
+	}
 	FShimValue Root;
 	if (!FShimValue::FromJson(Record, Root))
 	{
@@ -566,7 +571,13 @@ ROBOT_API void* robot_new(mjModel* Model, mjData* Data, const char* Record, char
 		return Fail("no body of the model begins with " + Pre);
 	}
 
+	// Nothing of the last one's: its settings of console variables, its clock.
+	for (IConsoleVariable* V : IConsoleManager::Get().Variables)
+	{
+		V->Reset();
+	}
 	FRobot* R = new FRobot();
+	GShimClock = [R] { return R->Data->time; };
 	R->Model = Model;
 	R->Data = Data;
 	R->Prefix = Pre;
@@ -609,7 +620,7 @@ ROBOT_API void* robot_new(mjModel* Model, mjData* Data, const char* Record, char
 		const FShimValue* Class = C.Field("class");
 		const FShimValue* Name = C.Field("name");
 		UActorComponent*  Component = Class ? Make(Class->Word) : nullptr;
-		if (!Component)
+		if (!Component || !Name)
 		{
 			continue;
 		}
@@ -758,7 +769,7 @@ ROBOT_API const char* robot_measured(void* H)
 	};
 	R.Reply = "{\"margin\":" + Num(T.MinMargin * 100.0) + ",\"margin_at\":" + Num(T.MinMarginAt) + ",\"tilt\":" + Num(T.MaxTilt) + ",\"tilt_at\":" + Num(T.MaxTiltAt)
 		+ ",\"strike\":" + Num(T.Strike) + ",\"strike_at\":" + Num(T.StrikeAt) + ",\"strike_body\":\"" + Name(mjOBJ_BODY, T.StrikeBody) + "\",\"peak\":" + Num(T.PeakA)
-		+ ",\"shake\":" + Num(T.Steps > 0.0 ? std::sqrt(T.SumA2 / T.Steps) : 0.0);
+		+ ",\"shake\":" + Num(T.Steps > 0.0 ? std::sqrt(T.SumA2 / T.Steps) : 0.0) + ",\"rocked\":" + Num(T.Rocked * M->opt.timestep);
 	for (int k = 0; k < 2; ++k)
 	{
 		const std::string Of = k ? "seat_" : "";
@@ -803,8 +814,7 @@ ROBOT_API int robot_set(void* H, const char* Name, const char* Text)
 	const std::string N(Name);
 	if (IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(Name))
 	{
-		V->Set(std::atof(Text));
-		return 1;
+		return V->SetText(Text) ? 1 : 0;
 	}
 	const std::size_t Dot = N.find('.');
 	if (!R || Dot == std::string::npos || !R->Named.count(N.substr(0, Dot)))
@@ -853,7 +863,16 @@ ROBOT_API void robot_seen(void* H, double X, double Y, double NX, double NY, dou
 /** What the record had that was not taken. */
 ROBOT_API const char* robot_notes(void* H)
 {
-	return static_cast<FRobot*>(H)->Notes.c_str();
+	FRobot& R = *static_cast<FRobot*>(H);
+	R.Reply = R.Notes;
+	for (const auto& N : R.Named)
+	{
+		if (const UDataTable* T = dynamic_cast<const UDataTable*>(N.second)) // (its rows as they have been read by now)
+		{
+			R.Reply += T->Notes;
+		}
+	}
+	return R.Reply.c_str();
 }
 
 /** The robot now, as JSON: its motors, its drive mode, and its curb crossing. */
@@ -868,7 +887,12 @@ ROBOT_API const char* robot_state(void* H, int bMotors)
 	}
 	if (R.Curb)
 	{
-		O += ",\"phase\":" + std::to_string(static_cast<int>(R.Curb->GetPhase()));
+		const char* Phase = "";
+		for (const FShimEnumName& N : TShimEnumNames<ERammsCurbPhase>::Names)
+		{
+			Phase = N.Value == static_cast<int64>(R.Curb->GetPhase()) ? N.Name : Phase;
+		}
+		O += std::string(",\"phase\":\"") + Phase + "\"";
 		O += ",\"status\":\"" + Escape(*R.Curb->GetStatusText()) + "\"";
 		O += ",\"margin\":" + Num(R.Curb->GetStabilityMargin());
 		const FVector2D V = R.Curb->GetDriveSpeed();
@@ -956,5 +980,6 @@ ROBOT_API void robot_free(void* H)
 	}
 	R->Pawn.Owned.clear();
 	AAMjManager::Engine() = nullptr;
+	GShimClock = nullptr;
 	delete R;
 }
