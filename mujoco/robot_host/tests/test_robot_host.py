@@ -29,11 +29,13 @@ CART = """
         <geom type="cylinder" size="0.1 0.02" euler="90 0 0" mass="1"/></body>
       <body name="Cart_right" pos="0 -0.25 0"><joint name="Cart_wheel_right" axis="0 1 0" damping="0.01"/>
         <geom type="cylinder" size="0.1 0.02" euler="90 0 0" mass="1"/></body>
+      <body name="Cart_arm" pos="0 0 0.2"><joint name="Cart_arm" axis="0 0 1" damping="1"/><geom type="box" size="0.2 0.02 0.02" mass="0.5"/></body>
     </body>
   </worldbody>
   <actuator>
     <motor name="Cart_wheel_left" joint="Cart_wheel_left" ctrlrange="-50 50"/>
     <motor name="Cart_wheel_right" joint="Cart_wheel_right" ctrlrange="-50 50"/>
+    <position name="Cart_arm" joint="Cart_arm" kp="20"/>
   </actuator>
 </mujoco>
 """
@@ -60,6 +62,7 @@ class RobotHost(unittest.TestCase):
     def drive(self, frames, controls, settings=()):
         m = mujoco.MjModel.from_xml_string(CART)
         d = mujoco.MjData(m)
+        d.ctrl[m.actuator("Cart_arm").id] = 0.5
         r = robot.Robot(self.library, m, d, record())
         try:
             for name, value in settings:
@@ -83,6 +86,19 @@ class RobotHost(unittest.TestCase):
     def test_stands_with_no_control(self):
         q, _, _ = self.drive(100, {})
         self.assertLess(np.hypot(q[0], q[1]), 0.01)
+
+    def test_what_no_motor_commands_stays_as_it_was(self):
+        """An arm, whose controller is not here: at data.ctrl as it was given."""
+        q, _, _ = self.drive(150, {})
+        self.assertAlmostEqual(q[-1], 0.5, delta=0.01)
+
+    def test_one_that_is_freed_says_so(self):
+        m = mujoco.MjModel.from_xml_string(CART)
+        r = robot.Robot(self.library, m, mujoco.MjData(m), record())
+        r.free()
+        r.free()
+        with self.assertRaisesRegex(RuntimeError, "freed"):
+            r.tick(0.02)
 
     def test_a_setting_is_taken(self):
         _, v, _ = self.drive(150, {"drive.forward": 0.5}, [("Drive.MaxVelocity", 60)])

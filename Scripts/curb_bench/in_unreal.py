@@ -3,7 +3,7 @@
 
     python Scripts/curb_bench/curb_bench.py show Saved/CurbBench/now 1234 --scene Saved/RobotHost/<robot> --unreal
 
-Unreal is an editor playing the flat curb map (/Game/Maps/Curb/Map_Curb, scenario S0) with the same robot. The sidewalk is drawn as high as
+Unreal is an editor playing the flat curb map (/Game/Maps/Curb/Map_Curb_S0_URL) with the same robot. The sidewalk is drawn as high as
 the crossing's curb, and a curb off square is the robot coming at it askew. Sloped surfaces are not drawn so.
 
 Needs pyzmq and msgpack besides.
@@ -25,9 +25,26 @@ w = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_game_world()
 for a in unreal.GameplayStatics.get_all_actors_of_class(w, unreal.StaticMeshActor):
     if a.get_actor_label() == "Curb_Sidewalk":
         k = a.get_actor_scale3d()
-        a.set_actor_scale3d(unreal.Vector(k.x, k.y, 2.0 * (%f - a.get_actor_location().z) / 100.0))
-        print("sidewalk set")
+        a.set_actor_scale3d(unreal.Vector(k.x, k.y, %s))
+        print("sidewalk was", k.z)
 """
+
+
+def play(path, speed=1.0):
+    """A recording of many robots (recording.py) played in the running Unreal."""
+    import subprocess
+    code = """
+import unreal
+w = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_game_world()
+if w is None:
+    raise RuntimeError("nothing is playing: play a level with this robot first")
+replay = unreal.RammsRobotReplay.play_file(w, %r, %r)
+print("replay of %%d robots" %% replay.get_robot_count() if replay else "no replay: its log says why (LogRammsRobotReplay)")
+""" % (path.replace("\\", "/"), speed)
+    done = subprocess.run([sys.executable, os.path.join(SCRIPTS, "editor_remote_exec.py"), "--code", "exec(%r)" % code], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    if "replay of" not in done.stdout:
+        raise SystemExit("Unreal does not play it: %s" % done.stdout.strip()[-600:])
+    print("Unreal plays it (ramms.RobotReplay.Speed, .Time, .Stop)")
 
 
 class Window:
@@ -70,14 +87,18 @@ class Window:
         road = L.surface_z(ct.E0[0] - 10, ct.E0[1])
         self.at = np.array([at[0], -at[1], road + (0.0 if up else high)]) / 100
         self.turn = np.array([math.cos(a / 2), 0.0, 0.0, math.sin(a / 2)])       # the edge's normal is turned -a here, and not there
-        self.python(SIDEWALK % (road + high))
+        self.was = self.sidewalk("2.0 * (%f - a.get_actor_location().z) / 100.0" % (road + high))
         self.bridge.call("set_mode", mode="puppet")
 
-    def python(self, code):
+    def sidewalk(self, scale):
+        """Its box's height set, as a scale: what it was."""
+        import re
         import subprocess
-        done = subprocess.run([sys.executable, os.path.join(SCRIPTS, "editor_remote_exec.py"), "--code", code], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-        if "sidewalk set" not in done.stdout:
+        done = subprocess.run([sys.executable, os.path.join(SCRIPTS, "editor_remote_exec.py"), "--code", "exec(%r)" % (SIDEWALK % scale)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        was = re.search(r"sidewalk was ([\d.]+)", done.stdout)
+        if not was:
             print("the sidewalk is not as high as the curb: Unreal said %s" % done.stdout.strip()[-300:])
+        return was and was.group(1)
 
     def __call__(self, robot, m, d):
         import mujoco
@@ -96,5 +117,8 @@ class Window:
         self.bridge.call("step", n_steps=1, time=float(d.time), qpos=qpos.tolist(), qvel=qvel.tolist(), observations="minimal")
 
     def close(self):
+        """Unreal's robot is its own again, and its sidewalk as it was, however the crossing ended."""
+        if self.was:
+            self.sidewalk(self.was)
         self.bridge.call("set_mode", mode="live")
         self.bridge.close()

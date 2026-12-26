@@ -34,7 +34,11 @@ def build(out=os.path.join(ROOT, "Saved", "RobotHost", "build")):
     # Made for one Python's MuJoCo: another one's (a new environment, an update) is made afresh.
     import mujoco
     cache, stamp, made_for = os.path.join(out, "CMakeCache.txt"), os.path.join(out, "made_for.txt"), "%s %s" % (sys.executable, mujoco.__version__)
-    if not (os.path.exists(cache) and os.path.exists(stamp) and open(stamp, encoding="utf-8").read() == made_for):
+    was = ""
+    if os.path.exists(cache) and os.path.exists(stamp):
+        with open(stamp, encoding="utf-8") as f:
+            was = f.read()
+    if was != made_for:
         if os.path.exists(cache):
             os.remove(cache)
         call([cmake(), "-S", HERE, "-B", out, "-DCMAKE_BUILD_TYPE=Release", "-DPython3_EXECUTABLE=" + sys.executable.replace("\\", "/")])
@@ -52,6 +56,13 @@ def load(path):
     if _library is None:
         import mujoco  # noqa: F401  (its library first: robot_host takes the one that is loaded)
         lib = C.CDLL(path)
+        lib.robot_error.restype, lib.robot_error.argtypes = C.c_char_p, []
+
+        def said(result, function, arguments):    # what Unreal would have stopped on ends the call here
+            wrong = lib.robot_error()
+            if wrong:
+                raise RuntimeError(wrong.decode())
+            return result
         text, handle = C.c_char_p, C.c_void_p
         for name, result, arguments in (
                 ("robot_new", handle, [handle, handle, text, text, C.c_int]), ("robot_begin", None, [handle]), ("robot_free", None, [handle]),
@@ -63,6 +74,7 @@ def load(path):
                 ("robot_log", None, [C.c_int])):
             function = getattr(lib, name)
             function.restype, function.argtypes = result, arguments
+            function.errcheck = said
         _library = lib
     return _library
 
@@ -73,9 +85,15 @@ class Robot:
     def __init__(self, library, m, d, record):
         self.lib, self.m, self.d = load(library), m, d
         why = C.create_string_buffer(400)
-        self.handle = self.lib.robot_new(m._address, d._address, record.encode(), why, len(why))
-        if not self.handle:
+        self._handle = self.lib.robot_new(m._address, d._address, record.encode(), why, len(why))
+        if not self._handle:
             raise RuntimeError(why.value.decode())
+
+    @property
+    def handle(self):
+        if self._handle is None:
+            raise RuntimeError("this robot has been freed")
+        return self._handle
 
     def begin(self):
         """The components' play begins, the model where it is to start."""
@@ -133,8 +151,9 @@ class Robot:
         return self.lib.robot_notes(self.handle).decode().split("\n")[:-1]
 
     def free(self):
-        self.lib.robot_free(self.handle)
-        self.handle = None
+        self._handle, handle = None, self._handle
+        if handle is not None:
+            self.lib.robot_free(handle)
 
 
 if __name__ == "__main__":

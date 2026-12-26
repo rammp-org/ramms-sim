@@ -3,11 +3,17 @@
 import argparse
 import contextlib
 import io
+import json
+import math
 import os
+import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import types
 import unittest
+import unittest.mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import curb_bench  # noqa: E402
@@ -16,30 +22,39 @@ import processes  # noqa: E402
 import report  # noqa: E402
 import scenarios as S  # noqa: E402
 
+try:
+    import mujoco
+    import numpy as np
+except ImportError:                               # the planners with physics need them, the rest does not
+    mujoco = None
 
-def fake(limit=12.0):
-    """A planner that crosses up to a height, by a setting, and refuses what is far off square."""
+
+def fake(limit=12.0, **more):
+    """A planner that crosses up to a height, by a setting, and refuses what is far off square. more: what every row has besides."""
     planner = types.ModuleType("fake")
-    planner.NAME, planner.IGNORES, planner.SETTINGS = "fake", (), {"limit": (5.0, 20.0)}
+    planner.NAME, planner.IGNORES, planner.SETTINGS, planner.OWN = "fake", (), {"limit": (5.0, 20.0)}, ("robot",)
     planner.RANGES = {"step": (4.0, 16.0), "approach": (-20.0, 20.0)}
     planner.about = lambda args: {}
 
     def run(work, cores, args):
         for s, settings in work:
             most = settings.get("limit", limit)
-            row = dict(s, seconds=10.0 + most / 10, margin=most - abs(s["step"]) + 0.5, clearance=3.0, tilt=0.0)
-            if abs(s["approach"]) > 18:
+            row = dict(s, seconds=10.0 + most / 10, margin=most - abs(s["step"]) + 0.5, clearance=3.0, tilt=0.0, **more)
+            if settings.get("bad"):
+                yield dict(s, verdict="error", why="no setting bad")
+            elif abs(s["approach"]) > 18:
                 yield dict(s, verdict="refused", why="it is %.1f deg off square" % s["approach"])
             elif abs(s["step"]) > most:
                 yield dict(row, verdict="failed", why="too high by %.1f cm" % (abs(s["step"]) - most))
             else:
                 yield dict(row, verdict="crossed", why="")
     planner.run = run
+    planner.show = lambda s, settings, args: (next(run([(s, settings)], 1, args)), "in full, by %s" % args.robot)
     return planner
 
 
 def arguments(**more):
-    base = dict(planner="fake", n=400, seed="1", jobs=1, dirs="both", range=None, only=False, set=None, settings_file=None, grid=None, limit=None, settings=None)
+    base = dict(planner="fake", n=400, seed="1", jobs=1, dirs="both", range=None, only=False, set=None, settings_file=None, grid=None, limit=None, settings=None, robot=None)
     return argparse.Namespace(**dict(base, **more))
 
 
@@ -53,6 +68,22 @@ class Scenarios(unittest.TestCase):
         a = S.sample({"step": (4, 15), "approach": (-10, 10)}, "up", 20)
         b = S.sample({"step": (4, 15), "approach": (-10, 10), "load": (0.5, 1.5)}, "up", 20)
         self.assertEqual([(x["step"], x["approach"]) for x in a], [(x["step"], x["approach"]) for x in b])
+
+    def test_nor_does_a_new_key_or_a_planner_with_others(self):
+        ranges = {"step": (4, 15), "approach": (-10, 10)}
+        a = S.sample(ranges, "both", 200)
+        with unittest.mock.patch.dict(S.KEYS, {k: S.KEYS[k] for k in reversed(S.KEYS)} | {"gutter": ("cm", 0.0, "")}):
+            b = S.sample(dict(ranges, gutter=(0, 3)), "both", 200)
+        self.assertEqual(a, [{k: x[k] for k in ("id", "step", "approach")} for x in b])
+
+    def test_a_choice(self):
+        some = S.sample({"step": (4, 15), "stance": ("a", "b")}, "both", 400)
+        for up in (True, False):                                  # by the draw, not by the number of the crossing
+            for even in (True, False):
+                share = [x["stance"] == "a" for x in some if (x["step"] > 0) == up and (x["id"] % 2 == 0) == even]
+                self.assertTrue(0.3 < sum(share) / len(share) < 0.7)
+        self.assertEqual(S.near(some[0], {"step": (4, 15), "stance": ("a", "b")}, curb_bench.random.Random(1), 0.2, 9)["stance"], some[0]["stance"])
+        self.assertEqual({x["stance"] for x in S.grid({"step": (5, 15), "stance": ("a", "b")}, "up", {"step": 2})}, {"a", "b"})
 
     def test_in_range_and_the_way_asked(self):
         for s in S.sample({"step": (4, 15), "grip": (0.6, 1.0)}, "down", 200):
@@ -68,8 +99,13 @@ class Scenarios(unittest.TestCase):
         for ranges, dirs in (({"step": (4, 15), "hight": (0, 1)}, "both"), ({"step": (-4, 15)}, "both"), ({"approach": (0, 1)}, "up"), ({"step": (4, 5)}, "sideways")):
             with self.assertRaises(ValueError):
                 S.check(ranges, dirs)
-        with self.assertRaises(ValueError):
-            S.parse_range("9:3")
+        for text in ("9:3", "a:b", "1:2:3", "nan", "0:inf", ""):
+            with self.assertRaises(S.Wrong):
+                S.parse_range(text)
+        with self.assertRaisesRegex(S.Wrong, "in cm"):            # meters
+            S.check({"step": S.parse_range("0.10:0.15")}, "up")
+        with self.assertRaisesRegex(S.Wrong, "near_rise"):
+            S.grid({"step": (4, 5)}, "up", {"near_rise": 3})
 
 
 class Bound(unittest.TestCase):
@@ -118,8 +154,27 @@ class Words(unittest.TestCase):
         self.assertLess(curb_bench.slack(dict(row, verdict="failed")), curb_bench.slack(row))
 
     def test_what_is_told_of_a_run(self):
-        row = dict(verdict="crossed", margin=-2.0, clearance=None, seconds=9.0, tilt=1.5, rocked=0.25)
-        self.assertIn("rocked in 1 of them", curb_bench.tell([row, dict(row, margin=3.0, rocked=0)]))
+        row = dict(verdict="crossed", margin=-2.0, clearance=None, seconds=9.0, tilt=1.5, turn=-3.0, rough="it turned 3.0 deg")
+        said = curb_bench.tell([row, dict(row, margin=3.0, turn=1.0, rough="")] + [dict(verdict="error", why="x")] * 3)
+        self.assertIn("1 of them it crossed roughly", said)
+        self.assertIn("turned 2.0 deg on average and 3.0 at most", said)
+        self.assertIn("3 OF THEM ARE ERRORS", said)
+        self.assertIn("under", said)
+        self.assertNotIn("under", curb_bench.tell([row] * 9, {"grid": ["step=9"]}))        # no sample, no bound
+        # What it refused is no crossing it came through: the bound is of the 59 it took on.
+        self.assertIn("under 4.95 %", curb_bench.tell([row] * 59 + [dict(verdict="refused", why="x")] * 900))
+
+    def test_what_failures_have_in_common(self):
+        rows = [dict(verdict="failed" if e > 0.6 else "crossed", step_err=e, step=s) for e in (0.1, 0.4, 0.7, 0.9) for s in (5, 10, 15)]
+        self.assertEqual(curb_bench.where(rows), ["step_err 0.7 to 0.9 (of 0.1 to 0.9)"])
+
+    def test_no_setting_is_worth_a_fall(self):
+        good = dict(verdict="crossed", margin=5.0, clearance=3.0, seconds=9.0, tilt=0.0)
+        no, fell = dict(verdict="refused"), dict(good, verdict="failed")
+        self.assertGreater(sum(map(curb_bench.cost, [good] * 90 + [fell])), sum(map(curb_bench.cost, [no] * 91)))
+        self.assertGreater(curb_bench.cost(no), curb_bench.cost(good))
+        for worse in (dict(margin=-40.0), dict(turn=-3.5), dict(rough="x"), dict(clearance=0.5), dict(peak=5.0)):
+            self.assertGreater(curb_bench.cost(dict(good, margin=-1.0, **worse) if "margin" not in worse else dict(good, **worse)), curb_bench.cost(dict(good, margin=-1.0)))
 
 
 class Bench(unittest.TestCase):
@@ -132,6 +187,28 @@ class Bench(unittest.TestCase):
         with contextlib.redirect_stdout(said):
             what(arguments(**more))
         return said.getvalue()
+
+    def tearDown(self):
+        shutil.rmtree(self.folder)
+
+    def gate(self, before, after, **more):
+        """What compare --gate says, and whether it stops."""
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            try:
+                curb_bench.compare(argparse.Namespace(before=self.out(before), after=self.out(after), gate=True, **more))
+            except SystemExit as stop:
+                self.assertEqual(stop.code, 1)
+                return True, said.getvalue()
+        return False, said.getvalue()
+
+    def rows(self, name, rows, **meta):
+        """A run as its files have it."""
+        os.makedirs(self.out(name))
+        with open(os.path.join(self.out(name), "rows.jsonl"), "w") as f:
+            f.writelines(json.dumps(r) + "\n" for r in rows)
+        with open(os.path.join(self.out(name), "run.json"), "w") as f:
+            json.dump(dict(dict(planner="fake", settings={}, own={}, about={}), **meta), f)
 
     def out(self, name):
         return os.path.join(self.folder, name)
@@ -147,13 +224,91 @@ class Bench(unittest.TestCase):
             page = f.read()
         self.assertIn("too high by", page)
         self.assertNotIn("{{", page)
-        both = argparse.Namespace(before=self.out("a"), after=self.out("b"), gate=True)
-        with self.assertRaises(SystemExit) as stop, contextlib.redirect_stdout(io.StringIO()) as said:
-            curb_bench.compare(both)
-        self.assertEqual(stop.exception.code, 1)
-        self.assertIn("newly failed", said.getvalue())
-        with contextlib.redirect_stdout(io.StringIO()):           # and the other way round nothing has
-            curb_bench.compare(argparse.Namespace(before=self.out("b"), after=self.out("a"), gate=True))
+        stopped, said = self.gate("a", "b")
+        self.assertTrue(stopped)
+        self.assertIn("newly failed", said)
+        self.assertIn("limit: its own -> 10", said)
+        self.assertFalse(self.gate("b", "a")[0])                  # and the other way round nothing has
+
+    def test_the_gate(self):
+        good = [dict(id=k, step=5.0 + k, verdict="crossed", why="", seconds=9.0, margin=4.0, clearance=2.0, tilt=0.0) for k in range(20)]
+        self.rows("good", good)
+        same = [dict(r) for r in good]
+        for name, rows, meta, says in (
+                ("same", same, {}, None), ("longer", same + [dict(good[0], id=99, step=4.5)], {}, None),
+                ("fell", [dict(good[0], verdict="failed")] + same[1:], {}, "1 newly failed"),
+                ("no", [dict(good[0], verdict="refused")] + same[1:], {}, "1 newly refused"),
+                ("broken", [dict(r, verdict="error") for r in good], {}, "20 newly an error"),
+                ("short", same[:5], {}, "15 of the 20"), ("other", same[:19] + [dict(good[19], step=7.7)], {}, "1 of the 20"),
+                ("rocks", [dict(good[0], margin=-30.0)] + same[1:], {}, "1 crossed roughly"),
+                ("turns", [dict(good[0], rough="it turned")] + same[1:], {}, "1 crossed roughly"),
+                ("part", same, {"partial": "stopped by hand"}, "only a part"), ("planner", same, {"planner": "gen1"}, "not the same planner"),
+                ("robot", same, {"own": {"robot": "b.planin"}}, "not the same robot")):
+            self.rows(name, rows, **meta)
+            stopped, said = self.gate("good", name)
+            self.assertEqual(stopped, says is not None, (name, said))
+            self.assertIn(says or "Nothing is worse", said)
+        self.assertFalse(self.gate("good", "no", allow_refusals=True)[0])
+        self.assertTrue(self.gate("good", "fell", allow_refusals=True)[0])
+        self.assertTrue(self.gate("no", "fell")[0])
+        self.rows("elsewhere", same, own={"robot": "/there/a.planin"})
+        self.rows("here", same, own={"robot": "/here/a.planin"})
+        self.assertFalse(self.gate("elsewhere", "here")[0])
+
+    def test_a_mistake_ends_it_at_once(self):
+        with self.assertRaisesRegex(SystemExit, "every crossing is an error: no setting bad"):
+            self.do(curb_bench.run, out=self.out("e"), set=["bad=1"])
+        with self.assertRaisesRegex(SystemExit, "no setting"):
+            self.do(curb_bench.run, out=self.out("e"), set=["limit=nan"])
+        with self.assertRaises(S.Wrong):
+            self.do(curb_bench.run, out=self.out("e"), grid=["step=many"])
+
+    def test_what_there_is_of_a_run_is_kept(self):
+        planner, whole = sys.modules["fake"], sys.modules["fake"].run
+
+        def ends(work, cores, args):
+            for k, row in enumerate(whole(work, cores, args)):
+                if k == 30:
+                    raise how
+                yield dict(row, shake=math.inf)
+        planner.run = ends
+        for how in (KeyboardInterrupt(), SystemExit("one of the processes ended"), RuntimeError("x")):
+            with self.assertRaises((SystemExit, RuntimeError)):
+                self.do(curb_bench.run, out=self.out("p"))
+            rows, meta = curb_bench.read(self.out("p"))
+            self.assertEqual(len(rows), 30)
+            self.assertIsNone(rows[0]["shake"])
+            self.assertTrue(meta["partial"])
+            with open(os.path.join(self.out("p"), "report.html"), encoding="utf-8") as f:
+                self.assertIn("Only a part of a run", f.read())
+        planner.run = whole
+        self.assertIn("takes the place of", self.do(curb_bench.run, out=self.out("p")))
+        self.assertNotIn("partial", curb_bench.read(self.out("p"))[1])
+
+    def test_grid_is_what_is_run(self):
+        self.do(curb_bench.run, out=self.out("g"), grid=["step=3", "approach=5"])
+        rows, _ = curb_bench.read(self.out("g"))
+        self.assertEqual((len(rows), len({r["approach"] for r in rows})), (30, 5))
+
+    def test_which_are_replayed(self):
+        rows = [dict(id=k, verdict=v, margin=m, clearance=3.0, seconds=9.0) for k, (v, m) in enumerate((("crossed", 5.0), ("failed", -9.0), ("crossed", 1.0), ("refused", None), ("error", None)))]
+        rows[0]["rough"] = "it turned"
+        ask = lambda **more: [r["id"] for r in curb_bench.picked(rows, argparse.Namespace(**dict(dict(ids=None, which="all", worst=False, n=64, folder="x"), **more)))]
+        self.assertEqual(ask(), [0, 1, 2, 3])
+        self.assertEqual(ask(worst=True, n=2), [1, 2])
+        self.assertEqual((ask(which="failed"), ask(which="rough"), ask(ids="3,0")), ([1], [0, 1], [3, 0]))
+        with self.assertRaises(SystemExit):
+            ask(ids="77")
+
+    def test_show(self):
+        self.do(curb_bench.run, out=self.out("s"), n=20, set=["limit=9"], robot="was.planin")
+        said = self.do(curb_bench.show, folder=self.out("s"), id="7")
+        self.assertIn("by was.planin", said)
+        self.assertNotIn("NOT AS", said)                          # with the run's own settings
+        self.assertIn("by here.planin", self.do(curb_bench.show, folder=self.out("s"), id="7", robot="here.planin"))
+        sys.modules["fake"] = fake(more=1)
+        sys.modules["fake"].show = lambda s, settings, args: (dict(verdict="failed", seconds=1.0, margin=0.0), "")
+        self.assertIn("NOT AS IN THE RUN", self.do(curb_bench.show, folder=self.out("s"), id="7"))
 
     def test_hunt_closes_in(self):
         sys.modules["fake"] = fake(limit=15.6)                     # one in thirty fails
@@ -170,6 +325,37 @@ class Bench(unittest.TestCase):
             self.assertGreater(curb_bench.json.load(f)["limit"], 15.0)
         self.assertIn("On crossings it has not seen", said)
         self.assertIn("failed -> crossed", said)
+
+    def test_tune_is_judged_on_crossings_it_has_not_seen(self):
+        planner, tried = sys.modules["fake"], []
+        whole = planner.run
+        planner.run = lambda work, cores, args: (tried.append([s["step"] for s, _ in work]), whole(work, cores, args))[1]
+        self.do(curb_bench.tune, out=self.out("t"), n=50, rounds=2, tries=4, each=10)
+        self.assertEqual([len(t) for t in tried], [50, 50, 50, 50])        # two rounds of five settings on ten, then before and after
+        self.assertEqual(tried[2], tried[3])
+        self.assertFalse(set(tried[2]) & (set(tried[0]) | set(tried[1])))
+
+    def test_tune_does_not_dare(self):
+        """Refuses over its limit; over 12 cm it falls one time in ten. What it dares is not better."""
+        planner = fake()
+
+        def run(work, cores, args):
+            for s, settings in work:
+                h = abs(s["step"])
+                row = dict(s, seconds=9.0, margin=4.0, clearance=3.0, tilt=0.0, why="")
+                yield dict(s, verdict="refused", why="too high") if h > settings.get("limit", 12.0) else dict(row, verdict="failed" if h > 12 and int(h * 1000) % 10 == 0 else "crossed")
+        planner.run = run
+        sys.modules["fake"] = planner
+        try:
+            self.do(curb_bench.tune, out=self.out("t"), n=600, rounds=6, tries=20, each=40)
+            dared = False
+        except SystemExit as why:
+            self.assertIn("do not use them", str(why))
+            dared = True
+        self.assertEqual(os.path.exists(os.path.join(self.out("t"), "settings.worse.json")), dared)
+        self.assertEqual(os.path.exists(os.path.join(self.out("t"), "settings.json")), not dared)
+        failed = [sum(r["verdict"] == "failed" for r in curb_bench.read(os.path.join(self.out("t"), k))[0]) for k in ("before", "after")]
+        self.assertEqual(failed[1] > failed[0], dared)
 
 
 class Gen2(unittest.TestCase):
@@ -190,7 +376,9 @@ class Gen2(unittest.TestCase):
 
     def test_case(self):
         line = gen2.case({"id": 3, "step": -12.5, "approach": 4.0, "step_err": 0.5, "grip": 0.7}, {"T.LegSpeed": 40.0, "Ramms.Curb.X": 1})
-        self.assertEqual(line, "id=3 step=-12.5 approach=4 true_far=0.5 T.LegSpeed=40.0")
+        # Down 12.5 cm with the far side half a centimeter higher than it is told: it is told 13.
+        self.assertEqual(line, "id=3 step=-13 approach=4 true_far=0.5 T.LegSpeed=40.0")
+        self.assertIn(' robot="', gen2.case({"id": 0, "step": 5.0}, {}, "Unreal Projects/a.planin"))
         self.assertEqual(gen2.cvars({"T.LegSpeed": 40.0, "Ramms.Curb.X": 1}), ("Ramms.Curb.X=1",))
 
 
@@ -198,6 +386,176 @@ class Report(unittest.TestCase):
     def test_reasons_are_one_but_for_their_numbers(self):
         rows = [{"verdict": "failed", "why": w} for w in ("too high by 1.5 cm", "too high by 3 cm", "it fell")]
         self.assertEqual(report.reasons(rows, "failed"), [("too high by 1.5 cm", 2), ("it fell", 1)])
+
+    @unittest.skipUnless(shutil.which("node"), "no node")
+    def test_the_page_runs(self):
+        """Its script, with the little of a browser it asks for: with rows, with nothing that varies, with no rows."""
+        row = dict(id=1, step=5.0, approach=1.0, verdict="failed", why="<b>it's</b> </script>", seconds=1.0, margin=None, clearance=None, stance="a")
+        for rows in ([row, dict(row, step=-6.0, verdict="crossed", margin=2.0, stance="b")], [row], []):
+            with tempfile.TemporaryDirectory() as there:
+                path = os.path.join(there, "r.html")
+                report.write(path, rows, {"planner": "x"}, "said")
+                with open(path, encoding="utf-8") as f:
+                    page = f.read()
+                self.assertEqual(page.count("</script>"), 1)
+                script = re.search(r"<script>(.*)</script>", page, re.S).group(1)
+                done = subprocess.run(["node", "-e", BROWSER + script + ";console.log('rows', $('table').children.length)"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+                self.assertIn("rows %d" % (len(rows) + 1), done.stdout)
+
+
+BROWSER = """
+const made = {}, element = () => { const e = { children: [], style: {}, classList: { add() {}, remove() {} }, append(...c) { for (const x of c) { e.children.push(x); if (x.selected || e.value === undefined) e.value = x.value; } },
+  setAttribute() {}, addEventListener() {}, querySelectorAll() { return []; }, replaceChildren(...c) { e.children = c; }, insertRow() { const r = element(); e.children.push(r); return r; }, insertCell() { return e.insertRow(); } }; return e; };
+const document = { getElementById: id => made[id] ??= element(), createElement: element, createElementNS: element };
+"""
+
+
+@unittest.skipIf(mujoco is None, "no mujoco")
+class Worlds(unittest.TestCase):
+    """The ground a robot of the simulated planner is given is the scenario's: looked at with rays, not with what laid it."""
+
+    ROBOT = """<mujoco><worldbody><geom name="_" type="sphere" size="0.01" pos="0 0 9"/>
+      <body name="low"><geom name="low" type="box" size="3 4 0.5"/></body><body name="high"><geom name="high" type="box" size="3 4 0.5"/></body>
+      <body name="R_base" pos="0 0 2"><freejoint name="R_free"/><geom name="g" size="0.1" mass="50"/>
+        <body name="R_rider" pos="0 0 0.5"><geom size="0.1" mass="80"/></body></body></worldbody></mujoco>"""
+
+    def setUp(self):
+        import simulated
+        self.planner = simulated
+        simulated._robot.update(m=mujoco.MjModel.from_xml_string(self.ROBOT), prefix="R_")
+
+    def height(self, m, d, x, y):
+        geom = np.zeros(1, np.int32)
+        m.geom_group[:] = 5
+        m.geom_group[[m.geom("low").id, m.geom("high").id]] = 0
+        group = np.array([1, 0, 0, 0, 0, 0], np.uint8)
+        far = mujoco.mj_ray(m, d, np.array([x, y, 3.0]), np.array([0, 0, -1.0]), group, 1, -1, geom)
+        return 100 * (3.0 - far)
+
+    def test_the_ground_is_the_scenarios(self):
+        for s in ({"step": 15.0}, {"step": -15.0, "approach": 20.0}, {"step": 5.0, "near_rise": 5.0, "far_rise": -4.0}, {"step": -5.0, "near_rise": 4.0, "far_rise": -5.0},
+                  {"step": 4.5, "near_rise": 5.0, "far_rise": -5.0, "approach": -25.0}, {"step": 8.0, "near_side": 3.0, "far_side": -2.0}):
+            m = self.planner.world(s)[0]
+            d = mujoco.MjData(m)
+            mujoco.mj_forward(m, d)
+            a = math.radians(s.get("approach", 0.0))
+            n, along = np.array([math.cos(a), -math.sin(a)]), np.array([-math.sin(a), -math.cos(a)])        # MuJoCo's y is to the left
+            tan = {k: math.tan(math.radians(s.get(k, 0.0))) for k in ("near_rise", "near_side", "far_rise", "far_side")}
+            for past in (-1.5, -0.6, -0.39, -0.2, -0.05, 0.05, 0.2, 0.39, 0.6, 1.5):
+                for beside in (-0.8, 0.0, 0.8):
+                    x, y = n * past + along * beside
+                    side = "near" if past < 0 else "far"
+                    is_at = (0.0 if past < 0 else s["step"]) + 100 * (tan[side + "_rise"] * past + tan[side + "_side"] * beside)
+                    self.assertAlmostEqual(self.height(m, d, x, y), is_at, delta=0.05, msg="%s, %g past the edge, %g beside" % (s, past, beside))
+
+    def test_what_is_drawn_is_where_it_is(self):
+        """The two pieces of ground of a recording are the world's surfaces, and between them all of the lane."""
+        for s in ({"step": 15.0}, {"step": -12.0, "approach": 28.0, "near_side": 2.0}, {"step": 9.0, "approach": -28.0, "far_rise": 4.0}):
+            m = self.planner.world(s)[0]
+            d = mujoco.MjData(m)
+            mujoco.mj_forward(m, d)
+            pieces, area = self.planner.drawn_ground(s, "crossed"), 0.0
+            for piece, side in zip(pieces, (-1, 1)):
+                top = np.array(piece["top"])
+                x, y = top[:, 0], top[:, 1]
+                part = 0.5 * float(np.sum(x * np.roll(y, -1) - y * np.roll(x, -1)))
+                self.assertGreater(part, 0.0)                     # counterclockwise
+                area += part
+                middle = top.mean(axis=0)
+                self.assertAlmostEqual(self.height(m, d, middle[0], middle[1]), 100 * middle[2], delta=0.05)
+                self.assertLess(piece["bottom"], top[:, 2].min())
+            low, high, wide = self.planner.LANE
+            self.assertAlmostEqual(area, (high - low) * 2 * wide, places=4)
+
+    def test_the_rider(self):
+        m = self.planner.world({"step": 10.0, "load": 1.5, "ahead": 4.0, "side": 3.0, "grip": 0.5})[0]
+        rider = m.body("R_rider")
+        self.assertAlmostEqual(float(rider.mass[0]), 120.0)
+        np.testing.assert_allclose(rider.ipos, [0.04, -0.03, 0.0], atol=1e-9)        # to the right
+        self.assertAlmostEqual(float(m.geom("low").friction[0]), 0.5)
+        self.assertAlmostEqual(float(self.planner._robot["m"].body("R_rider").mass[0]), 80.0)
+
+    def cross(self, s, measured=None, phases=("Cross", "Done"), said="climbed"):
+        """The simulated planner's crossing of a robot that does as told: its row, and what its traces were made to see."""
+        planner, seen = self.planner, []
+        m, up, beyond = planner.world(s)
+        d = mujoco.MjData(m)
+        d.qpos[:3] = 0.6, 0.0, max(0.0, s["step"] / 100) + 0.7
+        mujoco.mj_forward(m, d)
+        felt = dict({"margin": 5.0, "rocked": 0.0, "clearance": 2.0, "tilt": 0.5, "turn": 0.3, "turned": 0.1, "peak": 2.0, "shake": 0.5, "strike": 0.0, "strike_body": "frame",
+                     "air_load": 0.0, "early": 0.0, "effort": 0.5, "at_limit": 0.0, "seat_effort": 0.5, "seat_at_limit": 0.0, "wheels": [[0.2, 0.0, 0.3], [0.9, 0.0, 0.3]]}, **measured or {})
+
+        class Robot:
+            ticks = 0
+            set = hold = control = lambda self, *a: True
+            begin = meter = lambda self: None
+            negotiate = lambda self: (True, "")
+            measured = lambda self: felt
+
+            def seen(self, *a):
+                seen.append(a)
+
+            def tick(self, seconds):
+                self.ticks += 1
+
+            def step(self, n):
+                d.time += n * m.opt.timestep
+
+            def state(self):
+                return {"phase": phases[0] if self.ticks < 40 else phases[1], "status": said}
+
+            def crossing(self, lines):
+                return {"stats": dict(dict.fromkeys(("Stops", "MinPlannedMarginCm", "MinMeasuredMarginCm", "MinSwingClearanceCm", "Holds", "Replans", "LateralDriftCm"), 0.0),
+                                      CrossingSeconds=0.0 if phases[0] == "Plan" else 3.0)}
+        planner._robot.update(controls={}, free=0, host=types.SimpleNamespace(OVER=("Idle", "Done", "Aborted", "Faulted")))
+        return planner.cross(Robot(), m, d, s, {}, up, beyond, False, None, 0.1, 16.0), seen
+
+    def test_what_a_crossing_came_to(self):
+        up = {"step": 15.0}
+        self.assertEqual(self.cross(up)[0]["verdict"], "crossed")
+        self.assertNotIn("rough", self.cross(up)[0])
+        for measured, why in (({"tilt": 30.0}, "tipped"), ({"strike": 50.0}, "frame struck"), ({"wheels": [[-0.2, 0.0, 0.3], [0.9, 0.0, 0.3]]}, "1 of its wheels are not past")):
+            row, _ = self.cross(up, measured)
+            self.assertEqual(row["verdict"], "failed")
+            self.assertIn(why, row["why"])
+        for measured, how in (({"rocked": 0.4}, "0.40 s"), ({"turn": -3.0}, "turned 3.0"), ({"peak": 5.0}, "5.0 m/s^2")):
+            self.assertIn(how, self.cross(up, measured)[0]["rough"])
+        self.assertEqual(self.cross(up, phases=("Cross", "Faulted"), said="the heading turned")[0]["verdict"], "failed")
+        self.assertEqual(self.cross(up, phases=("Plan", "Faulted"), said="refused at rest: too steep")[0]["verdict"], "refused")
+
+    def test_what_it_is_made_to_see(self):
+        """step_err: the far surface seen that much lower than it is; edge_err: the edge seen that much nearer."""
+        _, seen = self.cross({"step": 15.0, "approach": 30.0, "edge_err": 1.2, "step_err": 0.7})
+        (at, normal, nearer, near, far), = seen
+        self.assertEqual((at, nearer, near, far), ((0.0, 0.0), 1.2, 0.0, -0.7))
+        np.testing.assert_allclose(normal, (math.cos(math.pi / 6), math.sin(math.pi / 6)))             # in Unreal's axes: y to the right
+
+    def test_gen1_strikes_and_tips(self):
+        import gen1
+        meter = types.SimpleNamespace(t0=1.0, t1=9.0, min_margin=[0.04], min_clear=[0.02], max_pitch=1.0, max_roll=0.5, stops=0, peak={"mag": 0.3}, sum_a2=1.0, n_a=100)
+        cx = types.SimpleNamespace(climb_blended=lambda: None, descend_blended=lambda: None, meter=meter, strikes={}, d=types.SimpleNamespace(time=9.0), label="")
+        self.assertEqual(gen1.cross(cx, {"step": 10.0})["verdict"], "crossed")
+        self.assertEqual(gen1.cross(types.SimpleNamespace(**dict(vars(cx), strikes={"frame": 1})), {"step": 10.0})["why"], "it struck: frame")
+        meter.min_margin = [-0.01]
+        self.assertEqual(gen1.cross(cx, {"step": 10.0})["verdict"], "failed")
+
+    def test_what_is_said_of_the_robot_itself_is_not_what_is_measured(self):
+        """step_err: told less than there is. gen1 climbs the real curb, by the height it is told."""
+        import gen1
+        try:
+            sequence = gen1.load()
+        except Exception as why:
+            self.skipTest("no Gen1 model here: %r" % why)
+        gen1._defaults()
+        cx = gen1.crossing({"id": 0, "step": 10.0, "step_err": 0.5, "side": 2.0, "stance": "outdoor"}, {})
+        curb = cx.m.geom("curb")
+        self.assertAlmostEqual(float(curb.pos[2] + curb.size[2]), 0.10, places=6)
+        self.assertAlmostEqual(cx.h, 0.095)
+        self.assertLess(cx.m.body_ipos[cx.m.geom_bodyid[cx.m.geom("rider").id]][1], 0.0)
+        no = gen1.one(({"id": 0, "step": 30.0}, {}))
+        self.assertEqual(no["verdict"], "refused", no)
+        self.assertEqual(gen1.one(({"id": 0, "step": 10.0, "stance": "none such"}, {}))["verdict"], "error")
+        self.assertTrue(sequence)
 
 
 if __name__ == "__main__":

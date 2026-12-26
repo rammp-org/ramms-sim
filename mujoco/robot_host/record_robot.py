@@ -1,6 +1,6 @@
 """A robot as it stands in Unreal, for robot_host: every property of its components and their data tables, in robot.json.
 
-With the editor playing (PIE) and the robot in its level, and before it has moved:
+Runs in the editor, with the robot's level playing: export_robot.py does all of it. By hand, before the robot has moved:
 
     python Scripts/editor_remote_exec.py --file mujoco/robot_host/record_robot.py
 
@@ -70,10 +70,11 @@ def main():
     if not robots:
         raise RuntimeError("no robot in %s (a pawn with a RammsRobotBaseComponent)" % world.get_name())
     saved = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir())
+    to, unreal._ramms_record_to = getattr(unreal, "_ramms_record_to", None), None        # export_robot.py's, for one robot
     for pawn in robots:
         tables = {}
         out = {"pawns": [record(pawn, tables)], "tables": tables}
-        folder = os.path.join(saved, "RobotHost", pawn.get_name())
+        folder = to if to and len(robots) == 1 else os.path.join(saved, "RobotHost", pawn.get_name())
         os.makedirs(folder, exist_ok=True)
         with open(os.path.join(folder, "robot.json"), "w", encoding="utf-8") as f:
             json.dump(out, f, indent=1)

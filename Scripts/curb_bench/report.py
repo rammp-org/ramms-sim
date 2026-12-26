@@ -69,10 +69,11 @@ const Z = { 'crossed, %': [share(r => r.verdict === 'crossed'), 0], 'failed, %':
   'seconds, mean': [of('seconds', mean), 1], 'margin, least (cm)': [of('margin', v => Math.min(...v)), 1], 'clearance, least (cm)': [of('clearance', v => Math.min(...v)), 1], 'crossings': [r => r.length, 0] };
 if (R.some(r => r.before)) Z['newly failed'] = [rows => rows.filter(r => r.verdict === 'failed' && r.before !== 'failed').length, 0];
 const add = (id, names, pick) => names.forEach(n => { const o = document.createElement('option'); o.value = o.textContent = n; o.selected = n === pick; $(id).append(o); });
-const names = Object.keys(K); add('x', names, names.includes('approach') ? 'approach' : names[0]); add('y', names, 'step'); add('z', Object.keys(Z), R.some(r => r.before) ? 'newly failed' : 'margin, least (cm)');
+const names = Object.keys(K); if (!names.length) { names.push('step'); K.step ??= ['cm', "the curb's height"]; }
+add('x', names, names.includes('approach') ? 'approach' : names[0]); add('y', names, 'step'); add('z', Object.keys(Z), R.some(r => r.before) ? 'newly failed' : 'margin, least (cm)');
 // At most N bands of a condition: its own values when there are few, as from a grid.
 function bands(k, N) {
-  const own = [...new Set(R.map(r => r[k]))].filter(v => v != null).sort((a, b) => a - b);
+  const own = [...new Set(R.map(r => r[k]))].filter(v => v != null).sort((a, b) => a > b ? 1 : a < b ? -1 : 0);
   if (own.length <= N) return own.map(v => ({ name: String(v), has: x => x === v }));
   const parts = own[0] < 0 && own[own.length - 1] > 0 && k === 'step' ? [own.filter(v => v < 0), own.filter(v => v > 0)] : [own], out = [];
   for (const p of parts) { const lo = p[0], hi = p[p.length - 1], n = Math.floor(N / parts.length);
@@ -85,6 +86,7 @@ function draw() {
   const kx = $('x').value, ky = $('y').value, [f, digits] = Z[$('z').value], X = bands(kx, 8), Y = bands(ky, 12).reverse(), W = 88, H = 34, L = 110, T = 8;
   const cells = Y.flatMap((y, j) => X.map((x, i) => { const rows = R.filter(r => x.has(r[kx]) && y.has(r[ky])); return { i, j, rows, v: rows.length ? f(rows) : null, at: x.name + ' ' + kx + ', ' + y.name + ' ' + ky }; }));
   const vs = cells.map(c => c.v).filter(v => v != null), pct = $('z').value.includes('%'), lo = pct ? 0 : Math.min(0, ...vs), hi = pct ? 100 : Math.max(...vs, lo + 1e-9);
+  if (!cells.length) { $('map').textContent = 'No crossings.'; return list(R, 'The worst crossings'); }
   const svg = el('svg', { width: L + X.length * W + 10, height: T + Y.length * H + 28 });
   for (const c of cells) {
     const g = el('g', { class: 'cell' }), t = c.v == null ? 0 : (c.v - lo) / (hi - lo);

@@ -3,13 +3,16 @@ RAMMS's own code (mujoco/robot_host), and everything from the motors on is MuJoC
 
 A crossing goes as in the editor's curb runner. The robot stands before the curb, is asked to cross it, finds it by its own traces,
 plans, and crosses with the stick held forward. What it sees can be off from what is there (edge_err, step_err), it does not know its
-rider, and its ticks come sixteen a second.
+rider, and its ticks come sixteen a second (--fps).
+
+What is told of a crossing is from the physics, of the ground as it is: what the robot made of it itself is told_margin, told_clearance.
 
 The robot comes from a folder with scene.xml (Scripts/headless/export_scene.py) and robot.json (mujoco/robot_host/record_robot.py).
 Needs mujoco and numpy, and a C++ compiler and CMake the first time.
 """
 
 import copy
+import functools
 import json
 import math
 import os
@@ -22,22 +25,28 @@ import processes
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 HOST = os.path.join(ROOT, "mujoco", "robot_host")
+sys.path.insert(0, HOST)
 
 NAME = "simulated"
 RANGES = {"step": (4.0, 20.0), "approach": (-30.0, 30.0), "load": (0.6, 1.4), "ahead": (-5.0, 5.0), "side": (-3.0, 3.0), "grip": (0.6, 1.0),
           "edge_err": (-1.5, 1.5), "step_err": (-1.0, 1.0)}
-IGNORES = ("entry",)
+IGNORES = ("entry", "stance")
+OWN = ("scene", "start_cm", "fps")                # what add_arguments has that a run is of
 # The settings most worth a search, and where to look: tuning fields (T.) of the curb controller.
 SETTINGS = {"T.DriveSpeed": (25.0, 50.0), "T.LegSpeed": (20.0, 45.0), "T.Acceleration": (30.0, 90.0), "T.Deceleration": (30.0, 90.0),
-            "T.SwingClearance": (1.5, 4.0), "T.FaceMargin": (2.0, 5.0), "T.LandingOverlap": (4.0, 9.0), "T.MinStabilityMargin": (2.0, 7.0)}
+            "T.SwingClearance": (1.5, 4.0), "T.FaceMargin": (2.0, 5.0), "T.LandingOverlap": (4.0, 9.0)}
 
-FRAME_S, STEPS_S = 0.0625, 0.063                  # a frame's ticks are told the first and its physics takes the second, as the editor's
+FPS = 16.0                                        # the curb runner's
 SETTLE_S = 2.0                                    # standing, before it is asked
 AFTER_S = 1.5                                     # after it says it is done: the legs handed back
 TIMEOUT_S = 60.0
 START_CM = 180.0                                  # from the robot's origin to the edge, along its way
 TIPPED_DEG = 15.0                                 # over the surfaces' own slope
 STRUCK_N = 20.0                                   # what is no wheel, on the ground harder than this
+UNLEVEL_DEG = 1.5                                 # off the far surface when it is over
+# It came through, but not as it should: its center of mass outside its wheels for longer than this, its heading off by more, or its
+# rider pushed harder (about 2.2 is what a crossing has).
+ROUGH = {"rocked": 0.1, "turn": 2.0, "peak": 4.0}
 BOX = (3.0, 4.0, 0.5)                             # half a surface's box (m)
 
 _robot = {}
@@ -45,11 +54,13 @@ _robot = {}
 
 def add_arguments(parser):
     parser.add_argument("--scene", help="simulated: the robot's folder (scene.xml and robot.json)")
-    parser.add_argument("--start-cm", type=float, default=START_CM, help="simulated: from the robot's origin to the edge (default %(default)g)")
+    parser.add_argument("--start-cm", type=float, help="simulated: from the robot's origin to the edge (default %g)" % START_CM)
+    parser.add_argument("--fps", type=float, help="simulated: frames a second, each a tick of the controllers (default %g)" % FPS)
     parser.add_argument("--unreal", action="store_true", help="simulated, show: drawn in a running editor as it goes (in_unreal.py)")
     parser.add_argument("--speed", type=float, default=1.0, help="simulated, show --unreal: by the clock (default %(default)g)")
 
 
+@functools.lru_cache(maxsize=1)                   # once a command
 def take(folder):
     """The robot of a folder: its model, on two surfaces of its own instead of the map's, its record, and the stance it starts in."""
     import mujoco
@@ -92,7 +103,6 @@ def take(folder):
 def begin(robot, library):
     """A robot (take(), its model as it is or the path of it saved) ready to cross, once a process."""
     import mujoco
-    sys.path.insert(0, HOST)
     import robot as host
     m = robot["m"] if isinstance(robot["m"], mujoco.MjModel) else mujoco.MjModel.from_binary_path(robot["m"])
     _robot.update(robot, m=m, library=library, host=host, free=next(j for j in range(m.njnt) if m.jnt_type[j] == mujoco.mjtJoint.mjJNT_FREE))
@@ -115,6 +125,17 @@ def surface(rise, side, s):
     return up / np.linalg.norm(up), way / np.linalg.norm(way)
 
 
+def overlap(low, high, step):
+    """How far (m) the lower surface may run on under the upper one and stay a centimeter and more under it, a meter to either side of
+    the robot: sloped, it would come up through it further on."""
+    import numpy as np
+    n, along = low["way"], low["along"]
+    fall = lambda up, v: -(up[0] * v[0] + up[1] * v[1]) / up[2]                    # how much a surface rises over a meter of v
+    closing = fall(low["up"], n) - fall(high["up"], n)
+    room = abs(step) / 100 - 0.01 - abs(fall(low["up"], along) - fall(high["up"], along))
+    return float(np.clip(room / closing if closing > 0 else 0.4, 0.005, 0.4))
+
+
 def lay(m, name, up, way, height, outward, under):
     """A surface's box: its top through the edge at a height, its end on the edge or, for the lower one, some way under the other."""
     import mujoco
@@ -134,9 +155,11 @@ def world(s):
     out = np.append(edge(s)[0], 0.0)
     near = surface(s.get("near_rise", 0.0), s.get("near_side", 0.0), s)
     far = surface(s.get("far_rise", 0.0), s.get("far_side", 0.0), s)
-    names = ("low", "high") if s["step"] > 0 else ("high", "low")
-    for name, plane, height, outward in ((names[0], near, 0.0, -out), (names[1], far, s["step"] / 100, out)):
-        lay(m, name, *plane, height, outward, 0.4 if name == "low" else 0.0)
+    climbs = s["step"] > 0
+    along, into = edge(s)[1], out if climbs else -out       # into: from the lower surface's own side, under the upper one
+    under = overlap({"up": (near if climbs else far)[0], "way": into, "along": along}, {"up": (far if climbs else near)[0]}, s["step"])
+    for name, plane, height, outward in (("low" if climbs else "high", near, 0.0, -out), ("high" if climbs else "low", far, s["step"] / 100, out)):
+        lay(m, name, *plane, height, outward, under if name == "low" else 0.0)
     if {"load", "ahead", "side"} & set(s):
         rider = m.body(prefix + "rider").id
         m.body_mass[rider] *= s.get("load", 1.0)
@@ -173,36 +196,44 @@ def stand(m, up, short):
     return d
 
 
-def crossing(s, settings, start_cm=START_CM, lines=False, watch=None, settle=SETTLE_S):
-    """One crossing: its row. watch(robot, model, data), where given, is called four times a frame, a sixtieth of a second apart or so."""
+def crossing(s, settings, start_cm=START_CM, lines=False, watch=None, settle=SETTLE_S, fps=FPS):
+    """One crossing: its row. watch(robot, model, data), where given, is called some sixty times a second."""
     m, up, beyond = world(s)
     d = stand(m, up, start_cm / 100)
     r = _robot["host"].Robot(_robot["library"], m, d, _robot["record"])
     try:
-        return cross(r, m, d, s, settings, min(up[2], beyond[2]), lines, watch, settle)
+        return cross(r, m, d, s, settings, up, beyond, lines, watch, settle, fps)
     finally:
         r.free()
 
 
-def cross(r, m, d, s, settings, upright, lines, watch, settle):
-    import numpy as np
-    r.set("Ramms.Curb.PlanInStep", 1)             # a plan is waited for: the same crossing is the same every time
+def ready(r, settings):
+    """The robot as every crossing has it: a plan waited for, these settings, its arm held."""
+    r.set("Ramms.Curb.PlanInStep", 1)             # the same crossing is the same every time
     for name, value in settings.items():
         try:
             r.set("CurbNegotiation.Tuning." + name[2:] if name.startswith("T.") else name, value)
         except KeyError:                          # and so it would be for every crossing
-            raise SystemExit("no setting %s, or not one that takes %s: T.<a field of the tuning>, Component.Property or a console variable" % (name, value))
+            raise SystemExit("no setting %s, or not one that takes %s: T.<a field of the tuning>, Component.Property or a console variable" % (name, value)) from None
     for name, value in _robot["controls"].items():
         r.hold(name, value)
+
+
+def cross(r, m, d, s, settings, up, beyond, lines, watch, settle, fps):
+    import mujoco
+    import numpy as np
+    ready(r, settings)
     if s.get("edge_err") or s.get("step_err"):
         a = math.radians(s.get("approach", 0.0))
         r.seen((0.0, 0.0), (math.cos(a), math.sin(a)), s.get("edge_err", 0.0), 0.0, -s.get("step_err", 0.0))
     r.begin()
     row, over = dict(s), None
-    steps, asked, ended = max(1, round(STEPS_S / m.opt.timestep)), None, None
-    slope = math.degrees(math.acos(min(1.0, upright)))
+    steps, asked, ended = max(1, math.floor(1.0 / fps / m.opt.timestep + 0.5)), None, None       # rounded as Unreal does it: 63 at 16
+    looks = max(1, round(60.0 / fps))
+    bad = [mujoco.mjtWarning.mjWARN_BADQPOS, mujoco.mjtWarning.mjWARN_BADQVEL, mujoco.mjtWarning.mjWARN_BADQACC]
+    slope = math.degrees(math.acos(min(1.0, up[2], beyond[2])))
     while over is None:
-        r.tick(FRAME_S)
+        r.tick(1.0 / fps)
         now, state = d.time, r.state()
         if asked is None:
             if now >= settle:
@@ -220,78 +251,194 @@ def cross(r, m, d, s, settings, upright, lines, watch, settle):
         elif asked is not None and now - asked > TIMEOUT_S:
             over = now, "", "it never finished: " + state["status"]
         else:
-            for k in range(4) if watch else ():
-                r.step(steps * (k + 1) // 4 - steps * k // 4)
+            for k in range(looks) if watch else ():
+                r.step(steps * (k + 1) // looks - steps * k // looks)
                 watch(r, m, d)
             if not watch:
                 r.step(steps)
-            if not np.isfinite(d.qpos).all():
-                over = now, "", "the simulation came apart"
+            if any(d.warning[w].number for w in bad) or not np.isfinite(d.qpos).all():    # (MuJoCo starts such a one afresh by itself)
+                return dict(row, verdict="failed", why="the simulation came apart, %.1f s in" % (now - (asked or 0.0)))
     felt, told = r.measured(), r.crossing(lines)
     stats = told["stats"]
-    row.update({k: felt[k] for k in ("margin", "rocked", "tilt", "peak", "shake", "effort", "at_limit", "seat_effort", "seat_at_limit")},
-               seconds=round(over[0] - asked, 2), clearance=stats["MinSwingClearanceCm"], stops=stats["Stops"], plan_margin=stats["MinPlannedMarginCm"],
-               told_margin=stats["MinMeasuredMarginCm"], holds=stats["Holds"], replans=stats["Replans"], drift=round(stats["LateralDriftCm"], 2), status=over[2])
+    row.update({k: felt[k] for k in ("margin", "rocked", "clearance", "tilt", "turn", "peak", "shake", "strike", "air_load", "early", "effort", "at_limit", "seat_effort", "seat_at_limit")},
+               seconds=round(over[0] - asked, 2), stops=stats["Stops"], plan_margin=stats["MinPlannedMarginCm"], told_margin=stats["MinMeasuredMarginCm"],
+               told_clearance=stats["MinSwingClearanceCm"], holds=stats["Holds"], replans=stats["Replans"], drift=round(stats["LateralDriftCm"], 2),
+               turned=round(felt["turned"], 3), status=over[2])
     why = ""
-    if over[1] == "Faulted" and stats["CrossingSeconds"] == 0 and "refused" in over[2]:
+    if over[1] == "Faulted" and stats["CrossingSeconds"] == 0 and "refused" in over[2] and felt["tilt"] < slope + UNLEVEL_DEG and felt["strike"] <= STRUCK_N:
         return dict(row, verdict="refused", why=over[2])
+    out = np.append(edge(s)[0], 0.0)
+    behind = [w for w in felt["wheels"] if np.dot(w[:3], out) <= 0.0]
+    body = d.xmat[m.jnt_bodyid[_robot["free"]]].reshape(3, 3)
+    off = math.degrees(math.acos(min(1.0, abs(float(body[:, 2] @ beyond)))))
     if over[1] != "Done":
         why = over[2]
     elif felt["tilt"] > slope + TIPPED_DEG:
         why = "it tipped %.0f deg" % felt["tilt"]
     elif felt["strike"] > STRUCK_N:
         why = "its %s struck the ground (%.0f N)" % (felt["strike_body"], felt["strike"])
+    elif behind:
+        why = "it says it is over, and %d of its wheels are not past the edge" % len(behind)
+    elif off > slope + UNLEVEL_DEG:
+        why = "it ended %.1f deg off the surface it is on" % off
     row.update(verdict="failed" if why else "crossed", why=why)
+    rough = [say % abs(row[k]) for k, say in (("rocked", "its center of mass outside its wheels for %.2f s"), ("turn", "it turned %.1f deg"),
+                                               ("peak", "its rider pushed at %.1f m/s^2")) if abs(row[k] or 0.0) > ROUGH[k]]
+    if rough and not why:
+        row["rough"] = ", ".join(rough)
     if lines:
         row.update(log=told["log"], plan=told["plan"], felt=felt)
     return row
 
 
 def one(job):
-    s, settings, start_cm = job
+    s, settings, start_cm, fps = job
     try:
-        return crossing(s, settings, start_cm)
+        return crossing(s, settings, start_cm, fps=fps)
     except Exception as why:                      # what this one asks for cannot be: the others can
         return dict(s, verdict="error", why=repr(why))
 
 
 def folder(args):
     if not args.scene or not all(os.path.exists(os.path.join(args.scene, f)) for f in ("scene.xml", "robot.json")):
-        raise SystemExit("--scene is the robot's folder, with scene.xml and robot.json in it (README.md)")
+        raise SystemExit("--scene is the robot's folder, with scene.xml and robot.json in it (README.md); there is none in %s" % args.scene)
     return os.path.abspath(args.scene)
 
 
+@functools.lru_cache(maxsize=1)                   # once a command: all of a search is of the same code
 def build():
-    sys.path.insert(0, HOST)
     import robot
     return robot.build()
+
+
+@functools.lru_cache(maxsize=1)
+def notes(where):
+    """What the robot's record has that the controllers built here do not take: a setting that is not the robot's any more."""
+    begin(take(where), build())
+    m = _robot["m"]
+    import mujoco
+    r = _robot["host"].Robot(_robot["library"], m, mujoco.MjData(m), _robot["record"])
+    try:
+        return tuple(r.notes())
+    finally:
+        r.free()
+
+
+def ask(args):
+    """The robot, and the settings it is given, looked at before thousands of crossings are."""
+    left = notes(folder(args))
+    lost = [n for n in left if n.startswith("CurbNegotiation.")]
+    if lost:
+        raise SystemExit("the robot's record has what the curb controller built here has not, so this would not be the robot's: %s\nMake its record "
+                         "again (mujoco/robot_host/README.md)" % ", ".join(lost))
+    return left
 
 
 def run(work, cores, args):
     """A row for each (scenario, settings), in order, as they are done."""
     import mujoco
+    ask(args)
     robot, library = take(folder(args)), build()
+    given = START_CM if args.start_cm is None else args.start_cm, FPS if args.fps is None else args.fps
+    trial = _robot["host"].Robot(library, _robot["m"], mujoco.MjData(_robot["m"]), _robot["record"])
+    try:
+        for settings in {json.dumps(x, sort_keys=True): x for _, x in work}.values():
+            ready(trial, settings)
+    finally:
+        trial.free()
     with tempfile.TemporaryDirectory() as there:  # compiled once, and small to load: a process of a hundred MB or two, not of a whole one
         model = os.path.join(there, "robot.mjb")
         mujoco.mj_saveModel(robot["m"], model)
-        yield from processes.each(one, [(s, settings, args.start_cm) for s, settings in work], cores, begin, (dict(robot, m=model), library))
+        yield from processes.each(one, [(s, settings, *given) for s, settings in work], cores, begin, (dict(robot, m=model), library))
+
+
+LANE = (-2.6, 3.2, 1.2)                           # what is drawn of a crossing's ground: from, to, and to either side of the way (m)
+COLORS = {"near": (0.035, 0.035, 0.04), "crossed": (0.03, 0.12, 0.05), "rough": (0.30, 0.14, 0.01), "failed": (0.28, 0.02, 0.015), "refused": (0.04, 0.07, 0.18), "error": (0.2, 0.2, 0.2)}
+
+
+def drawn_ground(s, how):
+    """A crossing's two surfaces as recording.py has them: the lane cut at the edge, each side at its height and slope."""
+    import recording
+    n = edge(s)[0]
+    lane = [(LANE[0], -LANE[2]), (LANE[1], -LANE[2]), (LANE[1], LANE[2]), (LANE[0], LANE[2])]
+    out = []
+    for past, up, height, color in ((-1.0, surface(s.get("near_rise", 0.0), s.get("near_side", 0.0), s)[0], 0.0, "near"),
+                                    (1.0, surface(s.get("far_rise", 0.0), s.get("far_side", 0.0), s)[0], s["step"] / 100, how)):
+        side, corners = [past * (n[0] * x + n[1] * y) for x, y in lane], []
+        for k, (x, y) in enumerate(lane):         # the lane's corners on this side of the edge, and where its sides cross it
+            u, (x2, y2) = side[k - 1], lane[k - 1]
+            if (u < 0) != (side[k] < 0):
+                t = u / (u - side[k])
+                corners.append((x2 + t * (x - x2), y2 + t * (y - y2)))
+            if side[k] >= 0:
+                corners.append((x, y))
+        if len(corners) >= 3:
+            top = [(x, y, height - (up[0] * x + up[1] * y) / up[2]) for x, y in corners]
+            out.append(recording.ground(top, min(0.0, s["step"] / 100) - 0.35, COLORS[color]))
+    return out
+
+
+def one_filmed(job):
+    """one(), and with it where the robot's bodies were from half a second before it was asked on."""
+    import numpy as np
+    import recording
+    s, settings, start_cm, fps = job
+    frames, times, bodies = [], [], recording.Bodies(_robot["m"], _robot["prefix"])
+
+    def watch(robot, m, d):
+        if d.time >= SETTLE_S - 0.5 and (not times or d.time - times[-1] > 0.024):      # every other look: some thirty a second
+            frames.append(bodies.now(d))
+            times.append(d.time)
+    try:
+        row = crossing(s, settings, start_cm, fps=fps, watch=watch)
+    except Exception as why:
+        return dict(s, verdict="error", why=repr(why)), None
+    row.pop("rough", None) if row["verdict"] != "crossed" else None
+    return row, dict(poses=np.array(frames), seconds=times[-1] - times[0], ground=drawn_ground(s, "rough" if row.get("rough") else row["verdict"])) if len(frames) > 1 else None
+
+
+def film(work, cores, args):
+    """(row, its poses and ground) for each (scenario, settings), in order, and the names of the bodies. The poses of all are brought to one rate."""
+    import mujoco
+    import numpy as np
+    ask(args)
+    robot, library = take(folder(args)), build()
+    given = START_CM if args.start_cm is None else args.start_cm, FPS if args.fps is None else args.fps
+    import recording
+    names = recording.Bodies(robot["m"], robot["prefix"]).names
+    with tempfile.TemporaryDirectory() as there:
+        model = os.path.join(there, "robot.mjb")
+        mujoco.mj_saveModel(robot["m"], model)
+        got = list(processes.each(one_filmed, [(s, settings, *given) for s, settings in work], cores, begin, (dict(robot, m=model), library)))
+    rate = [round((len(f["poses"]) - 1) / f["seconds"], 2) for _, f in got if f]
+    if rate and max(rate) - min(rate) > 0.5:
+        raise SystemExit("their frames are not of one rate: %s to %s" % (min(rate), max(rate)))
+    return got, names, float(np.median(rate)) if rate else 0.0
 
 
 def show(scenario, settings, args):
-    """One crossing in full: its plan, what the controller logged, and what was measured."""
+    """One crossing in full: its row, its plan, what the controller logged, and what was measured."""
     begin(take(folder(args)), build())
     window = None
     if args.unreal:
         import in_unreal
         window = in_unreal.Window(scenario, _robot["m"], _robot["prefix"], speed=args.speed)
-    row = crossing(scenario, settings, args.start_cm, lines=True, watch=window)
-    if window:
-        window.close()
+    try:
+        row = crossing(scenario, settings, START_CM if args.start_cm is None else args.start_cm, lines=True, watch=window, fps=FPS if args.fps is None else args.fps)
+    finally:
+        if window:
+            window.close()
     out = ["%s: %s %s" % (scenario, row["verdict"], row["why"]), ""] + row.pop("plan", []) + [""] + row.pop("log", [])
-    return "\n".join(out + ["", json.dumps(row)])
+    return row, "\n".join(out + ["", json.dumps(row)])
 
 
 def about(args):
     """What was tried, for the report."""
     import mujoco
-    return {"robot": os.path.basename(folder(args)), "mujoco": mujoco.__version__, "ramms-core": gen2.commit(gen2.CORE)}
+    plugins = {name: gen2.commit(os.path.join(ROOT, "Plugins", path), "Source") for name, path in (("ramms-mujoco-support", "RammsMujocoSupport"), ("ramms-control", "RammsControl"))}
+    out = {"robot": os.path.basename(folder(args)), "mujoco": mujoco.__version__, "ramms-core": gen2.commit(gen2.CORE, "Source", "Tools"), **plugins,
+           "ramms-sim": gen2.commit(ROOT, "mujoco/robot_host", "Scripts/curb_bench")}
+    left = ask(args)
+    if left:
+        out["not taken from its record"] = ", ".join(left)
+    return out

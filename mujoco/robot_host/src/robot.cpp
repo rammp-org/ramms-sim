@@ -188,6 +188,16 @@ void AMjArticulation::Bind(const mjModel* M, const std::string& Prefix, int32 Ro
 
 namespace
 {
+	/** What a call ran into that Unreal would have stopped on (a check, an index out of an array): kept for robot_error, since nothing
+	 *  thrown may leave the library. */
+	std::string GWrong;
+#define OR_KEPT(...)                    \
+	catch (const std::exception& Wrong) \
+	{                                   \
+		GWrong = Wrong.what();          \
+		return __VA_ARGS__;             \
+	}
+
 	/** The components of RAMMS there are here, by the class names a robot's record has (without the U). */
 	UActorComponent* Make(const std::string& Class)
 	{
@@ -228,8 +238,15 @@ namespace
 		std::vector<double> Rated;	 // and the most each gives (its range as it was: a torque limit narrows it on the way)
 		double				Weight = 0.0;
 		double				MinMargin = 1e9, MinMarginAt = 0.0, MaxTilt = 0.0, MaxTiltAt = 0.0;
-		double				Strike = 0.0, StrikeAt = 0.0; // the hardest a body that is no wheel met the ground (N)
+		double				Strike = 0.0, StrikeAt = 0.0; // the hardest a body that is no wheel met the ground (N, all its contacts)
 		int					StrikeBody = -1;
+		std::vector<double> Hit;								 // this step's, by body
+		std::vector<bool>	Carried;							 // whether the curb controller has each wheel up and on its way across
+		double				Clearance = -1e9;					 // the least one of those had over the ground as it is (m; under -1e8: none was)
+		std::vector<bool>	SetDown;							 // whether it has each wheel on its way down
+		double				AirLoad = 0.0, Early = 0.0;			 // the most load it read for one of those in the last 2 cm of air (N); how high the highest was that it took for down (m)
+		double				Yaw = 0.0, Turned = 0.0, Turn = 0.0; // the heading as it was last, how far it has turned, and the most it had (rad, + to the right)
+		bool				bYaw = false;
 		std::vector<bool>	Seat;					   // whether it is one of the seat's
 		double				Steps = 0.0, Rocked = 0.0; // in all, and with its center of mass outside what it stands on
 		struct FWork
@@ -300,9 +317,37 @@ namespace
 			}
 			return Least;
 		}
+		/** A wheel's gap to the ground, its rim along the way it rolls: a lip a radius ahead is cleared by the hub alone. */
+		double Gap(const mjModel* M, const mjData* D, std::size_t w) const
+		{
+			const double* Hub = D->xpos + 3 * Hubs[w];
+			const double* X = D->xmat + 9 * Root;
+			const double  L = std::max(1e-9, std::hypot(X[0], X[3])), R = Radius[w];
+			double		  Least = 1e9;
+			for (int k = 0; k < 13; ++k)
+			{
+				const double U = R * (k / 6.0 - 1.0), P[3] = { Hub[0] + U * X[0] / L, Hub[1] + U * X[3] / L, Hub[2] + R };
+				Least = std::min(Least, Over(M, D, P) - R - std::sqrt(std::max(0.0, R * R - U * U)));
+			}
+			return Least;
+		}
 		void Step(const mjModel* M, const mjData* D)
 		{
 			const double Now = D->time;
+			const double At = std::atan2(D->xmat[9 * Root + 3], D->xmat[9 * Root]);
+			Turned -= bYaw ? std::remainder(At - Yaw, 2.0 * 3.14159265358979323846) : 0.0;
+			Yaw = At;
+			bYaw = true;
+			Turn = std::fabs(Turned) > std::fabs(Turn) ? Turned : Turn;
+			for (std::size_t w = 0; w < Hubs.size(); ++w)
+			{
+				if (Carried[w])
+				{
+					const double G = Gap(M, D, w);
+					Clearance = Clearance < -1e8 ? G : std::min(Clearance, G);
+				}
+			}
+			std::fill(Hit.begin(), Hit.end(), 0.0);
 			for (int c = 0; c < D->ncon; ++c)
 			{
 				const mjContact& C = D->contact[c];
@@ -321,9 +366,10 @@ namespace
 				const int Body = bMine0 ? B0 : B1, W = WheelOf[Body];
 				if (W < 0)
 				{
-					if (F[0] > Strike)
+					Hit[Body] += F[0];
+					if (Hit[Body] > Strike)
 					{
-						Strike = F[0];
+						Strike = Hit[Body];
 						StrikeAt = Now;
 						StrikeBody = Body;
 					}
@@ -531,9 +577,19 @@ namespace
 	};
 } // namespace
 
+/** What the call before ran into, once; null where it was nothing. */
+ROBOT_API const char* robot_error()
+{
+	static std::string Said;
+	Said.swap(GWrong);
+	GWrong.clear();
+	return Said.empty() ? nullptr : Said.c_str();
+}
+
 /** A robot from its record (robot.json: a pawn's components with their properties, and its data tables), in Model with Data as
  *  they stand. Its names in the model begin with the pawn's own. Null, with why in Why, where it cannot be made. */
 ROBOT_API void* robot_new(mjModel* Model, mjData* Data, const char* Record, char* Why, int WhySize)
+try
 {
 	const auto Fail = [&](const std::string& S) -> void* {
 		std::snprintf(Why, WhySize, "%s", S.c_str());
@@ -586,6 +642,7 @@ ROBOT_API void* robot_new(mjModel* Model, mjData* Data, const char* Record, char
 	R->Engine.Robots.push_back(&R->Pawn);
 	AAMjManager::Engine() = &R->Engine;
 	R->Pawn.Bind(Model, Pre, RootBody);
+	R->Pawn.Staged.assign(Data->ctrl, Data->ctrl + Model->nu); // what none of these commands (an arm's joint) stays as it is
 	R->Pawn.ObjectName = FName("robot");
 	for (int32 g = 0; g < Model->ngeom; ++g)
 	{
@@ -647,17 +704,21 @@ ROBOT_API void* robot_new(mjModel* Model, mjData* Data, const char* Record, char
 	R->Modes = R->Pawn.FindComponentByClass<URammsDriveModeSelector>();
 	return R;
 }
+OR_KEPT(nullptr)
 
 /** The components' play begins (the model is where it should start). */
 ROBOT_API void robot_begin(void* H)
+try
 {
 	FRobot& R = *static_cast<FRobot*>(H);
 	R.Engine.Publish();
 	R.World.Begin(&R.Pawn);
 }
+OR_KEPT()
 
 /** An actuator RAMMS's motors do not command, held at a control (an arm's joints, stowed). */
 ROBOT_API int robot_hold(void* H, const char* Actuator, double Control)
+try
 {
 	FRobot& R = *static_cast<FRobot*>(H);
 	if (UMjNodeComponent* A = R.Pawn.GetActuator(FString(Actuator)))
@@ -667,19 +728,42 @@ ROBOT_API int robot_hold(void* H, const char* Actuator, double Control)
 	}
 	return 0;
 }
+OR_KEPT(0)
 
 /** One frame: the state published, every component ticked. (Its physics: robot_step.) */
 ROBOT_API void robot_tick(void* H, double Seconds)
+try
 {
 	FRobot& R = *static_cast<FRobot*>(H);
 	AAMjManager::Engine() = &R.Engine;
 	R.Engine.Publish();
 	R.World.Tick(static_cast<float>(Seconds));
+	if (R.Meter.bOn)
+	{
+		FMeter&								T = R.Meter;
+		const TArray<FRammsCurbWheelStatus> Now = R.Curb->GetWheelStatus();
+		for (std::size_t w = 0; w < T.Carried.size(); ++w)
+		{
+			const FRammsCurbWheelStatus W = static_cast<int32>(w) < Now.Num() ? Now[static_cast<int32>(w)] : FRammsCurbWheelStatus();
+			// What the controller makes of a wheel that nothing has touched for a frame: the load it reads for one on its way down,
+			// where it is near enough to the ground for that to be taken for it, and how high it was when taken for down.
+			const double Over = T.SetDown[w] && R.Data->time - T.Last[w] > std::max(0.05, Seconds) ? T.Gap(R.Model, R.Data, w) : -1.0;
+			if (Over > 0.0)
+			{
+				T.AirLoad = W.State == ERammsCurbWheelState::Planting && Over < 0.02 ? std::max(T.AirLoad, static_cast<double>(W.LoadEstimateN)) : T.AirLoad;
+				T.Early = W.State == ERammsCurbWheelState::Loading ? std::max(T.Early, Over) : T.Early;
+			}
+			T.SetDown[w] = W.State == ERammsCurbWheelState::Planting;
+			T.Carried[w] = W.State == ERammsCurbWheelState::Clear;
+		}
+	}
 }
+OR_KEPT()
 
 using FRobotStep = void (*)(void*);
 /** Physics steps, each with what runs at the physics rate; After, where given, called after each. */
 ROBOT_API void robot_step(void* H, int Steps, FRobotStep After, void* Context)
+try
 {
 	FRobot& R = *static_cast<FRobot*>(H);
 	for (int i = 0; i < Steps; ++i)
@@ -695,10 +779,12 @@ ROBOT_API void robot_step(void* H, int Steps, FRobotStep After, void* Context)
 		}
 	}
 }
+OR_KEPT()
 
 /** Measures every physics step from here on, afresh: what the robot stands on by the curb controller's legs, how hard its position
  *  motors work, what of it meets the ground beside its wheels, and what the rider feels. */
 ROBOT_API int robot_meter(void* H)
+try
 {
 	FRobot&		   R = *static_cast<FRobot*>(H);
 	FMeter&		   T = R.Meter;
@@ -744,6 +830,9 @@ ROBOT_API int robot_meter(void* H)
 		}
 	}
 	T.Last.assign(T.Hubs.size(), -1e9);
+	T.Carried.assign(T.Hubs.size(), false);
+	T.SetDown.assign(T.Hubs.size(), false);
+	T.Hit.assign(M->nbody, 0.0);
 	for (const FName& Motor : R.Base->GetMotorIds())
 	{
 		const int a = Id(Motor);
@@ -757,8 +846,10 @@ ROBOT_API int robot_meter(void* H)
 	T.bOn = true;
 	return 1;
 }
+OR_KEPT(0)
 /** What it measured. */
 ROBOT_API const char* robot_measured(void* H)
+try
 {
 	FRobot&		   R = *static_cast<FRobot*>(H);
 	const FMeter&  T = R.Meter;
@@ -769,7 +860,15 @@ ROBOT_API const char* robot_measured(void* H)
 	};
 	R.Reply = "{\"margin\":" + Num(T.MinMargin * 100.0) + ",\"margin_at\":" + Num(T.MinMarginAt) + ",\"tilt\":" + Num(T.MaxTilt) + ",\"tilt_at\":" + Num(T.MaxTiltAt)
 		+ ",\"strike\":" + Num(T.Strike) + ",\"strike_at\":" + Num(T.StrikeAt) + ",\"strike_body\":\"" + Name(mjOBJ_BODY, T.StrikeBody) + "\",\"peak\":" + Num(T.PeakA)
-		+ ",\"shake\":" + Num(T.Steps > 0.0 ? std::sqrt(T.SumA2 / T.Steps) : 0.0) + ",\"rocked\":" + Num(T.Rocked * M->opt.timestep);
+		+ ",\"shake\":" + Num(T.Steps > 0.0 ? std::sqrt(T.SumA2 / T.Steps) : 0.0) + ",\"rocked\":" + Num(T.Rocked * M->opt.timestep)
+		+ ",\"clearance\":" + (T.Clearance < -1e8 ? "null" : Num(T.Clearance * 100.0)) + ",\"turn\":" + Num(T.Turn * 180.0 / 3.14159265358979323846)
+		+ ",\"air_load\":" + Num(T.AirLoad) + ",\"early\":" + Num(T.Early * 100.0) + ",\"turned\":" + Num(T.Turned * 180.0 / 3.14159265358979323846) + ",\"wheels\":[";
+	for (std::size_t w = 0; w < T.Hubs.size(); ++w)
+	{
+		const double* Hub = R.Data->xpos + 3 * T.Hubs[w];
+		R.Reply += std::string(w ? "," : "") + "[" + Num(Hub[0]) + "," + Num(Hub[1]) + "," + Num(Hub[2]) + "]";
+	}
+	R.Reply += "]";
 	for (int k = 0; k < 2; ++k)
 	{
 		const std::string Of = k ? "seat_" : "";
@@ -779,9 +878,11 @@ ROBOT_API const char* robot_measured(void* H)
 	R.Reply += "}";
 	return R.Reply.c_str();
 }
+OR_KEPT("{}")
 
 /** Asks for the crossing of the step ahead. 1: begun; else 0, with why in Reply. */
 ROBOT_API int robot_negotiate(void* H, char* Reply, int Size)
+try
 {
 	FRobot&	   R = *static_cast<FRobot*>(H);
 	FString	   Why;
@@ -789,9 +890,11 @@ ROBOT_API int robot_negotiate(void* H, char* Reply, int Size)
 	std::snprintf(Reply, Size, "%s", *Why);
 	return bOk ? 1 : 0;
 }
+OR_KEPT(0)
 
 /** A control of the robot's own surface, from a script (as a runner in the editor sets one). Release: let go of it. */
 ROBOT_API int robot_control(void* H, const char* Id, double Value, int bRelease)
+try
 {
 	FRobot& R = *static_cast<FRobot*>(H);
 	if (!R.Surface)
@@ -805,10 +908,12 @@ ROBOT_API int robot_control(void* H, const char* Id, double Value, int bRelease)
 	}
 	return R.Surface->SetControl(FName(Id), static_cast<float>(Value), ERammsControlSource::Script) ? 1 : 0;
 }
+OR_KEPT(0)
 
 /** A setting: "Component.Property" from text as Unreal exports it, a field of a struct of it as "Component.Property.Field", or a
  *  console variable by its name. */
 ROBOT_API int robot_set(void* H, const char* Name, const char* Text)
+try
 {
 	FRobot*			  R = static_cast<FRobot*>(H);
 	const std::string N(Name);
@@ -822,7 +927,11 @@ ROBOT_API int robot_set(void* H, const char* Name, const char* Text)
 		return 0;
 	}
 	// The path as fields within fields.
-	FShimValue	V = FShimValue::FromExport(Text);
+	FShimValue V;
+	if (!FShimValue::FromExport(Text, V))
+	{
+		return 0;
+	}
 	std::string Path = N.substr(Dot + 1);
 	while (true)
 	{
@@ -841,15 +950,19 @@ ROBOT_API int robot_set(void* H, const char* Name, const char* Text)
 	R->Named[N.substr(0, Dot)]->ShimVisit(Each);
 	return Each.Problems.empty() && Each.Unknown().empty() ? 1 : 0;
 }
+OR_KEPT(0)
 
 ROBOT_API void robot_log(int Level)
+try
 {
 	GShimLog = Level;
 }
+OR_KEPT()
 
 /** The ground as the robot's traces see it, off from what is there: the edge (through X, Y with the unit normal NX, NY toward the far
  *  side; Unreal's world, cm) seen this much nearer (Edge), the surfaces before and past it this much higher than they are. */
 ROBOT_API void robot_seen(void* H, double X, double Y, double NX, double NY, double Edge, double Near, double Far)
+try
 {
 	FRobot& R = *static_cast<FRobot*>(H);
 	R.bOff = true;
@@ -859,9 +972,11 @@ ROBOT_API void robot_seen(void* H, double X, double Y, double NX, double NY, dou
 	R.NearCm = Near;
 	R.FarCm = Far;
 }
+OR_KEPT()
 
 /** What the record had that was not taken. */
 ROBOT_API const char* robot_notes(void* H)
+try
 {
 	FRobot& R = *static_cast<FRobot*>(H);
 	R.Reply = R.Notes;
@@ -874,9 +989,11 @@ ROBOT_API const char* robot_notes(void* H)
 	}
 	return R.Reply.c_str();
 }
+OR_KEPT("{}")
 
 /** The robot now, as JSON: its motors, its drive mode, and its curb crossing. */
 ROBOT_API const char* robot_state(void* H, int bMotors)
+try
 {
 	FRobot&		 R = *static_cast<FRobot*>(H);
 	std::string& O = R.Reply;
@@ -918,9 +1035,11 @@ ROBOT_API const char* robot_state(void* H, int bMotors)
 	O += "}";
 	return O.c_str();
 }
+OR_KEPT("{}")
 
 /** The last crossing: its figures, its plan and what was logged, as JSON. */
 ROBOT_API const char* robot_crossing(void* H, int bLines)
+try
 {
 	FRobot&		 R = *static_cast<FRobot*>(H);
 	std::string& O = R.Reply;
@@ -954,9 +1073,11 @@ ROBOT_API const char* robot_crossing(void* H, int bLines)
 	O += "}";
 	return O.c_str();
 }
+OR_KEPT("{}")
 
 /** The robot's parts dropped. (What they allocated for themselves stays until the program ends.) */
 ROBOT_API void robot_free(void* H)
+try
 {
 	FRobot* R = static_cast<FRobot*>(H);
 	for (UActorComponent* C : R->Pawn.Owned)
@@ -983,3 +1104,4 @@ ROBOT_API void robot_free(void* H)
 	GShimClock = nullptr;
 	delete R;
 }
+OR_KEPT()

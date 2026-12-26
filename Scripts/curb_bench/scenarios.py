@@ -1,7 +1,7 @@
 """The crossings a planner is tried on: the same for every planner, so that their rows can be laid side by side.
 
 A scenario is a dict of the keys below, plus "id". Scenario k of a seed is the same however many are asked for, so a longer run
-holds the shorter one. Only the standard library.
+holds the shorter one, and what it has for one key does not change with the others there are. Only the standard library.
 """
 
 import itertools
@@ -22,39 +22,55 @@ KEYS = {
     "grip": ("x", 1.0, "the wheels' friction, by the standard one"),
     "edge_err": ("cm", 0.0, "how much further away the edge is than the robot is told"),
     "step_err": ("cm", 0.0, "how much higher the far surface is than it is told"),
+    "stance": ("", None, "gen1: the stance it starts from"),
 }
+CHOICES = ("stance",)                             # a range of these is the names to choose from
 DIRS = ("up", "down", "both")
+LEAST_STEP = 1.0                                  # cm: less is no curb, or a height in meters
 
 
-def parse_range(text):
-    """'4:15' -> (4, 15); '10' -> (10, 10)."""
-    parts = [float(p) for p in text.split(":")]
-    if len(parts) > 2 or parts[0] > parts[-1]:
-        raise ValueError("%r is not LOW:HIGH" % text)
+class Wrong(ValueError):
+    """What was asked for cannot be, and why."""
+
+
+def parse_range(text, key=""):
+    """'4:15' -> (4, 15); '10' -> (10, 10); and for a choice 'a,b' -> ('a', 'b')."""
+    if key in CHOICES:
+        return tuple(text.split(","))
+    try:
+        parts = [float(p) for p in text.split(":")]
+    except ValueError:
+        parts = []
+    if not 1 <= len(parts) <= 2 or not all(-1e6 < p < 1e6 for p in parts) or parts[0] > parts[-1]:
+        raise Wrong("%s%r is not LOW:HIGH" % (key + "=" if key else "", text))
     return parts[0], parts[-1]
 
 
 def check(ranges, dirs):
     unknown = set(ranges) - set(KEYS)
     if unknown:
-        raise ValueError("no scenario key %s (there are %s)" % (", ".join(sorted(unknown)), ", ".join(KEYS)))
-    if "step" not in ranges or ranges["step"][0] <= 0:
-        raise ValueError("step's range is of heights: over 0, and --dirs says which way")
+        raise Wrong("no scenario key %s (there are %s)" % (", ".join(sorted(unknown)), ", ".join(KEYS)))
+    if "step" not in ranges or ranges["step"][0] < LEAST_STEP:
+        raise Wrong("step's range is of heights in cm, from %g up (--dirs says which way)" % LEAST_STEP)
     if dirs not in DIRS:
-        raise ValueError("dirs is one of %s" % ", ".join(DIRS))
+        raise Wrong("dirs is one of %s" % ", ".join(DIRS))
+
+
+def drawn(seed, k, key):
+    """A number from 0 to 1 for one key of one scenario, whatever other keys there are."""
+    return random.Random("%s/%s/%s" % (seed, k, key)).random()
 
 
 def one(ranges, dirs, seed, k):
     """Scenario k of a seed."""
-    rng = random.Random("%s/%d" % (seed, k))
     out = {"id": k}
     for key in KEYS:                              # in one order, whatever order the ranges come in
-        u = rng.random()                          # drawn for a key left out too, so that adding one leaves the others be
-        if key in ranges:
+        if key in CHOICES and key in ranges:
+            out[key] = ranges[key][int(drawn(seed, k, key) * len(ranges[key]))]
+        elif key in ranges:
             low, high = ranges[key]
-            out[key] = round(low + (high - low) * u, 4)
-    down = rng.random() < 0.5
-    if dirs == "down" or (dirs == "both" and down):
+            out[key] = round(low + (high - low) * drawn(seed, k, key), 4)
+    if dirs == "down" or (dirs == "both" and drawn(seed, k, "down") < 0.5):
         out["step"] = -out["step"]
     return out
 
@@ -65,15 +81,19 @@ def sample(ranges, dirs, n, seed=1):
 
 
 def grid(ranges, dirs, sizes):
-    """Every combination: sizes[key] values evenly over ranges[key], keys without a size at the middle of theirs."""
+    """Every combination: sizes[key] values evenly over ranges[key], keys without a size at the middle of theirs, and every choice."""
     check(ranges, dirs)
+    lost = sorted(set(sizes) - set(ranges))
+    if lost:
+        raise Wrong("no range to go through for %s: --range %s=LOW:HIGH" % (", ".join(lost), lost[0]))
     values = []
     for key in KEYS:
-        if key not in ranges:
-            continue
-        low, high = ranges[key]
-        n = sizes.get(key, 1)
-        values.append([(key, round(low + (high - low) * (i / (n - 1) if n > 1 else 0.5), 4)) for i in range(n)])
+        if key in CHOICES and key in ranges:
+            values.append([(key, name) for name in ranges[key]])
+        elif key in ranges:
+            low, high = ranges[key]
+            n = sizes.get(key, 1)
+            values.append([(key, round(low + (high - low) * (i / (n - 1) if n > 1 else 0.5), 4)) for i in range(n)])
     out = []
     for sign in {"up": (1,), "down": (-1,), "both": (1, -1)}[dirs]:
         for combination in itertools.product(*values):
@@ -86,8 +106,16 @@ def grid(ranges, dirs, sizes):
 def near(scenario, ranges, rng, reach, k):
     """One much like it: every key moved by a share (reach) of its range or so, kept in it."""
     out = {"id": k}
-    for key, (low, high) in ranges.items():
-        was = abs(scenario[key]) if key == "step" else scenario[key]
+    for key, given in ranges.items():
+        if key in CHOICES:
+            out[key] = scenario[key]
+            continue
+        (low, high), was = given, abs(scenario[key]) if key == "step" else scenario[key]
         out[key] = round(min(high, max(low, was + rng.gauss(0, reach) * (high - low))), 4)
     out["step"] *= -1 if scenario["step"] < 0 else 1
     return out
+
+
+def told(scenario):
+    """The step the robot is told of (cm, signed): the real one, less how much higher the far surface is than that."""
+    return scenario["step"] - scenario.get("step_err", 0.0)

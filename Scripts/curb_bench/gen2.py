@@ -8,6 +8,8 @@ The robot comes from a planner input (.planin) that RammsCore wrote (Ramms.Curb.
 and its tuning. Without one it is the made-up robot of RammsCore's tests.
 """
 
+import functools
+import hashlib
 import itertools
 import json
 import os
@@ -16,6 +18,8 @@ import shutil
 import subprocess
 import sys
 
+import scenarios as S
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 CORE = os.path.join(ROOT, "Plugins", "RammsCore")
@@ -23,11 +27,13 @@ CORE = os.path.join(ROOT, "Plugins", "RammsCore")
 NAME = "gen2"
 RANGES = {"step": (4.0, 20.0), "approach": (-30.0, 30.0), "load": (0.6, 1.4), "ahead": (-5.0, 5.0), "side": (-3.0, 3.0),
           "step_err": (-1.0, 1.0)}
-IGNORES = ("grip", "edge_err")                    # a kinematic robot has no use for them
+IGNORES = ("grip", "edge_err", "stance")          # a kinematic robot has no use for them
+OWN = ("robot",)                                  # what add_arguments has that a run is of
 # The settings most worth a search, and where to look: tuning fields (T.) of FRammsCurbTuning.
 SETTINGS = {"T.DriveSpeed": (25.0, 50.0), "T.LegSpeed": (20.0, 45.0), "T.Acceleration": (30.0, 90.0), "T.Deceleration": (30.0, 90.0),
             "T.SwingClearance": (1.5, 4.0), "T.FaceMargin": (2.0, 5.0), "T.LandingOverlap": (4.0, 9.0), "T.BaseHeightSpeed": (10.0, 30.0)}
 LOGGED_AT = re.compile(r"^s\s+\S+ cm\s+v\s+\S+\s+")     # where the robot was, in front of a line the executor logged
+TOLD = (0, 3)                                     # what curb_bench ends with when every case was told of: 3, some of them errors
 HOLD_TIMEOUT_S = 8.0                              # FRammsCurbTuning::StepTimeout: the controller gives a held crossing up
 
 
@@ -48,6 +54,7 @@ def cmake():
     return found
 
 
+@functools.lru_cache(maxsize=None)                # once a command: all of a search is of the same code
 def build(core=CORE):
     """curb_bench built from the RammsCore checked out, if anything of it is newer than what is there."""
     out = os.path.join(ROOT, "Saved", "CurbBench", "build")
@@ -72,9 +79,9 @@ def _call(command):
 def case(scenario, settings, robot=None, extra=()):
     """A scenario as curb_bench reads it."""
     s = scenario
-    words = ["id=%s" % s["id"], "step=%g" % s["step"]]
+    words = ["id=%s" % s["id"], "step=%g" % S.told(s)]
     if robot:
-        words.append("robot=" + os.path.abspath(robot).replace("\\", "/"))
+        words.append('robot="%s"' % os.path.abspath(robot).replace("\\", "/"))
     for key in ("approach", "near_rise", "near_side", "far_rise", "far_side", "entry", "load", "ahead", "side"):
         if key in s:
             words.append("%s=%g" % (key, s[key]))
@@ -110,7 +117,7 @@ def fit(ranges, args):
     if rider:
         asked = subprocess.run([args.exe or build()], input=case({"id": 0, "step": 10.0, "load": 1.1}, {}, args.robot, ["exec=0"]) + "\n",
                                stdout=subprocess.PIPE, text=True, encoding="utf-8")
-        if asked.returncode:
+        if asked.returncode not in TOLD:
             raise SystemExit(1)                   # it has said why
         if "need a robot with a seat" in asked.stdout:
             print("this robot has no seat, so no rider to vary (%s)" % ", ".join(sorted(rider)))
@@ -131,11 +138,14 @@ def run(work, cores, args):
         command = [exe, "-j", str(cores)] + [word for v in variables for word in ("--cvar", v)]
         process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8")
         # All cases are read before the first is run, so writing them cannot wait on what it writes.
-        process.stdin.write("\n".join(case(s, settings, args.robot) for s, settings in some) + "\n")
-        process.stdin.close()
+        try:
+            process.stdin.write("\n".join(case(s, settings, args.robot) for s, settings in some) + "\n")
+            process.stdin.close()
+        except OSError:                           # it has ended, and said why
+            raise SystemExit("curb_bench failed (%d)" % process.wait()) from None
         for (scenario, _), line in zip(some, process.stdout):
             yield dict(scenario, **judge(json.loads(line)))
-        if process.wait():
+        if process.wait() not in TOLD:
             raise SystemExit("curb_bench failed (%d)" % process.returncode)
 
 
@@ -144,22 +154,29 @@ def show(scenario, settings, args):
     command = [args.exe or build()] + [word for v in cvars(settings) for word in ("--cvar", v)]
     line = case(scenario, settings, args.robot, ("lines=1", "trace=6"))
     done = subprocess.run(command, input=line + "\n", stdout=subprocess.PIPE, text=True, encoding="utf-8")
+    if done.returncode not in TOLD or not done.stdout.strip():
+        raise SystemExit("curb_bench failed (%d)" % done.returncode)
     result = json.loads(done.stdout)
     out = [line, "", result.get("error") or result["summary"], ""] + result.get("schedule", [])
     if "exec" in result:
         out += ["", "The executor:"] + result["exec"]["log"] + ["", "Every sixth tick:"] + result["exec"]["trace"]
-    return "\n".join(out)
+    return judge(result), "\n".join(out)
 
 
-def commit(path):
-    """What of a repository is checked out."""
-    done = subprocess.run(["git", "-C", path, "describe", "--always", "--dirty"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
-    return done.stdout.strip()
+def commit(path, *of):
+    """What of a repository is checked out, with a mark of its own for what is changed in these folders of it."""
+    def git(*words):
+        return subprocess.run(["git", "-C", path, *words], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout
+    try:
+        at, changed = git("describe", "--always").decode().strip(), git("diff", "HEAD", "--", *of) + git("status", "--porcelain", "--", *of)
+    except OSError:                               # no git here
+        return "unknown"
+    return at + ("+" + hashlib.sha1(changed).hexdigest()[:8] if changed else "")
 
 
 def about(args):
     """What was tried, for the report."""
-    return {"robot": os.path.basename(args.robot) if args.robot else "made up", "ramms-core": commit(CORE)}
+    return {"robot": os.path.basename(args.robot) if args.robot else "made up", "ramms-core": commit(CORE, "Source", "Tools")}
 
 
 if __name__ == "__main__":
