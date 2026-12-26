@@ -6,8 +6,9 @@ Tries a curb planner on thousands of crossings at once, one per processor core, 
 |---|---|---|
 | `gen2` | RammsCore's per-wheel planner and its executor on a kinematic robot, the same source files as in Unreal ([`Plugins/RammsCore/Tools/CurbBench`](https://github.com/rammp-org/ramms-core/tree/main/Tools/CurbBench)) | 6,000 |
 | `gen1` | RAMMP Gen1's rolling sequence on the full robot in MuJoCo ([`mujoco/rammp_gen1/curb_sequence.py`](../../mujoco/rammp_gen1/README.md)), the reference of the Unreal controller | 600 |
+| `simulated` | A robot's own controllers, all of them, on its full model in MuJoCo ([`mujoco/robot_host`](../../mujoco/robot_host/README.md)): it finds the curb with its own traces, plans, and crosses with real motors, contact and slip | 570 |
 
-It comes before the [curb runner](../curb_runner/README.md), which runs a few crossings in the editor with the real controllers. The bench finds which ones are worth running there.
+Go from fast to true: `gen2` for a first look at a change, `simulated` for what inertia, motors and grip do to it, then the [curb runner](../curb_runner/README.md), which runs a few crossings in the editor. The bench finds which ones are worth running there.
 
 ## Use
 
@@ -29,6 +30,7 @@ python Scripts/curb_bench/curb_bench.py tune --planner gen1 --settings CRAWL,LEA
 
 - **`gen2`** needs CMake and a C++ compiler, and builds what it runs from `Plugins/RammsCore` the first time and whenever that changes. `--robot` is a planner input that RAMMS writes: set `Ramms.Curb.PlanDumpPath <file>.planin` and ask for a crossing. It has the robot's geometry and masses, so keep a private robot's out of this repository. Without it the robot is a made-up one.
 - **`gen1`** needs `mujoco` and `numpy`.
+- **`simulated`** needs those, CMake and a C++ compiler, and the robot's folder: `--scene Saved/RobotHost/<robot>`, made once from the editor ([how](../../mujoco/robot_host/README.md#use)). It takes two processes a core well.
 
 ## The crossings
 
@@ -38,11 +40,11 @@ Each is drawn at random from ranges, the planner's own unless told otherwise. Cr
 |---|---|
 | `step` | The curb's height (cm). `--dirs up`, `down` or `both` |
 | `approach` | How far off square the edge is (deg) |
-| `near_rise`, `near_side`, `far_rise`, `far_side` | The surfaces' slopes (deg; `gen2` only) |
+| `near_rise`, `near_side`, `far_rise`, `far_side` | The surfaces' slopes (deg; not `gen1`) |
 | `entry` | The speed it comes in at (cm/s; `gen2` only) |
 | `load`, `ahead`, `side` | The rider: his mass by the standard one, and where he sits (cm). **The planner is not told** |
-| `grip` | The wheels' friction by the standard one (`gen1` only) |
-| `edge_err`, `step_err` | How far off the edge (`gen1` only) and the far surface are from what the planner is told (cm) |
+| `grip` | The friction by the standard one (not `gen2`) |
+| `edge_err`, `step_err` | How far off the edge (not `gen2`) and the far surface are from what the planner is told (cm). `step_err` 1: the far surface is 1 cm higher than it was told |
 
 `--range step=10:18 --range approach=-20:20` sets ranges, `--only` leaves out the planner's others, and `--grid step=9 --grid approach=7` goes through them evenly.
 
@@ -54,7 +56,7 @@ Each is drawn at random from ranges, the planner's own unless told otherwise. Cr
 - **refused**: the planner said no before it moved. That is safe, and says how far it reaches.
 - **failed**: it took the crossing on and did not come through. The row says why.
 
-Of what it took on, the bench gives the share that failed and the rate it is under with 95 % confidence. No failure in 4,000 means under 1 in 1,300. **That holds for crossings like the ones drawn, in this model of the world, and for nothing else.** What a bench of one kind does not show, the next one has to: a slip or a weak motor needs MuJoCo (`gen1`) or Unreal, and a real curb needs a robot.
+Of what it took on, the bench gives the share that failed and the rate it is under with 95 % confidence. No failure in 4,000 means under 1 in 1,300. **That holds for crossings like the ones drawn, in this model of the world, and for nothing else.** What a bench of one kind does not show, the next one has to: a slip or a weak motor needs MuJoCo (`gen1`, `simulated`) or Unreal, and a real curb needs a robot.
 
 - **`hunt`** draws at random first, then near the crossings that came closest to failing, closing in. How many it fails there says nothing of how often it would.
 - **`tune`** (the cross-entropy method) tries many settings at once on the same crossings, half of them high curbs. A search finds what is bold as well as what is good, so what it found is then compared with what was there on `--n` crossings it has not seen. Look at that, not at the search.

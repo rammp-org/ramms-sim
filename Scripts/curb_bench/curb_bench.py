@@ -24,7 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import report  # noqa: E402
 import scenarios as S  # noqa: E402
 
-PLANNERS = ("gen1", "gen2")
+PLANNERS = ("gen1", "gen2", "simulated")
 VERDICTS = ("crossed", "refused", "failed", "error")
 
 
