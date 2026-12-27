@@ -6,7 +6,7 @@ The goal is to run the RAMMP chairs' driving, self-levelling and curb traversal 
 - on the robots (the MIB's ESP32, or the Jetson);
 - on a PC against RAMMS, over the same RTPS topics the robots use.
 
-The code builds on the cross-platform parts of [espp](https://github.com/esp-cpp/espp), and adds to espp where that helps. RAMMS keeps one copy of each control law: it links the same libraries instead of carrying its own.
+The code builds on the cross-platform parts of [espp](https://github.com/esp-cpp/espp), and adds to espp where that helps. Where a law has moved to a library, RAMMS builds the library's sources and keeps no version of its own.
 
 ## Architecture today
 
