@@ -54,7 +54,11 @@ import unreal
 unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).editor_request_end_play()
 unreal.RammsRobotCatalog.set_console_robot(%r)
 """
-BACK = "import unreal; unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).load_level(%r)"
+BACK = """
+import unreal
+if not unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).load_level(%r):
+    raise RuntimeError("it did not open")
+"""
 QUIT = "import unreal; unreal.EditorLoadingAndSavingUtils.new_blank_map(False); unreal.SystemLibrary.quit_editor()"
 
 
@@ -76,12 +80,18 @@ def editor(code, timeout=180):
     return done.returncode == 0, done.stdout
 
 
-def running():
-    """How many Unreal editors there are on this computer, whether or not they answer."""
+def running(pid=None):
+    """How many Unreal editors there are on this computer, whether or not they answer; with a pid, whether that one is there."""
     try:
         if os.name == "nt":
-            said = subprocess.run(["tasklist", "/FI", "IMAGENAME eq UnrealEditor.exe", "/FO", "CSV", "/NH"], stdout=subprocess.PIPE, text=True, errors="replace").stdout
-            return said.count("UnrealEditor.exe")
+            which = "PID eq %d" % pid if pid else "IMAGENAME eq UnrealEditor*"
+            said = subprocess.run(["tasklist", "/FI", which, "/FO", "CSV", "/NH"], stdout=subprocess.PIPE, text=True, errors="replace")
+            if pid and said.returncode:
+                return 1                          # (not known: as if it were)
+            return sum(line.startswith('"UnrealEditor') and not line.startswith('"UnrealEditor-Cmd') for line in said.stdout.splitlines())
+        if pid:
+            with open("/proc/%d/stat" % pid) as f:
+                return int(f.read().rsplit(")", 1)[1].split()[0] != "Z")        # (one that ended, and that this script opened, is still listed)
         return len(subprocess.run(["pgrep", "-x", "UnrealEditor"], stdout=subprocess.PIPE, text=True).stdout.split())
     except OSError:
         return 0
@@ -134,7 +144,7 @@ def program(project):
 def open_editor(project):
     if running():                                 # his, and busy: a second one is not for this script to open beside it
         raise SystemExit("an Unreal editor is open and does not answer. If it is this project's, it is busy (or has a dialog open, or Python Remote Execution off): "
-                         "try again when it is not. If it is another project's, open this one by hand, or close that one")
+                         "try again when it is not. If it is another project's, or one that runs headless, open this project by hand, or close that one")
     path = program(project)
     print("no editor is open: opening one (%s)" % path, flush=True)
     return subprocess.Popen([path, project, "-nosplash"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -168,6 +178,9 @@ def stop(was):
             print("(%s)" % why)
         if left and not left["playing"]:
             break
+        if not left and not running(was["pid"]):
+            print("the editor is gone: it ended, or was closed, while its level played")
+            return
     else:
         print("THE EDITOR IS STILL PLAYING: it did not hear, or did not say, that it is to stop. Stop it there.")
         return

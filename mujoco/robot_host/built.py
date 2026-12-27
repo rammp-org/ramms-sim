@@ -4,15 +4,16 @@ import hashlib
 import json
 import os
 import shutil
+import time
 
 KINDS = (".h", ".cpp", ".inl", ".py", ".txt")
 
 
 def prints(roots):
-    """Every source file under these folders, by its real path, and what is in it."""
+    """Every source file under these folders (or, one that is a file, that one), by its real path, and what is in it."""
     out = {}
-    for root in roots:
-        for folder, folders, files in os.walk(os.path.realpath(root)):
+    for root in map(os.path.realpath, roots):
+        for folder, folders, files in [(os.path.dirname(root), [], [os.path.basename(root)])] if os.path.isfile(root) else os.walk(root):
             folders[:] = [f for f in folders if f not in ("__pycache__", ".git", "Binaries", "Intermediate")]
             for name in files:
                 if name.endswith(KINDS):
@@ -40,9 +41,22 @@ def make(out, made_for, roots, configure, build):
         shutil.rmtree(out, ignore_errors=True)
         configure()
 
-    def tell():
-        with open(stamp, "w", encoding="utf-8") as f:
-            json.dump(now, f)
-    tell()                                        # what is tried: one that fails goes on from there
-    build()
-    tell()                                        # and when it was done: what was changed meanwhile, make may not have seen
+    tell(stamp, now)                              # what is tried: one that fails goes on from there
+    try:
+        build()
+    finally:
+        tell(stamp, now)                          # and when that was: what was changed meanwhile, make may not have seen
+
+
+def tell(stamp, what):
+    """Written whole: another run that begins meanwhile reads this one or the one before, never a part (it would take that for none)."""
+    new = "%s.%d" % (stamp, os.getpid())
+    with open(new, "w", encoding="utf-8") as f:
+        json.dump(what, f)
+    for k in range(50):
+        try:
+            return os.replace(new, stamp)
+        except PermissionError:                   # Windows, while another run reads it
+            if k == 49:
+                raise
+            time.sleep(0.1)

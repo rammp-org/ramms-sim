@@ -41,7 +41,7 @@ class Editor:
                         continue
                 self.now["playing"] = what == "play" and self.plays
         if "editor_request" not in code and "load_level" in code:
-            self.did.append("back to " + code.split("load_level(")[1].strip("')"))
+            self.did.append("back to " + code.split("load_level(")[1].split(")")[0].strip("'"))
         return "begin_play" not in code or self.plays, "it said why"
 
 
@@ -105,6 +105,24 @@ class Export(unittest.TestCase):
         said = self.export("rammp_gen1", deaf=99)
         self.assertIn("STILL PLAYING", said)
         self.assertNotIn("back to /Game/Mine", self.editor.did)         # (not while it plays)
+
+    def test_an_editor_that_is_gone_is_not_waited_for(self):
+        asked = []
+        for there, says, times in ((0, "the editor is gone", 1), (1, "STILL PLAYING", 20)):
+            asked.clear()
+            with unittest.mock.patch.multiple(export_robot, editor=lambda code, timeout=0: (False, ""), state=lambda *a, **k: asked.append(1), running=lambda pid: there), \
+                    unittest.mock.patch.object(export_robot.time, "sleep"), contextlib.redirect_stdout(io.StringIO()) as said:
+                export_robot.stop({"pid": 7, "chosen": "", "level": "/Game/Mine"})
+            self.assertIn(says, said.getvalue())
+            self.assertEqual(len(asked), times)
+
+    def test_whether_a_process_is_there(self):
+        """Asked for by its number: of a python, not an editor, only Linux says so."""
+        ended = export_robot.subprocess.Popen([sys.executable, "-c", ""])
+        ended.wait()
+        self.assertEqual(export_robot.running(ended.pid), 0)
+        self.assertEqual(export_robot.running(os.getpid()), 0 if os.name == "nt" else 1)
+        self.assertGreaterEqual(export_robot.running(), 0)
 
     def test_what_else_is_in_the_folder_stays(self):
         def deep(folder, host, port):

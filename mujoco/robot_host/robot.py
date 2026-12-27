@@ -35,7 +35,7 @@ def build(out=os.path.join(ROOT, "Saved", "RobotHost", "build")):
     import built
     plugins = [os.path.join(ROOT, "Plugins", name) for name in ("RammsCore", "RammsControl", "RammsMujocoSupport")]
     built.make(out, "%s %s %s" % (sys.executable, mujoco.__version__, HERE),
-               [os.path.join(HERE, "src"), os.path.join(HERE, "standins"), os.path.join(HERE, "urlab"), os.path.join(plugins[0], "Tools", "CurbBench")]
+               [os.path.join(HERE, "CMakeLists.txt"), os.path.join(HERE, "src"), os.path.join(HERE, "standins"), os.path.join(HERE, "urlab"), os.path.join(plugins[0], "Tools", "CurbBench")]
                + [os.path.join(p, "Source") for p in plugins],
                lambda: call([cmake(), "-S", HERE, "-B", out, "-DCMAKE_BUILD_TYPE=Release", "-DPython3_EXECUTABLE=" + sys.executable.replace("\\", "/")]),
                lambda: call([cmake(), "--build", out, "--config", "Release", "-j", str(os.cpu_count() or 1)]))
