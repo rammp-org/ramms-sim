@@ -43,6 +43,7 @@ SETTLE_S = 2.0                                    # standing, before it is asked
 AFTER_S = 1.5                                     # after it says it is done: the legs handed back
 TIMEOUT_S = 60.0
 START_CM = 180.0                                  # from the robot's origin to the edge, along its way
+DEFAULTS = {"start_cm": START_CM, "fps": FPS}     # of OWN
 TIPPED_DEG = 15.0                                 # over the surfaces' own slope
 STRUCK_N = 20.0                                   # what is no wheel, on the ground harder than this
 UNLEVEL_DEG = 1.5                                 # off the far surface when it is over
@@ -450,7 +451,7 @@ def about(args):
     """What was tried, for the report."""
     import mujoco
     plugins = {name: gen2.commit(os.path.join(ROOT, "Plugins", path), "Source") for name, path in (("ramms-mujoco-support", "RammsMujocoSupport"), ("ramms-control", "RammsControl"))}
-    out = {"robot": os.path.basename(folder(args)), "its model": gen2.print_of(folder(args), but=("robot.json",)), "its record": gen2.print_of(os.path.join(folder(args), "robot.json")),
+    out = {"robot": os.path.basename(folder(args)), "its model": gen2.print_of(os.path.join(folder(args), "scene.xml")), "its record": gen2.print_of(os.path.join(folder(args), "robot.json")),
            "mujoco": mujoco.__version__, "ramms-core": gen2.commit(gen2.CORE, "Source", "Tools"), **plugins,
            "ramms-sim": gen2.commit(ROOT, "mujoco/robot_host", "Scripts/curb_bench")}
     left = ask(args)

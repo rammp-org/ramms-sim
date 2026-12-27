@@ -851,6 +851,15 @@ try
 	return 1;
 }
 OR_KEPT(0)
+/** How far a wheel (of the curb controller's, in its order) is over the ground, along its rim (cm; < 0 in it). */
+ROBOT_API double robot_gap(void* H, int Wheel)
+try
+{
+	const FRobot& R = *static_cast<FRobot*>(H);
+	SHIM_CHECK(R.Meter.bOn && Wheel >= 0 && Wheel < static_cast<int>(R.Meter.Hubs.size()));
+	return 100.0 * R.Meter.Gap(R.Model, R.Data, Wheel);
+}
+OR_KEPT(0.0)
 /** What it measured. */
 ROBOT_API const char* robot_measured(void* H)
 try

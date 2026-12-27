@@ -30,12 +30,15 @@ TROLLEY = """
 """
 
 
-def trolley(ahead=0.0, along=0.0, grip=1.0, more=""):
+WHEELS = "".join('<body name="Trolley_%s" pos="%g %g 0"><joint name="Trolley_%s" axis="0 1 0"/><geom type="sphere" size="0.1" mass="0.001" friction="%%g" priority="1"/></body>'
+                 % (n, x, y, n) for n, (x, y) in CORNERS.items())
+MOTORS = "".join('<motor name="Trolley_%s" joint="Trolley_%s" ctrlrange="-1 1"/>' % (n, n) for n in CORNERS)
+
+
+def trolley(ahead=0.0, along=0.0, grip=1.0, more="", curb=""):
     """Its mass this far forward of its middle (m), pulled forward (m/s^2)."""
-    wheels = "".join('<body name="Trolley_%s" pos="%g %g 0"><joint name="Trolley_%s" axis="0 1 0"/><geom type="sphere" size="0.1" mass="0.001" friction="%g" priority="1"/></body>'
-                     % (n, x, y, n, grip) for n, (x, y) in CORNERS.items())
-    motors = "".join('<motor name="Trolley_%s" joint="Trolley_%s" ctrlrange="-1 1"/>' % (n, n) for n in CORNERS)
-    return mujoco.MjModel.from_xml_string(TROLLEY % locals())
+    text = TROLLEY % dict(ahead=ahead, along=along, grip=grip, more=more, wheels=WHEELS % ((grip,) * 4), motors=MOTORS)
+    return mujoco.MjModel.from_xml_string(text.replace('<geom name="ground"', curb + '<geom name="ground"'))
 
 
 def record():
@@ -98,6 +101,26 @@ class Meter(unittest.TestCase):
 
     def test_what_the_rider_feels(self):
         self.assertAlmostEqual(self.measured(trolley(along=1.5, grip=1e-5), seconds=0.6)["peak"], 1.5, delta=0.1)
+
+    def test_how_far_a_wheel_is_over_the_ground(self):
+        """What the clearance is measured by: the rim, not the hub, against a curb that is nearer to it than the wheel is wide."""
+        m = trolley(curb='<geom name="curb" type="box" size="1 2 0.05" pos="1.36 0 0.05"/>')
+        d = mujoco.MjData(m)
+        r = robot.Robot(self.library, m, d, record())
+        try:
+            r.begin()
+            r.meter()
+            d.qpos[2] = 0.23                                            # its hubs 23 cm up, 13 cm of air under its wheels
+            mujoco.mj_forward(m, d)
+            self.assertAlmostEqual(r.gap(2), 13.0, delta=0.01)          # a rear one, over the flat
+            # A front one: the curb, 10 cm high, begins 6 cm in front of its hub, where its rim is 8 cm under that. (It is looked at every
+            # 1.7 cm along the rim, and each step of the way.)
+            self.assertGreaterEqual(r.gap(0), 5.0)
+            self.assertLess(r.gap(0), 5.6)
+            with self.assertRaises(RuntimeError):
+                r.gap(4)
+        finally:
+            r.free()
 
     def test_one_with_no_legs_is_not_measured(self):
         m = trolley()

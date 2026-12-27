@@ -32,11 +32,11 @@ TAG = "EXPORT_ROBOT "
 
 # Each is run in the editor, and says what it found as one line of JSON.
 STATE = """
-import json, unreal
+import json, os, unreal
 ues, les = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem), unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
 w, e = ues.get_game_world(), ues.get_editor_world()
 robots = [p.get_name() for p in unreal.GameplayStatics.get_all_actors_of_class(w, unreal.Pawn) if p.get_component_by_class(unreal.RammsRobotBaseComponent)] if w else []
-print("%s" + json.dumps({"playing": w is not None, "seconds": unreal.GameplayStatics.get_time_seconds(w) if w else 0, "robots": robots,
+print("%s" + json.dumps({"pid": os.getpid(), "playing": w is not None, "seconds": unreal.GameplayStatics.get_time_seconds(w) if w else 0, "robots": robots,
     "level": e.get_path_name().split(".")[0] if e else "", "unsaved": [p.get_name() for p in unreal.EditorLoadingAndSavingUtils.get_dirty_map_packages()],
     "chosen": unreal.RammsRobotCatalog.get_console_robot(), "known": sorted(str(d.get_editor_property("robot_id")) for d in unreal.RammsRobotCatalog.get_definitions(True)),
     "aliases": [str(a) for d in unreal.RammsRobotCatalog.get_definitions(True) for a in d.get_editor_property("aliases")]}))
@@ -58,12 +58,33 @@ BACK = "import unreal; unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).
 QUIT = "import unreal; unreal.EditorLoadingAndSavingUtils.new_blank_map(False); unreal.SystemLibrary.quit_editor()"
 
 
-def editor(code=None, file=None, timeout=180):
+# Before each, once it is known which editor this is about: another one of the project may answer instead, and is not to be played, stopped
+# or closed.
+ONLY = "import os\nif os.getpid() != %d:\n    raise RuntimeError('another editor of this project answered')\n"
+_editor = {"pid": None}
+
+
+def editor(code, timeout=180):
     """Python run in the editor (editor_remote_exec.py): whether it did it, and what it said."""
-    what = ["--file", file] if file else ["--code", "exec(%r)" % code]             # (it takes one statement)
-    done = subprocess.run([sys.executable, os.path.join(ROOT, "Scripts", "editor_remote_exec.py"), *what], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                          errors="replace", timeout=timeout)
+    if _editor["pid"]:
+        code = ONLY % _editor["pid"] + code
+    try:
+        done = subprocess.run([sys.executable, os.path.join(ROOT, "Scripts", "editor_remote_exec.py"), "--code", "exec(%r)" % code],         # (it takes one statement)
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return False, "the editor did not answer in %d s" % timeout
     return done.returncode == 0, done.stdout
+
+
+def running():
+    """How many Unreal editors there are on this computer, whether or not they answer."""
+    try:
+        if os.name == "nt":
+            said = subprocess.run(["tasklist", "/FI", "IMAGENAME eq UnrealEditor.exe", "/FO", "CSV", "/NH"], stdout=subprocess.PIPE, text=True, errors="replace").stdout
+            return said.count("UnrealEditor.exe")
+        return len(subprocess.run(["pgrep", "-x", "UnrealEditor"], stdout=subprocess.PIPE, text=True).stdout.split())
+    except OSError:
+        return 0
 
 
 def state(tries=1, starting=False):
@@ -111,6 +132,9 @@ def program(project):
 
 
 def open_editor(project):
+    if running():                                 # his, and busy: a second one is not for this script to open beside it
+        raise SystemExit("an Unreal editor is open and does not answer. If it is this project's, it is busy (or has a dialog open, or Python Remote Execution off): "
+                         "try again when it is not. If it is another project's, open this one by hand, or close that one")
     path = program(project)
     print("no editor is open: opening one (%s)" % path, flush=True)
     return subprocess.Popen([path, project, "-nosplash"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -121,23 +145,48 @@ def opened_state(process):
     until = time.time() + 600
     while time.time() < until:
         found = state(starting=True)
-        if found:
+        if found and found["pid"] == process.pid:
             return found
+        if found:
+            raise SystemExit("another editor of this project has been opened meanwhile: run this again, and it uses that one")
         if process.poll() is not None:
             raise SystemExit("the editor ended while it opened: its log, Saved/Logs/Ramms.log, says why")
         time.sleep(1)
     raise SystemExit("the editor did not answer in ten minutes")
 
 
+def stop(was):
+    """Play stopped, and the editor as it was before; what of that could not be done is said."""
+    left = None
+    for k in range(20):
+        try:
+            if k % 5 == 0:                        # (one that is busy may not hear the first)
+                editor(STOP % was["chosen"])
+            time.sleep(1)
+            left = state(5)
+        except SystemExit as why:
+            print("(%s)" % why)
+        if left and not left["playing"]:
+            break
+    else:
+        print("THE EDITOR IS STILL PLAYING: it did not hear, or did not say, that it is to stop. Stop it there.")
+        return
+    if was["level"] and not was["level"].startswith("/Temp/"):
+        done, said = editor(BACK % was["level"])
+        if not done:
+            print("your level, %s, could not be opened again: %s" % (was["level"], said.strip()[-300:]))
+
+
 def is_known(name, now):
-    """Whether the project has this robot (one by the path of its class it is taken to have)."""
-    return "/" in name or name.lower() in [n.lower() for n in now["known"] + now["aliases"]]
+    """Whether the project has this robot (one by the path of its class, /Game/Robots/BP_One.BP_One_C, it is taken to have)."""
+    return "/" in name and "." in name or name.lower() in [n.lower() for n in now["known"] + now["aliases"]]
 
 
 def record(into):
     """robot.json of each robot that plays, in a folder of its name in this one: those folders."""
     editor("import unreal; unreal._ramms_record_to = %r" % into)
-    done, said = editor(file=os.path.join(HERE, "record_robot.py"))
+    script = os.path.join(HERE, "record_robot.py")
+    done, said = editor("exec(compile(open(%r, encoding='utf-8').read(), %r, 'exec'), {'__name__': '__main__'})" % (script, script))
     found = re.findall(r"\[record_robot\] (.+robot\.json):", said)
     if not done or not found:
         raise SystemExit("the robot's settings could not be recorded: %s" % said.strip()[-800:])
@@ -190,10 +239,12 @@ def keep(made, folder):
         if os.path.exists(os.path.join(folder, name)):
             os.remove(os.path.join(folder, name))
     for name in sorted(os.listdir(made), key=lambda n: (n in last, n)):
-        there = os.path.join(folder, name)
-        if os.path.isdir(there) and not os.path.islink(there):
-            shutil.rmtree(there)
-        shutil.move(os.path.join(made, name), there)
+        new, there = os.path.join(made, name), os.path.join(folder, name)
+        if os.path.isdir(new):
+            shutil.copytree(new, there, dirs_exist_ok=True)
+        else:
+            shutil.copyfile(new, there + ".part")
+            os.replace(there + ".part", there)
 
 
 def main():
@@ -210,13 +261,14 @@ def main():
     except ImportError as why:
         raise SystemExit('%s: pip install "mujoco==3.11.*" pyzmq msgpack, for this Python (%s)' % (why, sys.executable))
 
-    opened, was = None, state()
+    opened, was = None, state(3)
     if was is None:
         if not args.robot:
             raise SystemExit("no editor of this project is open: name the robot, and one is opened for it")
         opened = open_editor(os.path.abspath(args.project))
     try:
         was = was or opened_state(opened)
+        _editor["pid"] = was["pid"]
         out = os.path.abspath(args.out) if args.out else None
         if was["playing"]:
             if args.robot:
@@ -253,6 +305,8 @@ def main():
             if len(now["robots"]) > 1:
                 print("%d robots are in the level: %s" % (len(now["robots"]), ", ".join(now["robots"])))
             found = [(folder, model(folder, args.host, args.port)) for folder in record(made)]
+            if out and len(found) > 1:
+                print("--out is for one robot, and there are %d: each goes to a folder of its name" % len(found))
             for folder, what in found:
                 kept.append(out if out and len(found) == 1 else os.path.join(saved, os.path.basename(folder)))
                 keep(folder, kept[-1])
@@ -260,22 +314,15 @@ def main():
         finally:
             shutil.rmtree(made, ignore_errors=True)
             if not was["playing"]:
-                editor(STOP % was["chosen"])
-                for _ in range(20):
-                    time.sleep(1)
-                    left = state(5)
-                    if left and not left["playing"]:
-                        break
-                if was["level"].startswith("/Game/") and not opened:
-                    editor(BACK % was["level"])
+                stop(dict(was, level="") if opened else was)
     finally:
         if opened:
-            if opened.poll() is None:
-                editor(QUIT)
+            heard = opened.poll() is None and _editor["pid"] == opened.pid and editor(QUIT)[0]
             try:
-                opened.wait(120)
-            except subprocess.TimeoutExpired:
-                print("the editor that was opened for this is still open")
+                opened.wait(120 if heard else 1)
+            except subprocess.TimeoutExpired:     # nobody has worked in it
+                opened.terminate()
+                print("the editor that was opened for this was ended")
     print("Now:  python Scripts/curb_bench/curb_bench.py run --planner simulated --scene %s --n 200 --out Saved/CurbBench/now" % shown(kept[-1]))
 
 

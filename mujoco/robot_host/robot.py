@@ -31,22 +31,14 @@ def build(out=os.path.join(ROOT, "Saved", "RobotHost", "build")):
         done = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
         if done.returncode:
             raise SystemExit("%s failed:\n%s" % (" ".join(command), done.stdout[-4000:]))
-    # Made of one checkout's sources and for one Python's MuJoCo. Of others (this checkout is a copy, with what was built in the other one,
-    # or a plugin's folder is a link to somewhere else now; a new environment, an update) it is made afresh.
     import mujoco
+    import built
     plugins = [os.path.join(ROOT, "Plugins", name) for name in ("RammsCore", "RammsControl", "RammsMujocoSupport")]
-    stamp = os.path.join(out, "made_for.txt")
-    made_for = "\n".join(["%s %s" % (sys.executable, mujoco.__version__)] + [os.path.realpath(p) for p in [HERE] + plugins])
-    was = ""
-    if os.path.exists(stamp):
-        with open(stamp, encoding="utf-8") as f:
-            was = f.read()
-    if was != made_for:
-        shutil.rmtree(out, ignore_errors=True)
-        call([cmake(), "-S", HERE, "-B", out, "-DCMAKE_BUILD_TYPE=Release", "-DPython3_EXECUTABLE=" + sys.executable.replace("\\", "/")])
-        with open(stamp, "w", encoding="utf-8") as f:
-            f.write(made_for)
-    call([cmake(), "--build", out, "--config", "Release", "-j", str(os.cpu_count() or 1)])
+    built.make(out, "%s %s %s" % (sys.executable, mujoco.__version__, HERE),
+               [os.path.join(HERE, "src"), os.path.join(HERE, "standins"), os.path.join(HERE, "urlab"), os.path.join(plugins[0], "Tools", "CurbBench")]
+               + [os.path.join(p, "Source") for p in plugins],
+               lambda: call([cmake(), "-S", HERE, "-B", out, "-DCMAKE_BUILD_TYPE=Release", "-DPython3_EXECUTABLE=" + sys.executable.replace("\\", "/")]),
+               lambda: call([cmake(), "--build", out, "--config", "Release", "-j", str(os.cpu_count() or 1)]))
     for name in (os.path.join("Release", "robot_host.dll"), "robot_host.dll", "librobot_host.so", "librobot_host.dylib"):
         if os.path.exists(os.path.join(out, name)):
             return os.path.join(out, name)
@@ -71,7 +63,7 @@ def load(path):
                 ("robot_tick", None, [handle, C.c_double]), ("robot_step", None, [handle, C.c_int, handle, handle]),
                 ("robot_hold", C.c_int, [handle, text, C.c_double]), ("robot_negotiate", C.c_int, [handle, text, C.c_int]),
                 ("robot_control", C.c_int, [handle, text, C.c_double, C.c_int]), ("robot_set", C.c_int, [handle, text, text]),
-                ("robot_seen", None, [handle] + [C.c_double] * 7), ("robot_meter", C.c_int, [handle]), ("robot_measured", text, [handle]),
+                ("robot_seen", None, [handle] + [C.c_double] * 7), ("robot_meter", C.c_int, [handle]), ("robot_gap", C.c_double, [handle, C.c_int]), ("robot_measured", text, [handle]),
                 ("robot_state", text, [handle, C.c_int]), ("robot_crossing", text, [handle, C.c_int]), ("robot_notes", text, [handle]),
                 ("robot_log", None, [C.c_int])):
             function = getattr(lib, name)
@@ -135,6 +127,10 @@ class Robot:
     def meter(self):
         if not self.lib.robot_meter(self.handle):
             raise RuntimeError("nothing to measure: the robot has no curb controller with legs")
+
+    def gap(self, wheel):
+        """How far a wheel is over the ground now (cm), its rim along the way it rolls: what the clearance is the least of. After meter()."""
+        return self.lib.robot_gap(self.handle, wheel)
 
     def measured(self):
         """What the physics said since meter(): see README.md."""

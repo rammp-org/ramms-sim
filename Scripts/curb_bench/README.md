@@ -94,7 +94,7 @@ Of what it took on, the bench gives the share that failed and the rate it is und
 
 - **`hunt`** draws at random first, then near the crossings that came closest to failing, closing in. How many it fails there says nothing of how often it would.
 - **`tune`** (the cross-entropy method) tries many settings at once on the same crossings, half of them high curbs. One fall costs as much as a hundred refusals, so that it does not find what is only bolder. What it found is then compared with what was there on `--n` crossings it has not seen, and where it fails more of those, it says not to use it.
-- **`compare --gate`** ends with an error when anything is worse, to stop a change on: a crossing newly failed, refused (`--allow-refusals`: not that) or an error, more of them crossed roughly, crossings that are missing, another planner, another robot or another model of it (its files are told apart by what is in them).
+- **`compare --gate`** ends with an error when anything is worse, to stop a change on: a crossing newly failed, refused (`--allow-refusals`: not that) or an error, more of them crossed roughly, crossings that are missing, errors at all, another planner, another robot or another model of it (by what is in its files). Another `robot.json` it only tells of ("its record"): two exports of one robot differ in what it did just then, and that a setting is another may be the change to try.
 
 **A failure here, in the editor.** An error in what the robot sees (`edge_err`, `step_err`) is not something the editor's own curb maps have. To see such a crossing there, `show --unreal` or `replay` it.
 

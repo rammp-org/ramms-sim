@@ -233,7 +233,7 @@ def read(folder):
 
 
 def meta_of(args, planner, settings, ranges, **more):
-    own = {k: getattr(args, k) for k in getattr(planner, "OWN", ()) if getattr(args, k, None) is not None}
+    own = dict(getattr(planner, "DEFAULTS", {}), **{k: getattr(args, k) for k in getattr(planner, "OWN", ()) if getattr(args, k, None) is not None})
     return dict({"planner": planner.NAME, "settings": settings, "ranges": ranges, "dirs": args.dirs, "own": own, "about": planner.about(args),
                  "when": time.strftime("%Y-%m-%d %H:%M")}, **more)
 
@@ -264,6 +264,11 @@ BETTER = {"seconds": -1, "margin": 1, "clearance": 1, "tilt": -1, "turn": -1, "r
 UNITS = {"seconds": "s", "margin": "cm", "clearance": "cm", "tilt": "deg", "turn": "deg", "rocked": "s", "peak": "m/s^2", "shake": "m/s^2"}
 
 
+def roughly(row):
+    """Whether it crossed, but not as it should, or with its center of mass outside its wheels for a moment."""
+    return row["verdict"] == "crossed" and (bool(row.get("rough")) or (row.get("margin") or 0) < 0)
+
+
 def compare(args):
     """Two runs of the same crossings; what of it should stop a change, which --gate ends on."""
     (was, before), (now, after) = read(args.before), read(args.after)
@@ -279,9 +284,13 @@ def compare(args):
     for name, meta in ((args.before, before), (args.after, after)):
         if "partial" in meta:
             stops.append("%s is only a part of a run (%s)" % (name, meta["partial"]))
-    for what, x, y in ([("planner", before["planner"], after["planner"]), ("model of the robot", *(meta["about"].get("its model") for meta in (before, after)))]
-                       + [(k, before["own"].get(k), after["own"].get(k)) for k in sorted(set(before["own"]) | set(after["own"]))]):
-        if os.path.basename(str(x)) != os.path.basename(str(y)):  # (a robot may be in another place)
+    model = [meta["about"].get("its model") for meta in (before, after)]
+    own = [dict(meta["own"]) for meta in (before, after)]
+    if set(own[0]) != set(own[1]):                # (a run from before a choice was written down had the usual one)
+        own = [dict(getattr(planner_of(meta["planner"]), "DEFAULTS", {}), **o) for meta, o in zip((before, after), own)]
+    for what, x, y in ([("planner", before["planner"], after["planner"])] + ([("model of the robot", *model)] if all(model) else [])
+                       + [(k, own[0].get(k), own[1].get(k)) for k in sorted(set(own[0]) | set(own[1]))]):
+        if os.path.basename(os.path.normpath(str(x))) != os.path.basename(os.path.normpath(str(y))):                # (a robot may be in another place)
             stops.append("not the same %s: %s, then %s" % (what, x, y))
     for k in sorted(set(before["settings"]) | set(after["settings"])):
         if before["settings"].get(k) != after["settings"].get(k):
@@ -319,7 +328,13 @@ def compare(args):
             print("newly %s: %s  %s" % (verdict, i, b[i]["why"][:140]))
     # (Of those that newly cross, the ones it said no to before: what it fell from before, it does better to cross roughly.)
     calm = kept + [i for x in ("refused", "error") for i in moved.get((x, "crossed"), [])]
-    rough = [sum(rows[i]["verdict"] == "crossed" and (bool(rows[i].get("rough")) or (rows[i].get("margin") or 0) < 0) for i in calm) for rows in (a, b)]
+    rough = [sum(roughly(rows[i]) for i in calm) for rows in (a, b)]
+    newly = [i for i in calm if roughly(b[i]) and not roughly(a[i])]
+    if newly:
+        print("newly rough: %s" % ", ".join("%s (%s)" % (i, b[i].get("rough") or "margin %.1f cm" % b[i]["margin"]) for i in newly[:5]) + (" and %d more" % (len(newly) - 5) if len(newly) > 5 else ""))
+    errors = sum(r["verdict"] == "error" for r in now)
+    if errors and "error" not in worse:
+        stops.append("%d crossings are errors, as before: nothing is said of those" % errors)
     if rough[1] > rough[0]:
         stops.append("%d crossed roughly, or with its center of mass outside its wheels for a moment, where %d did" % (rough[1], rough[0]))
     print("Worse: %s" % "; ".join(stops) if stops else "Nothing is worse.")

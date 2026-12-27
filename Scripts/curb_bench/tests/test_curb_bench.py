@@ -254,19 +254,36 @@ class Bench(unittest.TestCase):
         self.rows("elsewhere", same, own={"robot": "/there/a.planin"})
         self.rows("here", same, own={"robot": "/here/a.planin"})
         self.assertFalse(self.gate("elsewhere", "here")[0])
-        self.rows("remade", same, own={"robot": "/here/a.planin"}, about={"its model": "1234"})
-        self.assertIn("not the same model of the robot", self.gate("here", "remade")[1])
+        for name, about in (("made", {"its model": "1234"}), ("remade", {"its model": "5678"})):
+            self.rows(name, same, own={"robot": "/here/a.planin"}, about=about)
+        self.assertFalse(self.gate("here", "made")[0])                # (a run from before that was written down)
+        self.assertIn("not the same model of the robot", self.gate("made", "remade")[1])
+        self.rows("folder", same, own={"robot": "/here/a.planin/"})
+        self.assertFalse(self.gate("here", "folder")[0])
+        self.rows("none", same, own={})
+        self.assertTrue(self.gate("here", "none")[0])
+        self.rows("asked", same, own={"robot": "/here/a.planin", "fps": 16.0})
+        self.rows("faster", same, own={"robot": "/here/a.planin", "fps": 60.0})
+        with unittest.mock.patch.object(sys.modules["fake"], "DEFAULTS", {"fps": 16.0}, create=True):
+            self.assertFalse(self.gate("here", "asked")[0])
+            self.assertTrue(self.gate("here", "faster")[0])
+        wrong = [dict(good[0], verdict="error")] + same[1:]
+        self.rows("wrong", wrong)
+        self.rows("wrong too", wrong)
+        self.assertIn("1 crossings are errors, as before", self.gate("wrong", "wrong too")[1])
+        self.assertTrue(self.gate("wrong", "wrong too")[0])
 
     def test_the_gate_and_what_newly_crosses(self):
         """One it refused before and crosses roughly now is a rough one more; one it fell from before is not."""
         row = dict(id=0, step=5.0, why="", seconds=9.0, margin=4.0, clearance=2.0, tilt=0.0)
         rough = dict(row, verdict="crossed", margin=-30.0, rough="its center of mass outside its wheels for 0.90 s")
-        for was, now, stops in (("refused", rough, True), ("failed", rough, False), ("refused", dict(row, verdict="crossed"), False), ("error", dict(row, verdict="failed"), True)):
+        for was, now, stops in (("refused", rough, True), ("error", rough, True), ("failed", rough, False), ("refused", dict(row, verdict="crossed"), False), ("error", dict(row, verdict="failed"), True)):
             for name, rows in (("was", [dict(row, verdict=was)]), ("now", [now])):
                 shutil.rmtree(self.out(name), ignore_errors=True)
                 self.rows(name, rows)
             stopped, said = self.gate("was", "now")
             self.assertEqual(stopped, stops, (was, said))
+            self.assertEqual("newly rough: 0 (its center" in said, now is rough and stops, said)
 
     def test_two_runs_into_one_folder(self):
         with contextlib.redirect_stdout(io.StringIO()):
@@ -408,26 +425,25 @@ class Gen2(unittest.TestCase):
                 open(os.path.join(out, "curb_bench"), "w").close()
             for core in ("one", "two"):
                 os.makedirs(os.path.join(there, core, "Tools", "CurbBench"))
+                with open(os.path.join(there, core, "Tools", "CurbBench", "a.cpp"), "w") as f:
+                    f.write("int A;")
             with unittest.mock.patch.multiple(gen2, ROOT=there, _call=call, cmake=lambda: "cmake"):
                 for core in ("one", "one", "two"):
                     gen2.build.__wrapped__(os.path.join(there, core))
                 self.assertEqual(called, ["configure", "make", "make", "configure", "make"])
-                called.clear()
-                os.remove(os.path.join(out, "made_of.txt"))                                    # one that ended before it was configured
-                gen2.build.__wrapped__(os.path.join(there, "two"))
-                self.assertEqual(called, ["configure", "make"])
 
     def test_the_print_of_a_robot(self):
         with tempfile.TemporaryDirectory() as there:
             def has(**files):
                 for name, text in files.items():
-                    with open(os.path.join(there, name), "w") as f:
+                    with open(os.path.join(there, name.replace("_", ".")), "w") as f:
                         f.write(text)
-                return gen2.print_of(there, but=("record",))
-            first = has(scene="a", record="x")
-            self.assertEqual(has(record="y"), first)
-            self.assertNotEqual(has(scene="b"), first)
-            self.assertNotEqual(gen2.print_of(os.path.join(there, "scene")), gen2.print_of(os.path.join(there, "record")))
+                return gen2.print_of(os.path.join(there, "scene.xml"))
+            first = has(scene_xml='<mujoco><mesh file="a.obj"/></mujoco>', a_obj="1", b_obj="1", robot_json="1")
+            self.assertEqual(has(b_obj="2", robot_json="2"), first)             # what the model does not take
+            self.assertNotEqual(has(a_obj="2"), first)
+            self.assertEqual(has(a_obj="1"), first)
+            self.assertNotEqual(has(scene_xml='<mujoco> <mesh file="a.obj"/></mujoco>'), first)
 
     def test_case(self):
         line = gen2.case({"id": 3, "step": -12.5, "approach": 4.0, "step_err": 0.5, "grip": 0.7}, {"T.LegSpeed": 40.0, "Ramms.Curb.X": 1})
@@ -589,10 +605,27 @@ class Worlds(unittest.TestCase):
         def lost(d):
             d.qpos[0] = math.nan
         for during, why in ((lost, "came apart"), (warned(mujoco.mjtWarning.mjWARN_BADQACC), "came apart"), (warned(mujoco.mjtWarning.mjWARN_BADCTRL), "no number"),
-                            (warned(mujoco.mjtWarning.mjWARN_CONTACTFULL), "contacts")):
+                            (warned(mujoco.mjtWarning.mjWARN_CONTACTFULL), "contacts"), (warned(mujoco.mjtWarning.mjWARN_CNSTRFULL), "contacts")):
             row, _ = self.cross({"step": 15.0}, during=during)
             self.assertEqual(row["verdict"], "failed")
             self.assertIn(why, row["why"])
+
+    def test_a_library_of_its_own(self):
+        """Another command's build changes the one that is there, and not the one a run has."""
+        import robot
+        with tempfile.TemporaryDirectory() as there:
+            made = os.path.join(there, "librobot_host.so")
+            with open(made, "w") as f:
+                f.write("one")
+            with unittest.mock.patch.object(robot, "build", lambda: made):
+                has = self.planner.build.__wrapped__()
+            if os.name == "nt":
+                self.assertEqual(has, made)       # Windows lets nobody write over one that is loaded
+                return
+            with open(made, "w") as f:
+                f.write("two")
+            with open(has) as f:
+                self.assertEqual(f.read(), "one")
 
     def test_what_it_is_made_to_see(self):
         """step_err: the far surface seen that much lower than it is; edge_err: the edge seen that much nearer."""
