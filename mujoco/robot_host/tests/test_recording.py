@@ -7,6 +7,7 @@ import os
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 import mujoco
 import numpy as np
@@ -21,6 +22,14 @@ TWO = """<mujoco><worldbody>
 
 
 class Recording(unittest.TestCase):
+    def test_more_than_unreal_reads(self):
+        poses = np.zeros((10, 2, 7), dtype=np.float32)
+        with unittest.mock.patch.object(recording, "MOST", 1000), tempfile.TemporaryDirectory() as there:
+            recording.write(os.path.join(there, "a"), ["a", "b"], 30, [dict(poses=poses)])
+            with self.assertRaisesRegex(ValueError, "about 1 of these 2"):
+                recording.write(os.path.join(there, "b"), ["a", "b"], 30, [dict(poses=poses)] * 2)
+            self.assertEqual(os.listdir(there), ["a"])
+
     def test_round(self):
         m = mujoco.MjModel.from_xml_string(TWO)
         d = mujoco.MjData(m)

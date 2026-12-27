@@ -15,6 +15,9 @@ import struct
 import numpy as np
 
 
+MOST = 2 ** 31 - 1                                # bytes that Unreal reads into one array
+
+
 class Bodies:
     """The bodies of one robot in a model."""
 
@@ -43,6 +46,9 @@ def write(path, bodies, fps, robots):
             raise ValueError("robot %d: poses are frames x %d bodies x 7 numbers" % (k, len(header["bodies"])))
         header["robots"].append(dict({x: robot[x] for x in ("label", "ground") if x in robot}, frames=len(robot["poses"])))
     text = json.dumps(header, ensure_ascii=False).encode()
+    size = 12 + len(text) + sum(4 * robot["poses"].size for robot in robots)
+    if size > MOST:
+        raise ValueError("%.1f GB of motion: Unreal reads no more than 2 at once, which is about %d of these %d robots" % (size / 1e9, len(robots) * MOST // size, len(robots)))
     with open(path, "wb") as f:
         f.write(b"RRPL" + struct.pack("<II", 1, len(text)) + text)
         for robot in robots:

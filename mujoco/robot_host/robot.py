@@ -31,16 +31,18 @@ def build(out=os.path.join(ROOT, "Saved", "RobotHost", "build")):
         done = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
         if done.returncode:
             raise SystemExit("%s failed:\n%s" % (" ".join(command), done.stdout[-4000:]))
-    # Made for one Python's MuJoCo: another one's (a new environment, an update) is made afresh.
+    # Made of one checkout's sources and for one Python's MuJoCo. Of others (this checkout is a copy, with what was built in the other one,
+    # or a plugin's folder is a link to somewhere else now; a new environment, an update) it is made afresh.
     import mujoco
-    cache, stamp, made_for = os.path.join(out, "CMakeCache.txt"), os.path.join(out, "made_for.txt"), "%s %s" % (sys.executable, mujoco.__version__)
+    plugins = [os.path.join(ROOT, "Plugins", name) for name in ("RammsCore", "RammsControl", "RammsMujocoSupport")]
+    stamp = os.path.join(out, "made_for.txt")
+    made_for = "\n".join(["%s %s" % (sys.executable, mujoco.__version__)] + [os.path.realpath(p) for p in [HERE] + plugins])
     was = ""
-    if os.path.exists(cache) and os.path.exists(stamp):
+    if os.path.exists(stamp):
         with open(stamp, encoding="utf-8") as f:
             was = f.read()
     if was != made_for:
-        if os.path.exists(cache):
-            os.remove(cache)
+        shutil.rmtree(out, ignore_errors=True)
         call([cmake(), "-S", HERE, "-B", out, "-DCMAKE_BUILD_TYPE=Release", "-DPython3_EXECUTABLE=" + sys.executable.replace("\\", "/")])
         with open(stamp, "w", encoding="utf-8") as f:
             f.write(made_for)

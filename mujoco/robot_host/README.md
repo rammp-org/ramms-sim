@@ -33,7 +33,7 @@ python mujoco/robot_host/export_robot.py <robot>
 python Scripts/curb_bench/curb_bench.py run --planner simulated --scene Saved/RobotHost/<robot> --n 2000 --out Saved/CurbBench/now
 ```
 
-`export_robot.py` plays the flat curb map with that robot in the editor, takes its settings (`robot.json`) and its model (`scene.xml`, meshes), and leaves the editor as it was. With no editor open it opens one, and closes it again. Without a robot's name it takes the one of the level that is playing.
+`export_robot.py` plays the flat curb map with that robot in the editor, takes its settings (`robot.json`) and its model (`scene.xml`, meshes), and leaves the editor as it was. With no editor open it opens one, and closes it again. Without a robot's name it takes the one of the level that is playing. A robot that was there before is replaced once all of the new one is.
 
 The record is of the robot's settings as they were then: make it again when its Blueprint, its tables or its model change. Its C++ needs no new one, unless a setting has another name: the bench then says that the record has one that is not there any more, and stops. **A private robot's folder has its geometry, masses and settings: keep it out of this repository.**
 
@@ -63,7 +63,7 @@ while data.time < 5:
 | Written for this | `Plugins/RammsCore/Tools/CurbBench/shim`: the part of Unreal's Core and Engine they use. `urlab/`: the part of URLab's. `src/robot.cpp`: the frame, the traces, the measuring |
 | Not here | Cameras, sensors, the arm's controllers (its joints are held at `data.ctrl`), network, anything drawn, Chaos |
 
-A frame goes as in Unreal with `urlab.LockedFrameSeconds`: the state is published, every component ticks on it, then the frame's physics steps are taken. Traces find the scene's boxes, meshes and height fields. Every clock is the simulation's, so nothing depends on how busy the computer is. Planning takes none of it: a plan is there in the frame it is asked for (`Ramms.Curb.PlanInStep`), as in the curb runner's locked runs, where in a level that runs free the robot waits for it, or rolls on, for a tenth of a second or so.
+A frame goes as in Unreal with `urlab.LockedFrameSeconds`: the state is published, every component ticks on it, then the frame's physics steps are taken. Traces find the scene's boxes, meshes and height fields (one that begins inside a solid finds its far side, where Unreal's stops at once; the curb's begin well above the ground). A component set to tick slower than its frame ticks every frame here, and the robot's notes say so. Every clock is the simulation's, so nothing depends on how busy the computer is. Planning takes none of it: a plan is there in the frame it is asked for (`Ramms.Curb.PlanInStep`), as in the curb runner's locked runs, where in a level that runs free the robot waits for it, or rolls on, for a tenth of a second or so.
 
 **Next to the editor.** On 2026-12-25 RAMMP Gen2 crossed the 13 [curb maps](../../Scripts/curb_maps/README.md) up and down in both. All 26 crossings came through in both, their times within 0.7 s of each other and mostly within 0.2 s, and until a crossing began its joints were the same to a thousandth of a radian. During one the two drift apart by up to 2 cm: contact is not the same to the last digit in two builds of MuJoCo. So a crossing that only just holds here may not there. Take what the bench finds to the editor ([`Scripts/curb_runner`](../../Scripts/curb_runner/README.md)) before believing it.
 

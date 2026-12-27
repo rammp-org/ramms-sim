@@ -254,6 +254,29 @@ class Bench(unittest.TestCase):
         self.rows("elsewhere", same, own={"robot": "/there/a.planin"})
         self.rows("here", same, own={"robot": "/here/a.planin"})
         self.assertFalse(self.gate("elsewhere", "here")[0])
+        self.rows("remade", same, own={"robot": "/here/a.planin"}, about={"its model": "1234"})
+        self.assertIn("not the same model of the robot", self.gate("here", "remade")[1])
+
+    def test_the_gate_and_what_newly_crosses(self):
+        """One it refused before and crosses roughly now is a rough one more; one it fell from before is not."""
+        row = dict(id=0, step=5.0, why="", seconds=9.0, margin=4.0, clearance=2.0, tilt=0.0)
+        rough = dict(row, verdict="crossed", margin=-30.0, rough="its center of mass outside its wheels for 0.90 s")
+        for was, now, stops in (("refused", rough, True), ("failed", rough, False), ("refused", dict(row, verdict="crossed"), False), ("error", dict(row, verdict="failed"), True)):
+            for name, rows in (("was", [dict(row, verdict=was)]), ("now", [now])):
+                shutil.rmtree(self.out(name), ignore_errors=True)
+                self.rows(name, rows)
+            stopped, said = self.gate("was", "now")
+            self.assertEqual(stopped, stops, (was, said))
+
+    def test_two_runs_into_one_folder(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            with curb_bench.Kept(self.out("one"), {"planner": "fake"}) as kept:
+                kept.add(dict(id=0, step=5.0, verdict="refused", why=""))
+                with self.assertRaisesRegex(SystemExit, "under way"):
+                    curb_bench.Kept(self.out("one"), {"planner": "fake"})
+            self.assertEqual(len(curb_bench.read(self.out("one"))[0]), 1)
+            with curb_bench.Kept(self.out("one"), {"planner": "fake"}):                       # and one that is over makes room
+                pass
 
     def test_a_mistake_ends_it_at_once(self):
         with self.assertRaisesRegex(SystemExit, "every crossing is an error: no setting bad"):
@@ -374,6 +397,38 @@ class Gen2(unittest.TestCase):
         self.assertEqual((no["verdict"], no["why"]), ("refused", "too steep"))
         self.assertEqual(gen2.judge({"error": "no key 'x'"})["verdict"], "error")
 
+    def test_what_is_built_is_of_this_checkout(self):
+        """A copied checkout comes with what the other one built, which is of the other one's sources."""
+        with tempfile.TemporaryDirectory() as there:
+            called, out = [], os.path.join(there, "Saved", "CurbBench", "build")
+
+            def call(command):
+                called.append("make" if "--build" in command else "configure")
+                os.makedirs(out, exist_ok=True)
+                open(os.path.join(out, "curb_bench"), "w").close()
+            for core in ("one", "two"):
+                os.makedirs(os.path.join(there, core, "Tools", "CurbBench"))
+            with unittest.mock.patch.multiple(gen2, ROOT=there, _call=call, cmake=lambda: "cmake"):
+                for core in ("one", "one", "two"):
+                    gen2.build.__wrapped__(os.path.join(there, core))
+                self.assertEqual(called, ["configure", "make", "make", "configure", "make"])
+                called.clear()
+                os.remove(os.path.join(out, "made_of.txt"))                                    # one that ended before it was configured
+                gen2.build.__wrapped__(os.path.join(there, "two"))
+                self.assertEqual(called, ["configure", "make"])
+
+    def test_the_print_of_a_robot(self):
+        with tempfile.TemporaryDirectory() as there:
+            def has(**files):
+                for name, text in files.items():
+                    with open(os.path.join(there, name), "w") as f:
+                        f.write(text)
+                return gen2.print_of(there, but=("record",))
+            first = has(scene="a", record="x")
+            self.assertEqual(has(record="y"), first)
+            self.assertNotEqual(has(scene="b"), first)
+            self.assertNotEqual(gen2.print_of(os.path.join(there, "scene")), gen2.print_of(os.path.join(there, "record")))
+
     def test_case(self):
         line = gen2.case({"id": 3, "step": -12.5, "approach": 4.0, "step_err": 0.5, "grip": 0.7}, {"T.LegSpeed": 40.0, "Ramms.Curb.X": 1})
         # Down 12.5 cm with the far side half a centimeter higher than it is told: it is told 13.
@@ -475,7 +530,7 @@ class Worlds(unittest.TestCase):
         self.assertAlmostEqual(float(m.geom("low").friction[0]), 0.5)
         self.assertAlmostEqual(float(self.planner._robot["m"].body("R_rider").mass[0]), 80.0)
 
-    def cross(self, s, measured=None, phases=("Cross", "Done"), said="climbed"):
+    def cross(self, s, measured=None, phases=("Cross", "Done"), said="climbed", during=None):
         """The simulated planner's crossing of a robot that does as told: its row, and what its traces were made to see."""
         planner, seen = self.planner, []
         m, up, beyond = planner.world(s)
@@ -500,6 +555,8 @@ class Worlds(unittest.TestCase):
 
             def step(self, n):
                 d.time += n * m.opt.timestep
+                if during and self.ticks == 20:
+                    during(d)
 
             def state(self):
                 return {"phase": phases[0] if self.ticks < 40 else phases[1], "status": said}
@@ -518,10 +575,24 @@ class Worlds(unittest.TestCase):
             row, _ = self.cross(up, measured)
             self.assertEqual(row["verdict"], "failed")
             self.assertIn(why, row["why"])
-        for measured, how in (({"rocked": 0.4}, "0.40 s"), ({"turn": -3.0}, "turned 3.0"), ({"peak": 5.0}, "5.0 m/s^2")):
+        for measured, how in (({"rocked": 0.4}, "0.40 s"), ({"turn": -3.0}, "turned 3.0"), ({"peak": 5.0}, "5.0 m/s^2"), ({"clearance": -0.41}, "0.4 cm in the ground")):
             self.assertIn(how, self.cross(up, measured)[0]["rough"])
         self.assertEqual(self.cross(up, phases=("Cross", "Faulted"), said="the heading turned")[0]["verdict"], "failed")
         self.assertEqual(self.cross(up, phases=("Plan", "Faulted"), said="refused at rest: too steep")[0]["verdict"], "refused")
+
+    def test_a_simulation_that_is_none(self):
+        def warned(which):
+            def do(d):
+                d.warning[which].number += 1
+            return do
+
+        def lost(d):
+            d.qpos[0] = math.nan
+        for during, why in ((lost, "came apart"), (warned(mujoco.mjtWarning.mjWARN_BADQACC), "came apart"), (warned(mujoco.mjtWarning.mjWARN_BADCTRL), "no number"),
+                            (warned(mujoco.mjtWarning.mjWARN_CONTACTFULL), "contacts")):
+            row, _ = self.cross({"step": 15.0}, during=during)
+            self.assertEqual(row["verdict"], "failed")
+            self.assertIn(why, row["why"])
 
     def test_what_it_is_made_to_see(self):
         """step_err: the far surface seen that much lower than it is; edge_err: the edge seen that much nearer."""

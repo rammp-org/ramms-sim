@@ -58,7 +58,7 @@ def record(pawn, tables):
             props[name] = plain(v)
             if isinstance(v, unreal.DataTable) and v.get_path_name() not in tables:
                 tables[v.get_path_name()] = rows(v)
-        out["components"].append({"name": c.get_name(), "class": c.get_class().get_name(), "props": props})
+        out["components"].append({"name": c.get_name(), "class": c.get_class().get_name(), "tick_interval": c.get_component_tick_interval(), "props": props})
     return out
 
 
@@ -70,11 +70,11 @@ def main():
     if not robots:
         raise RuntimeError("no robot in %s (a pawn with a RammsRobotBaseComponent)" % world.get_name())
     saved = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir())
-    to, unreal._ramms_record_to = getattr(unreal, "_ramms_record_to", None), None        # export_robot.py's, for one robot
+    to, unreal._ramms_record_to = getattr(unreal, "_ramms_record_to", None), None        # export_robot.py's, instead of Saved/RobotHost
     for pawn in robots:
         tables = {}
         out = {"pawns": [record(pawn, tables)], "tables": tables}
-        folder = to if to and len(robots) == 1 else os.path.join(saved, "RobotHost", pawn.get_name())
+        folder = os.path.join(to or os.path.join(saved, "RobotHost"), pawn.get_name())
         os.makedirs(folder, exist_ok=True)
         with open(os.path.join(folder, "robot.json"), "w", encoding="utf-8") as f:
             json.dump(out, f, indent=1)

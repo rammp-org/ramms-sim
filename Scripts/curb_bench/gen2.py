@@ -61,8 +61,15 @@ def build(core=CORE):
     source = os.path.join(core, "Tools", "CurbBench")
     if not os.path.isdir(source):
         raise SystemExit("no %s: this RammsCore is from before the bench" % source)
-    if not os.path.exists(os.path.join(out, "CMakeCache.txt")):
+    stamp, made_of, was = os.path.join(out, "made_of.txt"), os.path.realpath(source), ""
+    if os.path.exists(stamp):
+        with open(stamp, encoding="utf-8") as f:
+            was = f.read()
+    if was != made_of:                            # another checkout's (this one is a copy of it), or one that came to nothing
+        shutil.rmtree(out, ignore_errors=True)
         _call([cmake(), "-S", source, "-B", out, "-DCMAKE_BUILD_TYPE=Release"])
+        with open(stamp, "w", encoding="utf-8") as f:
+            f.write(made_of)
     _call([cmake(), "--build", out, "--config", "Release", "--target", "curb_bench", "-j", str(os.cpu_count() or 1)])
     for name in (os.path.join("Release", "curb_bench.exe"), "curb_bench.exe", "curb_bench"):
         if os.path.exists(os.path.join(out, name)):
@@ -174,9 +181,20 @@ def commit(path, *of):
     return at + ("+" + hashlib.sha1(changed).hexdigest()[:8] if changed else "")
 
 
+def print_of(path, but=()):
+    """A few letters that a file, or a folder's files (but these), and no others have."""
+    whole = hashlib.sha256()
+    for name in sorted(os.listdir(path)) if os.path.isdir(path) else [""]:
+        one = os.path.join(path, name) if name else path
+        if name not in but and os.path.isfile(one):
+            with open(one, "rb") as f:
+                whole.update(name.encode() + b"\0" + hashlib.sha256(f.read()).digest())
+    return whole.hexdigest()[:8]
+
+
 def about(args):
     """What was tried, for the report."""
-    return {"robot": os.path.basename(args.robot) if args.robot else "made up", "ramms-core": commit(CORE, "Source", "Tools")}
+    return {"robot": os.path.basename(args.robot) if args.robot else "made up", **({"its model": print_of(args.robot)} if args.robot else {}), "ramms-core": commit(CORE, "Source", "Tools")}
 
 
 if __name__ == "__main__":

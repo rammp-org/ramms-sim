@@ -13,11 +13,15 @@ computer. A private robot's folder has its geometry, masses and settings: keep i
 """
 
 import argparse
+import contextlib
+import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import warnings
 
@@ -34,7 +38,8 @@ w, e = ues.get_game_world(), ues.get_editor_world()
 robots = [p.get_name() for p in unreal.GameplayStatics.get_all_actors_of_class(w, unreal.Pawn) if p.get_component_by_class(unreal.RammsRobotBaseComponent)] if w else []
 print("%s" + json.dumps({"playing": w is not None, "seconds": unreal.GameplayStatics.get_time_seconds(w) if w else 0, "robots": robots,
     "level": e.get_path_name().split(".")[0] if e else "", "unsaved": [p.get_name() for p in unreal.EditorLoadingAndSavingUtils.get_dirty_map_packages()],
-    "chosen": unreal.RammsRobotCatalog.get_console_robot(), "known": sorted(str(d.get_editor_property("robot_id")) for d in unreal.RammsRobotCatalog.get_definitions(True))}))
+    "chosen": unreal.RammsRobotCatalog.get_console_robot(), "known": sorted(str(d.get_editor_property("robot_id")) for d in unreal.RammsRobotCatalog.get_definitions(True)),
+    "aliases": [str(a) for d in unreal.RammsRobotCatalog.get_definitions(True) for a in d.get_editor_property("aliases")]}))
 """ % TAG
 PLAY = """
 import unreal
@@ -124,10 +129,14 @@ def opened_state(process):
     raise SystemExit("the editor did not answer in ten minutes")
 
 
-def record(out):
-    """robot.json of the robot that plays, into out, or into a folder of its own name."""
-    if out:
-        editor("import unreal; unreal._ramms_record_to = %r" % out)
+def is_known(name, now):
+    """Whether the project has this robot (one by the path of its class it is taken to have)."""
+    return "/" in name or name.lower() in [n.lower() for n in now["known"] + now["aliases"]]
+
+
+def record(into):
+    """robot.json of each robot that plays, in a folder of its name in this one: those folders."""
+    editor("import unreal; unreal._ramms_record_to = %r" % into)
     done, said = editor(file=os.path.join(HERE, "record_robot.py"))
     found = re.findall(r"\[record_robot\] (.+robot\.json):", said)
     if not done or not found:
@@ -146,7 +155,11 @@ def model(folder, host, port):
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            scene = export(bridge, folder)
+            with contextlib.redirect_stdout(io.StringIO()) as said:             # (where it is until it is all there says nothing)
+                scene = export(bridge, folder)
+            for line in said.getvalue().splitlines():
+                if line.startswith("note:"):
+                    print(line, flush=True)
     finally:
         bridge.close()
     m = mujoco.MjModel.from_xml_path(scene)
@@ -156,6 +169,31 @@ def model(folder, host, port):
     if not mine:
         raise SystemExit("the model has no body of %s: is another level playing, or a packaged one on the same port?" % name)
     return "%d bodies, %.1f kg" % (len(mine), float(m.body_subtreemass[mine[0]]))
+
+
+def shown(folder):
+    """A folder as a command takes it from here."""
+    try:
+        folder = os.path.relpath(folder)
+    except ValueError:                            # on another drive
+        pass
+    folder = folder.replace("\\", "/")
+    return '"%s"' % folder if " " in folder else folder
+
+
+def keep(made, folder):
+    """What was exported, all of it there, in the place of what the folder had before: its robot.json and scene.xml are of one export or
+    are not there. What else is in the folder stays."""
+    os.makedirs(folder, exist_ok=True)
+    last = ("scene.xml", "robot.json")
+    for name in last:
+        if os.path.exists(os.path.join(folder, name)):
+            os.remove(os.path.join(folder, name))
+    for name in sorted(os.listdir(made), key=lambda n: (n in last, n)):
+        there = os.path.join(folder, name)
+        if os.path.isdir(there) and not os.path.islink(there):
+            shutil.rmtree(there)
+        shutil.move(os.path.join(made, name), there)
 
 
 def main():
@@ -188,24 +226,39 @@ def main():
                 raise SystemExit("nothing is playing in the editor: name a robot (%s), or play a level with it" % ", ".join(was["known"]))
             if was["unsaved"]:
                 raise SystemExit("the editor has a level with changes that are not saved (%s): save it or undo them first, since another level is opened" % ", ".join(was["unsaved"]))
-            out = out or os.path.join(ROOT, "Saved", "RobotHost", args.robot)
+            for _ in range(15 if opened else 1):  # (one that has just opened may still be finding them)
+                if is_known(args.robot, was):
+                    break
+                time.sleep(2)
+                was = state(5) or was
+            if not is_known(args.robot, was):
+                raise SystemExit("there is no robot called %s: %s" % (args.robot, ", ".join(was["known"])))
+            out = out or os.path.join(ROOT, "Saved", "RobotHost", re.sub(r"[^\w.-]+", "_", args.robot.split("/")[-1]))
             print("playing %s with %s" % (args.map.split("/")[-1], args.robot), flush=True)
-            done, said = editor(PLAY % (args.map, args.map, args.robot))
-            if not done:
-                raise SystemExit("the level could not be played: %s" % said.strip()[-800:])
+        kept, saved = [], os.path.join(ROOT, "Saved", "RobotHost")
+        os.makedirs(saved, exist_ok=True)
+        made = tempfile.mkdtemp(prefix="export_", dir=saved)
         try:
+            if not was["playing"]:
+                done, said = editor(PLAY % (args.map, args.map, args.robot))
+                if not done:
+                    raise SystemExit("the level could not be played: %s" % said.strip()[-800:])
             until = time.time() + 180
             now = state(5)
             while not (now and now["robots"] and now["seconds"] > 1.0):         # there, and its model compiled
                 if time.time() > until:
-                    raise SystemExit("no robot came to be in the level%s" % ("" if not args.robot or args.robot in was["known"] else ": there is none called %s (%s)" % (args.robot, ", ".join(was["known"]))))
+                    raise SystemExit("no robot came to be in the level")
                 time.sleep(1)
                 now = state(5)
             if len(now["robots"]) > 1:
                 print("%d robots are in the level: %s" % (len(now["robots"]), ", ".join(now["robots"])))
-            for folder in record(out):
-                print("%s: %s" % (folder, model(folder, args.host, args.port)), flush=True)
+            found = [(folder, model(folder, args.host, args.port)) for folder in record(made)]
+            for folder, what in found:
+                kept.append(out if out and len(found) == 1 else os.path.join(saved, os.path.basename(folder)))
+                keep(folder, kept[-1])
+                print("%s: %s" % (kept[-1], what), flush=True)
         finally:
+            shutil.rmtree(made, ignore_errors=True)
             if not was["playing"]:
                 editor(STOP % was["chosen"])
                 for _ in range(20):
@@ -223,7 +276,7 @@ def main():
                 opened.wait(120)
             except subprocess.TimeoutExpired:
                 print("the editor that was opened for this is still open")
-    print("Now:  python Scripts/curb_bench/curb_bench.py run --planner simulated --scene %s --n 200 --out Saved/CurbBench/now" % os.path.relpath(folder, os.getcwd()).replace("\\", "/"))
+    print("Now:  python Scripts/curb_bench/curb_bench.py run --planner simulated --scene %s --n 200 --out Saved/CurbBench/now" % shown(kept[-1]))
 
 
 if __name__ == "__main__":

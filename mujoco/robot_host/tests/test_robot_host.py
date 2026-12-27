@@ -50,7 +50,7 @@ def record():
              "pid_kp": 2.0, "pid_ki": 5.0, "pid_kd": 0.0, "pid_integral_max": 5.0, "NoLongerThere": 1.0}
     parts = (("Base", "RammsRobotBaseComponent", {"motor_table": {"table": "/Test/Motors"}}), ("Drive", "RammsDifferentialDriveController", drive),
              ("Surface", "RammsRobotControlSurfaceComponent", {}), ("Lidar", "SomethingElse", {}))
-    return json.dumps({"pawns": [{"name": "Cart", "components": [dict(name=n, **{"class": c}, props=p) for n, c, p in parts]}],
+    return json.dumps({"pawns": [{"name": "Cart", "components": [dict(name=n, tick_interval=0.1 if n == "Surface" else 0.0, **{"class": c}, props=p) for n, c, p in parts]}],
                        "tables": {"/Test/Motors": motors}})
 
 
@@ -112,6 +112,7 @@ class RobotHost(unittest.TestCase):
             robot.Robot(self.library, m, mujoco.MjData(m), record())
         _, _, notes = self.drive(1, {})
         self.assertTrue(any("nolongerthere" in n.lower() for n in notes), notes)
+        self.assertTrue(any("Surface ticks every 0.1" in n for n in notes), notes)
 
     def test_what_is_no_number_is_refused(self):
         for name, value in (("Drive.MaxVelocity", "6O"), ("Drive.HoldWhenIdle", "perhaps"), ("Ramms.Curb.PlanInStep", "yes")):

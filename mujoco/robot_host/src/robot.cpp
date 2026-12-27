@@ -685,6 +685,10 @@ try
 		R->Named[Name->Word] = Component;
 		R->Pawn.AddComponent(Component);
 		Made.emplace_back(Component, C.Field("props"));
+		if (const FShimValue* Every = C.Field("tick_interval"); Every && std::strtod(Every->Word.c_str(), nullptr) > 0.0)
+		{
+			R->Notes += *Component->GetName() + std::string(" ticks every ") + Every->Word + " s in Unreal, and every frame here\n";
+		}
 	}
 	ShimFindObject = [R](const FShimValue& V) -> UObject* {
 		const FShimValue* Key = V.Field("table") ? V.Field("table") : V.Field("object");

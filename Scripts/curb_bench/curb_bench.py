@@ -95,6 +95,13 @@ def go(planner, wanted, settings, args, said=""):
         raise SystemExit("%d rows of %d scenarios" % (done, len(wanted)))
 
 
+def mine(file):
+    """A run's rows are one process's to write, for as long as it has them open: an OSError where another has."""
+    if os.name != "nt":
+        import fcntl
+        fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+
 class Kept:
     """A run's folder, written as it goes: what is there of a run that was stopped is there, and says so."""
 
@@ -102,12 +109,19 @@ class Kept:
         self.folder, self.meta, self.note, self.rows, self.began = folder, dict(meta, partial="it is under way"), note, [], time.time()
         os.makedirs(folder, exist_ok=True)
         there = [f for f in ("rows.jsonl", "run.json", "report.html", "against.html") if os.path.exists(os.path.join(folder, f))]
+        try:
+            if "rows.jsonl" in there:
+                with open(os.path.join(folder, "rows.jsonl"), "a", encoding="utf-8") as f:
+                    mine(f)
+            for name in there:
+                os.remove(os.path.join(folder, name))
+        except OSError as why:                    # (what is open elsewhere, Windows does not remove)
+            raise SystemExit("%s has a run that is under way, or files that are open (%s): stop it, or give this one another --out" % (folder, why)) from None
         if there:
             print("%s had a run, which this one takes the place of" % folder)
-        for name in there:
-            os.remove(os.path.join(folder, name))
-        self.about()
         self.file = open(os.path.join(folder, "rows.jsonl"), "w", encoding="utf-8")
+        mine(self.file)
+        self.about()
 
     def about(self):
         with open(os.path.join(self.folder, "run.json"), "w", encoding="utf-8") as f:
@@ -265,7 +279,7 @@ def compare(args):
     for name, meta in ((args.before, before), (args.after, after)):
         if "partial" in meta:
             stops.append("%s is only a part of a run (%s)" % (name, meta["partial"]))
-    for what, x, y in ([("planner", before["planner"], after["planner"])]
+    for what, x, y in ([("planner", before["planner"], after["planner"]), ("model of the robot", *(meta["about"].get("its model") for meta in (before, after)))]
                        + [(k, before["own"].get(k), after["own"].get(k)) for k in sorted(set(before["own"]) | set(after["own"]))]):
         if os.path.basename(str(x)) != os.path.basename(str(y)):  # (a robot may be in another place)
             stops.append("not the same %s: %s, then %s" % (what, x, y))
@@ -297,13 +311,15 @@ def compare(args):
     place = {v: order.index(v) if v in order else 0 for v in VERDICTS}
     worse = {}
     for (x, y), ids in moved.items():
-        if place[y] > place[x]:
+        if place[y] > place[x] or (x, y) == ("error", "failed"):        # (an error said nothing of the crossing)
             worse.setdefault(y, []).extend(ids)
     for verdict, ids in worse.items():
         stops.append("%d newly %s" % (len(ids), verdict if verdict != "error" else "an error"))
         for i in ids[:5]:
             print("newly %s: %s  %s" % (verdict, i, b[i]["why"][:140]))
-    rough = [sum(bool(rows[i].get("rough")) or (rows[i].get("margin") or 0) < 0 for i in kept) for rows in (a, b)]
+    # (Of those that newly cross, the ones it said no to before: what it fell from before, it does better to cross roughly.)
+    calm = kept + [i for x in ("refused", "error") for i in moved.get((x, "crossed"), [])]
+    rough = [sum(rows[i]["verdict"] == "crossed" and (bool(rows[i].get("rough")) or (rows[i].get("margin") or 0) < 0) for i in calm) for rows in (a, b)]
     if rough[1] > rough[0]:
         stops.append("%d crossed roughly, or with its center of mass outside its wheels for a moment, where %d did" % (rough[1], rough[0]))
     print("Worse: %s" % "; ".join(stops) if stops else "Nothing is worse.")
@@ -468,7 +484,10 @@ def replay(args):
         if film:
             robots.append(dict(poses=film["poses"], ground=film["ground"], label="%s: %s%.1f cm%s" % (row["id"], "+" if row["step"] > 0 else "", row["step"], "" if row["verdict"] == "crossed" else ", " + row["verdict"])))
     out = os.path.abspath(args.out or os.path.join(args.folder, "crossings.rrpl"))
-    recording.write(out, bodies, rate, robots)
+    try:
+        recording.write(out, bodies, rate, robots)
+    except ValueError as why:
+        raise SystemExit("%s (--n)" % why) from None
     print("%s: %d robots, %.0f MB" % (out, len(robots), os.path.getsize(out) / 1e6))
     if other:
         print("%d of them NOT AS IN THE RUN: the code, the robot, or MuJoCo is another now" % other)

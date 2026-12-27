@@ -70,6 +70,10 @@ Saved/*
 Intermediate/*
 Plugins/*/Intermediate/*
 
+# A robot out of Unreal for the scripts (its geometry, masses and settings) and its recorded motion: a private robot's are not for here
+*.planin
+*.rrpl
+
 # Screenshots / GIFs captured during validation runs: kept locally, not versioned
 doc/media/
 

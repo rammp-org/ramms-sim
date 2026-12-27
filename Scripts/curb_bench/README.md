@@ -47,7 +47,7 @@ Each is drawn at random from ranges, the planner's own unless told otherwise. Cr
 | `approach` | How far off square the edge is (deg) |
 | `near_rise`, `near_side`, `far_rise`, `far_side` | The surfaces' slopes (deg; not `gen1`) |
 | `entry` | The speed it comes in at (cm/s; `gen2` only) |
-| `load`, `ahead`, `side` | The rider: his mass by the standard one, and where he sits (cm). **The planner is not told** |
+| `load`, `ahead`, `side` | The rider: his mass by the standard one, and where he sits (cm). **The planner is not told** (`gen1`'s knows: it reads the robot's weight and center of mass from the model) |
 | `grip` | The friction by the standard one (not `gen2`) |
 | `edge_err`, `step_err` | How far off the edge (not `gen2`) and the far surface are from what the planner is told (cm). `step_err` 1: the far surface is 1 cm higher than it was told |
 | `stance` | The stance it starts in, by name (`gen1` only: `--range stance=reference`) |
@@ -79,14 +79,14 @@ Both need an editor that is playing a level with the same robot.
 
 **One** (`show`). The crossing is simulated here, and an editor playing the flat curb map with the same robot draws it as it goes: Unreal is sent where the joints are, sixty times a second. The sidewalk is drawn as high as the crossing's, and a curb off square is the robot coming at it askew; slopes are not drawn. The same crossing is the same every time, so any of a run can be watched afterwards, and nothing has to be recorded.
 
-**Many** (`replay`). The crossings are done again, a core each, and their robots' motion goes into one file, `crossings.rrpl` (2 MB a crossing). Unreal then draws them all at once, each on its own piece of street, as instances of the level robot's own meshes: green where it crossed, amber where it did roughly, red where it failed. `ramms.RobotReplay <file>` in the console does the same with a file from another computer, in a packaged build too, and `ramms.RobotReplay.Speed`, `.Time` and `.Stop` are its controls. Nothing is simulated in Unreal, and slopes are drawn. In the editor 36 of a robot of 168 bodies run at 34 frames a second, a hundred at 29 and 300 at 22. Anything else that has many robots in MuJoCo can write such a file ([`recording.py`](../../mujoco/robot_host/recording.py)).
+**Many** (`replay`). The crossings are done again, a core each, and their robots' motion goes into one file, `crossings.rrpl` (2 MB a crossing). Unreal then draws them all at once, each on its own piece of street, as instances of the level robot's own meshes: green where it crossed, amber where it did roughly, red where it failed. `ramms.RobotReplay <file>` in the console does the same with a file from another computer, and `ramms.RobotReplay.Speed`, `.Time` and `.Stop` are its controls. Nothing is simulated in Unreal, and slopes are drawn. In the editor 36 of a robot of 168 bodies run at 45 frames a second, a hundred at 38 and 300 at 27. About a thousand are the most that Unreal reads of a file. Anything else that has many robots in MuJoCo can write such a file ([`recording.py`](../../mujoco/robot_host/recording.py)).
 
 ## What comes out
 
 `report.html` has a map of the run over any two conditions, and its worst crossings. `rows.jsonl` has a row per crossing:
 
 - **crossed**, with its time, least stability margin, least clearance and tilt, and in `simulated` how far its heading turned on the way (`turn`) and what its rider felt (`peak`, `shake`). There all of it is measured in the physics, over the ground as it is; what the robot made of it itself is in `told_margin` and `told_clearance`. The margin may be less than 0 for a moment: the robot rocks, and stands again.
-- **crossed roughly** (`rough` says how): it came through, but its center of mass was outside its wheels for over 0.1 s, its heading turned by more than 2 deg, or its rider was pushed at over 4 m/s². It counts as crossed in the share that failed, is told of by itself, and `compare` does not let there be more of it.
+- **crossed roughly** (`rough` says how): it came through, but its center of mass was outside its wheels for over 0.1 s, its heading turned by more than 2 deg, its rider was pushed at over 4 m/s², or a wheel it carried touched the ground. It counts as crossed in the share that failed, is told of by itself, and `compare` does not let there be more of it, among those it refused before either.
 - **refused**: the planner said no before it moved. That is safe, and says how far it reaches.
 - **failed**: it took the crossing on and did not come through. The row says why.
 
@@ -94,7 +94,7 @@ Of what it took on, the bench gives the share that failed and the rate it is und
 
 - **`hunt`** draws at random first, then near the crossings that came closest to failing, closing in. How many it fails there says nothing of how often it would.
 - **`tune`** (the cross-entropy method) tries many settings at once on the same crossings, half of them high curbs. One fall costs as much as a hundred refusals, so that it does not find what is only bolder. What it found is then compared with what was there on `--n` crossings it has not seen, and where it fails more of those, it says not to use it.
-- **`compare --gate`** ends with an error when anything is worse, to stop a change on: a crossing newly failed, refused (`--allow-refusals`: not that) or an error, more of them crossed roughly, crossings that are missing, another robot or planner.
+- **`compare --gate`** ends with an error when anything is worse, to stop a change on: a crossing newly failed, refused (`--allow-refusals`: not that) or an error, more of them crossed roughly, crossings that are missing, another planner, another robot or another model of it (its files are told apart by what is in them).
 
 **A failure here, in the editor.** An error in what the robot sees (`edge_err`, `step_err`) is not something the editor's own curb maps have. To see such a crossing there, `show --unreal` or `replay` it.
 

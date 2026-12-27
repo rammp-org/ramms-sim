@@ -11,11 +11,13 @@ The robot comes from a folder with scene.xml (Scripts/headless/export_scene.py) 
 Needs mujoco and numpy, and a C++ compiler and CMake the first time.
 """
 
+import atexit
 import copy
 import functools
 import json
 import math
 import os
+import shutil
 import sys
 import tempfile
 
@@ -45,7 +47,7 @@ TIPPED_DEG = 15.0                                 # over the surfaces' own slope
 STRUCK_N = 20.0                                   # what is no wheel, on the ground harder than this
 UNLEVEL_DEG = 1.5                                 # off the far surface when it is over
 # It came through, but not as it should: its center of mass outside its wheels for longer than this, its heading off by more, or its
-# rider pushed harder (about 2.2 is what a crossing has).
+# rider pushed harder (about 2.2 is what a crossing has). A wheel it carried that touched the ground is rough too.
 ROUGH = {"rocked": 0.1, "turn": 2.0, "peak": 4.0}
 BOX = (3.0, 4.0, 0.5)                             # half a surface's box (m)
 
@@ -230,7 +232,10 @@ def cross(r, m, d, s, settings, up, beyond, lines, watch, settle, fps):
     row, over = dict(s), None
     steps, asked, ended = max(1, math.floor(1.0 / fps / m.opt.timestep + 0.5)), None, None       # rounded as Unreal does it: 63 at 16
     looks = max(1, round(60.0 / fps))
-    bad = [mujoco.mjtWarning.mjWARN_BADQPOS, mujoco.mjtWarning.mjWARN_BADQVEL, mujoco.mjtWarning.mjWARN_BADQACC]
+    warned = mujoco.mjtWarning
+    bad = {warned.mjWARN_BADQPOS: "came apart", warned.mjWARN_BADQVEL: "came apart", warned.mjWARN_BADQACC: "came apart",
+           warned.mjWARN_BADCTRL: "had a motor sent what is no number", warned.mjWARN_CONTACTFULL: "had no room for all its contacts",
+           warned.mjWARN_CNSTRFULL: "had no room for all its contacts"}
     slope = math.degrees(math.acos(min(1.0, up[2], beyond[2])))
     while over is None:
         r.tick(1.0 / fps)
@@ -256,8 +261,9 @@ def cross(r, m, d, s, settings, up, beyond, lines, watch, settle, fps):
                 watch(r, m, d)
             if not watch:
                 r.step(steps)
-            if any(d.warning[w].number for w in bad) or not np.isfinite(d.qpos).all():    # (MuJoCo starts such a one afresh by itself)
-                return dict(row, verdict="failed", why="the simulation came apart, %.1f s in" % (now - (asked or 0.0)))
+            wrong = next((what for w, what in bad.items() if d.warning[w].number), None if np.isfinite(d.qpos).all() else "came apart")
+            if wrong:                             # (MuJoCo starts afresh, or leaves the motors out for a step, and goes on by itself)
+                return dict(row, verdict="failed", why="the simulation %s, %.1f s in" % (wrong, now - (asked or 0.0)))
     felt, told = r.measured(), r.crossing(lines)
     stats = told["stats"]
     row.update({k: felt[k] for k in ("margin", "rocked", "clearance", "tilt", "turn", "peak", "shake", "strike", "air_load", "early", "effort", "at_limit", "seat_effort", "seat_at_limit")},
@@ -284,6 +290,8 @@ def cross(r, m, d, s, settings, up, beyond, lines, watch, settle, fps):
     row.update(verdict="failed" if why else "crossed", why=why)
     rough = [say % abs(row[k]) for k, say in (("rocked", "its center of mass outside its wheels for %.2f s"), ("turn", "it turned %.1f deg"),
                                                ("peak", "its rider pushed at %.1f m/s^2")) if abs(row[k] or 0.0) > ROUGH[k]]
+    if row["clearance"] is not None and row["clearance"] <= 0.0:
+        rough.append("a wheel it carried %.1f cm in the ground" % -row["clearance"])
     if rough and not why:
         row["rough"] = ", ".join(rough)
     if lines:
@@ -308,7 +316,13 @@ def folder(args):
 @functools.lru_cache(maxsize=1)                   # once a command: all of a search is of the same code
 def build():
     import robot
-    return robot.build()
+    library = robot.build()
+    if os.name == "nt":                           # (one that is loaded cannot be written over there)
+        return library
+    # Another command that builds it afresh would change it under this one, which loads it anew in every process and round.
+    own = tempfile.mkdtemp(prefix="robot_host_")
+    atexit.register(shutil.rmtree, own, ignore_errors=True)
+    return shutil.copy(library, own)
 
 
 @functools.lru_cache(maxsize=1)
@@ -436,7 +450,8 @@ def about(args):
     """What was tried, for the report."""
     import mujoco
     plugins = {name: gen2.commit(os.path.join(ROOT, "Plugins", path), "Source") for name, path in (("ramms-mujoco-support", "RammsMujocoSupport"), ("ramms-control", "RammsControl"))}
-    out = {"robot": os.path.basename(folder(args)), "mujoco": mujoco.__version__, "ramms-core": gen2.commit(gen2.CORE, "Source", "Tools"), **plugins,
+    out = {"robot": os.path.basename(folder(args)), "its model": gen2.print_of(folder(args), but=("robot.json",)), "its record": gen2.print_of(os.path.join(folder(args), "robot.json")),
+           "mujoco": mujoco.__version__, "ramms-core": gen2.commit(gen2.CORE, "Source", "Tools"), **plugins,
            "ramms-sim": gen2.commit(ROOT, "mujoco/robot_host", "Scripts/curb_bench")}
     left = ask(args)
     if left:
