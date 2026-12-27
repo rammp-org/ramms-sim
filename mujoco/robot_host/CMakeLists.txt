@@ -38,7 +38,9 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${BENCH}/tools/re
 
 file(GLOB CURB CONFIGURE_DEPENDS ${CORE}/Private/Curb/*.cpp)
 list(FILTER CURB EXCLUDE REGEX "PlanReplay|CurbScope|StabilityProbe|StabilityView") # drawing, and the editor's own tools: src/absent.cpp
-file(GLOB LEVEL CONFIGURE_DEPENDS ${CORE}/Private/Level/*.cpp)
+# The self-levelling law is a library of its own, rammp-mobility: RammsCore has a copy of its sources.
+set(MOBILITY ${CORE}/Private/ThirdParty/rammp-mobility)
+file(GLOB LEVEL CONFIGURE_DEPENDS ${CORE}/Private/Level/*.cpp ${MOBILITY}/src/*.cpp)
 file(GLOB STOP CONFIGURE_DEPENDS ${CORE}/Private/Stop/*.cpp)
 set(PARTS Ramms4BarKinematics Ramms5BarKinematics RammsMotionProfile Ramms5BarLinkageController RammsRobotBaseComponent RammsDriveModeSelector
   RammsDriveHandOver RammsHolonomicDriveController RammsDifferentialDriveController RammsDifferentialDriveLibrary RammsSeatMechanismController
@@ -52,8 +54,9 @@ add_library(robot_host SHARED src/robot.cpp src/absent.cpp ${PARTS} ${CURB} ${LE
   ${CONTROL}/Private/RammsControlSink.cpp ${CONTROL}/Private/RammsControlSurfaceRegistry.cpp)
 # standins/ first: two components that are not here, but that others ask after.
 target_include_directories(robot_host PRIVATE standins ${BENCH}/shim urlab ${CMAKE_BINARY_DIR}/generated ${CORE}/Public ${CORE}/Private
+  ${MOBILITY}/include ${MOBILITY}/espp
   ${CONTROL}/Public ${SUPPORT}/Private ${SUPPORT}/Public ${MUJOCO_INCLUDE})
-target_compile_definitions(robot_host PRIVATE RAMMSCONTROL_API= RAMMSMUJOCOSUPPORT_API=)
+target_compile_definitions(robot_host PRIVATE RAMMSCONTROL_API= RAMMSMUJOCOSUPPORT_API= $<$<CXX_COMPILER_ID:MSVC>:_USE_MATH_DEFINES>)
 if(MSVC)
   target_compile_options(robot_host PRIVATE /Zc:preprocessor /bigobj /utf-8 /MP /W0)
   # Python's MuJoCo comes without a library to link with, so one is made for what is called.
