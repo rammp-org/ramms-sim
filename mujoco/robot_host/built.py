@@ -6,7 +6,7 @@ import os
 import shutil
 import time
 
-KINDS = (".h", ".cpp", ".inl", ".py", ".txt")
+KINDS = (".h", ".hpp", ".cpp", ".inl", ".py", ".txt")
 
 
 def prints(roots):

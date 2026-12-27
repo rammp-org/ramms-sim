@@ -58,7 +58,7 @@ DATA_DIR, TABLE_NAME = "/Game/Robots/Data", "DT_RammpGen1PoweredFront_Motors"
 INPUT_MAP = "/Game/Input/Ramms/DA_RammsInput_RammpGen1"
 
 # The level assist's tuning (FRammsLevelTuning; every member not named keeps its default). Worked out on a robot of
-# this shape and these rates in the plugin's kinematic dry run (RammsLevelGen1ShapeTests.cpp), to be confirmed in the
+# this shape and these rates in a kinematic dry run (rammp-mobility's gen1_shape_test.cpp), to be confirmed in the
 # simulator:
 #   max_correction_deg        pitch 10, counted from the stance (the plugin adds the stance's own lean to it): in the
 #                             simulator the frame's clearance stops a nose-up correction at 8.4 deg of rising ground
