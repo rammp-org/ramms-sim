@@ -6,8 +6,9 @@ Tries a curb planner on thousands of crossings at once, one per processor core, 
 |---|---|---|
 | `gen2` | RammsCore's per-wheel planner and its executor on a kinematic robot, the same source files as in Unreal ([`Plugins/RammsCore/Tools/CurbBench`](https://github.com/rammp-org/ramms-core/tree/main/Tools/CurbBench)) | 6,000 |
 | `gen1` | RAMMP Gen1's rolling sequence on the full robot in MuJoCo ([`mujoco/rammp_gen1/curb_sequence.py`](../../mujoco/rammp_gen1/README.md)), the reference of the Unreal controller | 600 |
+| `simulated` | A robot's own controllers, all of them, on its full model in MuJoCo ([`mujoco/robot_host`](../../mujoco/robot_host/README.md)): it finds the curb with its own traces, plans, and crosses with real motors, contact and slip | 570 |
 
-It comes before the [curb runner](../curb_runner/README.md), which runs a few crossings in the editor with the real controllers. The bench finds which ones are worth running there.
+Go from fast to true: `gen2` for a first look at a change, `simulated` for what inertia, motors and grip do to it, then the [curb runner](../curb_runner/README.md), which runs a few crossings in the editor. The bench finds which ones are worth running there.
 
 ## Use
 
@@ -23,42 +24,79 @@ python Scripts/curb_bench/curb_bench.py compare Saved/CurbBench/now Saved/CurbBe
 python Scripts/curb_bench/curb_bench.py hunt --planner gen1 --out Saved/CurbBench/hunt
 python Scripts/curb_bench/curb_bench.py show Saved/CurbBench/hunt 1234
 
+# A hundred crossings of a run at once, in Unreal
+python Scripts/curb_bench/curb_bench.py replay Saved/CurbBench/now --n 100 --unreal
+
 # Better settings, looked for, then tried on crossings the search has not seen
 python Scripts/curb_bench/curb_bench.py tune --planner gen1 --settings CRAWL,LEAD_UP,LEAD_DOWN --out Saved/CurbBench/tune
 ```
 
 - **`gen2`** needs CMake and a C++ compiler, and builds what it runs from `Plugins/RammsCore` the first time and whenever that changes. `--robot` is a planner input that RAMMS writes: set `Ramms.Curb.PlanDumpPath <file>.planin` and ask for a crossing. It has the robot's geometry and masses, so keep a private robot's out of this repository. Without it the robot is a made-up one.
 - **`gen1`** needs `mujoco` and `numpy`.
+- **`simulated`** needs those, CMake and a C++ compiler, and the robot's folder: `--scene Saved/RobotHost/<robot>`, made once from Unreal with one command, `python mujoco/robot_host/export_robot.py <robot>` ([all of it, step by step](../../mujoco/robot_host/README.md#set-up)). Two processes a core are a fifth faster than one, and `--jobs` is that by itself. Each takes about 150 MB. The controllers tick 16 times a second, as in the curb runner; `--fps 60` is nearer a level that runs free, takes twice as long, and is worth a last look: some crossings that only just hold do so at one rate and not at the other.
+
+A run's rows are written as they come, so one that is stopped, or a computer that is, leaves what there was, marked as a part. A setting or a robot that is wrong ends a run at its first crossings.
 
 ## The crossings
 
-Each is drawn at random from ranges, the planner's own unless told otherwise. Crossing 17 of a seed is the same crossing in every run, whatever the planner or its settings, so two runs can be compared one by one.
+Each is drawn at random from ranges, the planner's own unless told otherwise. Crossing 17 of a seed is the same crossing in every run of the same ranges, whatever the settings, so two runs can be compared one by one. Each condition is drawn by itself: another one more, or another range for one, leaves the others as they were. (Two planners have ranges of their own: give both the same `--range`s, with `--only`, to try them on the same crossings.)
 
 | Condition | |
 |---|---|
-| `step` | The curb's height (cm). `--dirs up`, `down` or `both` |
+| `step` | The curb's height as it is (cm). `--dirs up`, `down` or `both` |
 | `approach` | How far off square the edge is (deg) |
-| `near_rise`, `near_side`, `far_rise`, `far_side` | The surfaces' slopes (deg; `gen2` only) |
+| `near_rise`, `near_side`, `far_rise`, `far_side` | The surfaces' slopes (deg; not `gen1`) |
 | `entry` | The speed it comes in at (cm/s; `gen2` only) |
-| `load`, `ahead`, `side` | The rider: his mass by the standard one, and where he sits (cm). **The planner is not told** |
-| `grip` | The wheels' friction by the standard one (`gen1` only) |
-| `edge_err`, `step_err` | How far off the edge (`gen1` only) and the far surface are from what the planner is told (cm) |
+| `load`, `ahead`, `side` | The rider: his mass by the standard one, and where he sits (cm). **The planner is not told** (`gen1`'s knows: it reads the robot's weight and center of mass from the model) |
+| `grip` | The friction by the standard one (not `gen2`) |
+| `edge_err`, `step_err` | How far off the edge (not `gen2`) and the far surface are from what the planner is told (cm). `step_err` 1: the far surface is 1 cm higher than it was told |
+| `stance` | The stance it starts in, by name (`gen1` only: `--range stance=reference`) |
 
 `--range step=10:18 --range approach=-20:20` sets ranges, `--only` leaves out the planner's others, and `--grid step=9 --grid approach=7` goes through them evenly.
+
+**A condition there is not** (a gutter, a rounded edge, a wet stripe): a line in `KEYS` in `scenarios.py`, which every planner then has, and what it does in the planner's own module. For `simulated` that is `world()`, which changes MuJoCo's model of the scene: anything the model can hold. Runs from before it stay comparable.
+
+## A change, tried
+
+```bash
+python Scripts/curb_bench/curb_bench.py run --planner simulated --scene Saved/RobotHost/<robot> --n 2000 --out Saved/CurbBench/before
+# change a setting: --set, no build. Or change C++ in Plugins/RammsCore: the next run builds it
+python Scripts/curb_bench/curb_bench.py run --planner simulated --scene Saved/RobotHost/<robot> --n 2000 --out Saved/CurbBench/after --set T.LegSpeed=40
+python Scripts/curb_bench/curb_bench.py compare Saved/CurbBench/before Saved/CurbBench/after --gate
+```
+
+A setting is a field of the curb controller's tuning (`T.LegSpeed`), any property of any of the robot's components (`HolonomicDrive.StopDeceleration`; `simulated` only) or a console variable (`Ramms.Curb.LiftWalk`). One that does not exist, or takes no such value, ends the run at once.
+
+## Watching them in Unreal
+
+```bash
+python Scripts/curb_bench/curb_bench.py show Saved/CurbBench/now 1234 --unreal             # one, as it goes; --speed 0.25 slower
+python Scripts/curb_bench/curb_bench.py replay Saved/CurbBench/now --n 100 --unreal        # a hundred, side by side
+python Scripts/curb_bench/curb_bench.py replay Saved/CurbBench/now --which failed --unreal # those that failed, or --worst, --ids 12,99,1234
+```
+
+Both need an editor that is playing a level with the same robot.
+
+**One** (`show`). The crossing is simulated here, and an editor playing the flat curb map with the same robot draws it as it goes: Unreal is sent where the joints are, sixty times a second. The sidewalk is drawn as high as the crossing's, and a curb off square is the robot coming at it askew; slopes are not drawn. The same crossing is the same every time, so any of a run can be watched afterwards, and nothing has to be recorded.
+
+**Many** (`replay`). The crossings are done again, a core each, and their robots' motion goes into one file, `crossings.rrpl` (2 MB a crossing). Unreal then draws them all at once, each on its own piece of street, as instances of the level robot's own meshes: green where it crossed, amber where it did roughly, red where it failed. `ramms.RobotReplay <file>` in the console does the same with a file from another computer, and `ramms.RobotReplay.Speed`, `.Time` and `.Stop` are its controls. Nothing is simulated in Unreal, and slopes are drawn. In the editor 36 of a robot of 168 bodies run at 45 frames a second, a hundred at 38 and 300 at 27. About a thousand are the most that Unreal reads of a file. Anything else that has many robots in MuJoCo can write such a file ([`recording.py`](../../mujoco/robot_host/recording.py)).
 
 ## What comes out
 
 `report.html` has a map of the run over any two conditions, and its worst crossings. `rows.jsonl` has a row per crossing:
 
-- **crossed**, with its time, least stability margin, least clearance and tilt.
+- **crossed**, with its time, least stability margin, least clearance and tilt, and in `simulated` how far its heading turned on the way (`turn`) and what its rider felt (`peak`, `shake`). There all of it is measured in the physics, over the ground as it is; what the robot made of it itself is in `told_margin` and `told_clearance`. The margin may be less than 0 for a moment: the robot rocks, and stands again.
+- **crossed roughly** (`rough` says how): it came through, but its center of mass was outside its wheels for over 0.1 s, its heading turned by more than 2 deg, its rider was pushed at over 4 m/s², or a wheel it carried touched the ground. It counts as crossed in the share that failed, is told of by itself, and `compare` does not let there be more of it, among those it refused before either.
 - **refused**: the planner said no before it moved. That is safe, and says how far it reaches.
 - **failed**: it took the crossing on and did not come through. The row says why.
 
-Of what it took on, the bench gives the share that failed and the rate it is under with 95 % confidence. No failure in 4,000 means under 1 in 1,300. **That holds for crossings like the ones drawn, in this model of the world, and for nothing else.** What a bench of one kind does not show, the next one has to: a slip or a weak motor needs MuJoCo (`gen1`) or Unreal, and a real curb needs a robot.
+Of what it took on, the bench gives the share that failed and the rate it is under with 95 % confidence. No failure in 4,000 means under 1 in 1,300. **That holds for crossings like the ones drawn, in this model of the world, and for nothing else.** What a bench of one kind does not show, the next one has to: a slip or a weak motor needs MuJoCo (`gen1`, `simulated`) or Unreal, and a real curb needs a robot.
 
 - **`hunt`** draws at random first, then near the crossings that came closest to failing, closing in. How many it fails there says nothing of how often it would.
-- **`tune`** (the cross-entropy method) tries many settings at once on the same crossings, half of them high curbs. A search finds what is bold as well as what is good, so what it found is then compared with what was there on `--n` crossings it has not seen. Look at that, not at the search.
-- **`compare --gate`** ends with an error when a crossing has newly failed, to stop a change on.
+- **`tune`** (the cross-entropy method) tries many settings at once on the same crossings, half of them high curbs. One fall costs as much as a hundred refusals, so that it does not find what is only bolder. What it found is then compared with what was there on `--n` crossings it has not seen, and where it fails more of those, it says not to use it.
+- **`compare --gate`** ends with an error when anything is worse, to stop a change on: a crossing newly failed, refused (`--allow-refusals`: not that) or an error, more of them crossed roughly, crossings that are missing, errors at all, another planner, another robot or another model of it (by what is in its files). Another `robot.json` it only tells of ("its record"): two exports of one robot differ in what it did just then, and that a setting is another may be the change to try.
+
+**A failure here, in the editor.** An error in what the robot sees (`edge_err`, `step_err`) is not something the editor's own curb maps have. To see such a crossing there, `show --unreal` or `replay` it.
 
 ## A planner of your own
 
@@ -69,6 +107,8 @@ def run(work, cores, args):
     """A row for each (scenario, settings), in order, as they are done."""
     # yield dict(scenario, verdict="crossed", why="", seconds=.., margin=.., clearance=.., tilt=..)
 ```
+
+`show` returns the crossing's row and what to print of it. `OWN` names what of its arguments a run is of (its robot).
 
 Then add its name to `PLANNERS` in `curb_bench.py`. A planner derived from Gen2's needs none of this: change `Plugins/RammsCore`, run again, and compare.
 

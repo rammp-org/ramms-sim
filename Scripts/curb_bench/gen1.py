@@ -9,12 +9,16 @@ import math
 import os
 import sys
 
+import processes
+import scenarios as S
+from gen2 import commit
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 
 NAME = "gen1"
 RANGES = {"step": (4.0, 15.0), "approach": (-8.0, 8.0), "load": (0.6, 1.4), "ahead": (-5.0, 5.0), "side": (-3.0, 3.0), "grip": (0.6, 1.0),
-          "edge_err": (-1.5, 1.5), "step_err": (-0.5, 0.5)}
+          "edge_err": (-1.5, 1.5), "step_err": (-0.5, 0.5), "stance": ("reference", "outdoor")}
 IGNORES = ("near_rise", "near_side", "far_rise", "far_side", "entry")
 # curb_sequence.py's own numbers (m, s), and where to look for better ones. The Unreal controller's FRammsRammpGen1CurbConfig has
 # the same in cm: CrawlSpeedCmS, ApproachSpeedCmS, BlendNearCm, BlendAccelCmS2, BlendStopGain, BlendClearCm, BlendLeadUpCm,
@@ -28,7 +32,7 @@ _sequence = None
 
 
 def add_arguments(parser):
-    parser.add_argument("--stance", default="both", choices=["both", *STANCES], help="gen1: the stance it starts from (both: every other one)")
+    pass
 
 
 def load():
@@ -84,17 +88,15 @@ def world(cx, s):
     cx.weight = m.body_subtreemass[m.body("chassis").id] * 9.81
 
 
-def crossing(s, settings, stance):
+def crossing(s, settings):
     """The scenario's crossing, ready to go."""
     CS = load()
     for name in SETTINGS:
         if hasattr(CS, name):                     # what the last one changed is put back
             setattr(CS, name, settings.get(name, _defaults()[name]))
-    told = abs(s["step"]) / 100
-    up = s["step"] > 0
-    real = told + (1 if up else -1) * s.get("step_err", 0.0) / 100
-    cx = CS.Crossing("powered_front", "up" if up else "down", real, settings.get("clearance", CLEARANCE), STANCES[stance])
-    cx.h = told
+    cx = CS.Crossing("powered_front", "up" if s["step"] > 0 else "down", abs(s["step"]) / 100, settings.get("clearance", CLEARANCE),
+                     STANCES[s.get("stance", "reference")])
+    cx.h = abs(S.told(s)) / 100
     world(cx, s)
     return cx
 
@@ -108,20 +110,26 @@ def _defaults():
     return _were
 
 
-def one(job):
-    s, settings, stance = job
-    row = dict(s, stance=stance)
-    load(), _defaults()
+def one(job, seen=None):
+    """A crossing's row. seen, where given, gets the crossing itself."""
+    s, settings = job
     try:
-        cx = crossing(s, settings, stance)
-    except RuntimeError as why:                   # it says so before it moves
-        return dict(row, verdict="refused", why=str(why))
-    except Exception as why:
-        return dict(row, verdict="error", why=repr(why))
-    why = ""
+        load(), _defaults()
+        cx = crossing(s, settings)
+        if seen is not None:
+            seen.append(cx)
+        return cross(cx, s)
+    except Exception as why:                      # what this one asks for cannot be: the others can
+        return dict(s, verdict="error", why=repr(why))
+
+
+def cross(cx, s):
+    row, why = dict(s), ""
     try:
         cx.climb_blended() if s["step"] > 0 else cx.descend_blended()
     except RuntimeError as stopped:
+        if cx.d.time == getattr(cx.meter, "t0", cx.d.time):       # it says so before it moves
+            return dict(row, verdict="refused", why=str(stopped))
         why = "%s: %s" % (cx.label, stopped)
     M = cx.meter
     began = getattr(M, "t0", cx.d.time)
@@ -134,36 +142,34 @@ def one(job):
     return dict(row, verdict="failed" if why else "crossed", why=why)
 
 
-def stance_of(s, args):
-    return args.stance if args.stance != "both" else ("reference", "outdoor")[s["id"] % 2 if isinstance(s["id"], int) else 0]
-
-
 def run(work, cores, args):
     """A row for each (scenario, settings), in order, as they are done."""
-    from multiprocessing import get_context
     unknown = {name for _, settings in work for name in settings} - set(SETTINGS)
     if unknown:
         raise SystemExit("gen1 has no setting %s (there are %s)" % (", ".join(sorted(unknown)), ", ".join(SETTINGS)))
-    for name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):    # a process a core is all of them
-        os.environ.setdefault(name, "1")
-    with get_context("spawn").Pool(min(cores, len(work)), load) as pool:
-        yield from pool.imap(one, [(s, settings, stance_of(s, args)) for s, settings in work])
+    words = {"%s=%s" % (k, v) for _, settings in work for k, v in settings.items() if isinstance(v, str)}
+    if words:
+        raise SystemExit("not a number: %s" % ", ".join(sorted(words)))
+    yield from processes.each(one, work, cores, load)
+
+
+def fit(ranges, args):
+    unknown = set(ranges.get("stance", ())) - set(STANCES)
+    if unknown:
+        raise SystemExit("gen1 has no stance %s (there are %s)" % (", ".join(sorted(unknown)), ", ".join(STANCES)))
+    return ranges
 
 
 def show(scenario, settings, args):
-    """One crossing in full: what it logged, and what was measured."""
-    stance = stance_of(scenario, args)
-    load(), _defaults()
-    row = one((scenario, settings, stance))
-    out = ["%s, from the %s stance: %s %s" % (scenario, stance, row["verdict"], row["why"]), ""]
-    try:
-        cx = crossing(scenario, settings, stance)
-        cx.climb_blended() if scenario["step"] > 0 else cx.descend_blended()
-    except RuntimeError as why:
-        out.append(str(why))
-    return "\n".join(out + [str(line) for line in cx.log] + cx.meter.summary())
+    """One crossing in full: its row, and what it logged and was measured."""
+    seen = []
+    row = one((scenario, settings), seen)
+    out = ["%s: %s %s" % (scenario, row["verdict"], row["why"]), ""]
+    for cx in seen:
+        out += [str(line) for line in cx.log] + (cx.meter.summary() if row["verdict"] in ("crossed", "failed") else [])
+    return row, "\n".join(out)
 
 
 def about(args):
     import mujoco
-    return {"stance": args.stance, "mujoco": mujoco.__version__}
+    return {"mujoco": mujoco.__version__, "ramms-sim": commit(ROOT, "mujoco/rammp_gen1", "Scripts/curb_bench")}
