@@ -40,9 +40,9 @@ namespace RammsRobotRtpsTest
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRammsRobotRtpsBaseProfileTest, "Ramms.RobotRtps.BaseProfile", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FRammsRobotRtpsBaseProfileTest::RunTest(const FString& Parameters)
 {
-	// The real MIB's three topics, at its 50 Hz.
+	// The real MIB's three topics, at its 50 Hz; then its two motor boards' command and state.
 	const URammsRtpsInterfaceProfile* Profile = URammsRobotRtpsWorldSubsystem::GetBaseProfile();
-	if (!TestNotNull(TEXT("the base profile"), Profile) || !TestEqual(TEXT("three endpoints"), Profile->Endpoints.Num(), 3))
+	if (!TestNotNull(TEXT("the base profile"), Profile) || !TestEqual(TEXT("three endpoints, and two of each motor board"), Profile->Endpoints.Num(), 7))
 	{
 		return false;
 	}
@@ -75,6 +75,18 @@ bool FRammsRobotRtpsBaseProfileTest::RunTest(const FString& Parameters)
 		TestEqual(What + TEXT(": topic"), Topic, FString(Want.Topic));
 		TestEqual(What + TEXT(": type name"), URammsRtpsBlueprintLibrary::GetMessageTypeName(Endpoint.MessageType, Topic), FString(Want.TypeName));
 	}
+	const TCHAR* Boards[] = { TEXT("drive_left"), TEXT("drive_right") };
+	for (int32 Board = 0; Board < 2; ++Board)
+	{
+		const FRammsRtpsProfileEndpoint& Command = Profile->Endpoints[3 + 2 * Board];
+		const FRammsRtpsProfileEndpoint& State = Profile->Endpoints[4 + 2 * Board];
+		const FString					 What = Boards[Board];
+		TestTrue(What + TEXT(": its command comes in"), Command.bEnabled && Command.Kind == ERammsRtpsEndpointKind::Subscribe && Command.MessageType == FRammpMotorCommand::StaticStruct());
+		TestEqual(What + TEXT(": the command's topic"), Command.Topic, FString::Printf(TEXT("rammp/mib/motor_command/%s"), Boards[Board]));
+		TestTrue(What + TEXT(": its state goes out"), State.bEnabled && State.Kind == ERammsRtpsEndpointKind::Publish && State.MessageType == FRammpMotorState::StaticStruct());
+		TestEqual(What + TEXT(": the state's topic"), State.Topic, FString::Printf(TEXT("rammp/%s/motor_state"), Boards[Board]));
+		TestEqual(What + TEXT(": the state at the real board's 20 Hz"), State.RateHz, 20.0f);
+	}
 	return !HasAnyErrors();
 }
 
@@ -83,7 +95,7 @@ bool FRammsRobotRtpsBindingsTest::RunTest(const FString& Parameters)
 {
 	using namespace RammsRobotRtpsTest;
 	const URammsRtpsInterfaceProfile* Profile = URammsRobotRtpsWorldSubsystem::GetBaseProfile();
-	if (!TestNotNull(TEXT("the base profile"), Profile) || !TestEqual(TEXT("three endpoints"), Profile->Endpoints.Num(), 3))
+	if (!TestNotNull(TEXT("the base profile"), Profile) || !TestTrue(TEXT("its first three endpoints"), Profile->Endpoints.Num() >= 3))
 	{
 		return false;
 	}
