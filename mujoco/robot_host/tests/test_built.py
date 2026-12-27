@@ -1,6 +1,5 @@
 """built.py: when what was built is still of the sources that are there."""
 
-import json
 import os
 import subprocess
 import sys
@@ -94,8 +93,7 @@ class Built(unittest.TestCase):
         writer = subprocess.Popen([sys.executable, "-c", "import sys; sys.path.insert(0, %r); import built\nwhat = {'files': {str(k): 'x' * 40 for k in range(3000)}}\n"
                                                          "for _ in range(60): built.tell(%r, what)" % (os.path.dirname(built.__file__), stamp)])
         while writer.poll() is None:
-            with open(stamp, encoding="utf-8") as f:
-                self.assertEqual(json.load(f), what)
+            self.assertEqual(built.told(stamp)[0], what)
         self.assertEqual(writer.returncode, 0)
         self.assertEqual(os.listdir(self.out), ["made_of.json"])
 

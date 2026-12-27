@@ -28,12 +28,7 @@ def make(out, made_for, roots, configure, build):
     Python, which source folder), of another checkout's files (this one is a copy of it), or where a file is another now and no newer
     than what was built of the one before (put there with its old time): make would not see it."""
     stamp = os.path.join(out, "made_of.json")
-    try:
-        with open(stamp, encoding="utf-8") as f:
-            was = json.load(f)
-        built = os.path.getmtime(stamp)
-    except (OSError, ValueError):
-        was, built = {}, 0.0
+    was, built = told(stamp)
     now = {"for": made_for, "files": prints(roots)}
     before = was.get("files", {})
     unseen = [p for p, what in now["files"].items() if before.get(p) != what and os.path.getmtime(p) <= built]
@@ -53,10 +48,26 @@ def tell(stamp, what):
     new = "%s.%d" % (stamp, os.getpid())
     with open(new, "w", encoding="utf-8") as f:
         json.dump(what, f)
-    for k in range(50):
+    patient(lambda: os.replace(new, stamp))
+
+
+def told(stamp):
+    """What it says, and when that was written; nothing, where there is none or it is no longer whole."""
+    def read():
+        with open(stamp, encoding="utf-8") as f:
+            return json.load(f), os.fstat(f.fileno()).st_mtime
+    try:
+        return patient(read)
+    except (FileNotFoundError, NotADirectoryError, ValueError):
+        return {}, 0.0
+
+
+def patient(what):
+    """what(), again for a while where Windows does not let it: one run reads the file as another puts the new one in its place."""
+    for k in range(100):
         try:
-            return os.replace(new, stamp)
-        except PermissionError:                   # Windows, while another run reads it
-            if k == 49:
+            return what()
+        except PermissionError:
+            if k == 99:
                 raise
-            time.sleep(0.1)
+            time.sleep(0.05)
