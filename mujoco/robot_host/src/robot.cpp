@@ -932,7 +932,8 @@ try
 {
 	FRobot*			  R = static_cast<FRobot*>(H);
 	const std::string N(Name);
-	if (IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(Name))
+	// (One of the curb library's by its name there too: Curb.X.)
+	if (IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(N.rfind("Curb.", 0) == 0 ? ("Ramms." + N).c_str() : Name))
 	{
 		return V->SetText(Text) ? 1 : 0;
 	}

@@ -59,6 +59,13 @@ target_include_directories(robot_host PRIVATE standins ${BENCH}/shim urlab ${CMA
   ${MOBILITY}/include ${MOBILITY}/espp
   ${CONTROL}/Public ${SUPPORT}/Private ${SUPPORT}/Public ${MUJOCO_INCLUDE})
 target_compile_definitions(robot_host PRIVATE RAMMSCONTROL_API= RAMMSMUJOCOSUPPORT_API= $<$<CXX_COMPILER_ID:MSVC>:_USE_MATH_DEFINES>)
+# An index past the end of a std::vector of the library's ends the program, rather than go on with whatever is there. (Visual Studio
+# 17.14 has another name for it than those before, and refuses the old one.)
+if(MSVC AND MSVC_VERSION LESS 1944)
+  target_compile_definitions(robot_host PRIVATE _CONTAINER_DEBUG_LEVEL=1)
+else()
+  target_compile_definitions(robot_host PRIVATE _MSVC_STL_HARDENING=1 _GLIBCXX_ASSERTIONS _LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST)
+endif()
 if(MSVC)
   target_compile_options(robot_host PRIVATE /Zc:preprocessor /bigobj /utf-8 /MP /W0)
   # Python's MuJoCo comes without a library to link with, so one is made for what is called.

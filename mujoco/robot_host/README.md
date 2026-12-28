@@ -52,7 +52,7 @@ while data.time < 5:
     r.step(63)                                        # its physics: the motors' own loops run before each step
 ```
 
-`r.negotiate()` asks for the crossing of the curb ahead, `r.state()`, `r.crossing()` and `r.notes()` say how it is, and `r.measured()` has what MuJoCo knows and the robot does not (after `r.meter()`): how far its center of mass is inside the wheels that stand (and for how long it was not), its tilt, how far its heading turned, how much room the wheels had that it carried over the curb, what else touched the ground, how hard its motors worked, and what the rider felt. A check or an array index that would stop the editor raises `RuntimeError`.
+`r.negotiate()` asks for the crossing of the curb ahead, `r.state()`, `r.crossing()` and `r.notes()` say how it is, and `r.measured()` has what MuJoCo knows and the robot does not (after `r.meter()`): how far its center of mass is inside the wheels that stand (and for how long it was not), its tilt, how far its heading turned, how much room the wheels had that it carried over the curb, what else touched the ground, how hard its motors worked, and what the rider felt. A check or an array index that would stop the editor raises `RuntimeError`. (In the code that is rammp-mobility's, an index past the end of a `std::vector` ends the program.)
 
 ## What is the robot's and what is not
 
