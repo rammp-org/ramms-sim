@@ -451,6 +451,9 @@ class Gen2(unittest.TestCase):
         self.assertEqual(line, "id=3 step=-13 approach=4 true_far=0.5 T.LegSpeed=40.0")
         self.assertIn(' robot="', gen2.case({"id": 0, "step": 5.0}, {}, "Unreal Projects/a.planin"))
         self.assertEqual(gen2.cvars({"T.LegSpeed": 40.0, "Ramms.Curb.X": 1}), ("Ramms.Curb.X=1",))
+        # Who plans it is each crossing's own too, not the whole program's.
+        self.assertEqual(gen2.case({"id": 1, "step": 8.0}, {"planner": "steady"}), "id=1 step=8 planner=steady")
+        self.assertEqual(gen2.cvars({"planner": "steady"}), ())
 
 
 class Report(unittest.TestCase):

@@ -1,4 +1,4 @@
-"""The per-wheel planner and its executor, as RammsCore has them, without Unreal: Plugins/RammsCore/Tools/CurbBench.
+"""The curb planners and their executor, as RammsCore has them, without Unreal: Plugins/RammsCore/Tools/CurbBench.
 
 A crossing is planned, then run by the executor on a kinematic robot: its legs lag their commands and its wheels meet the real
 surfaces, but nothing has inertia and nothing slips. So this finds what the planner cannot plan and what its own rules and margins
@@ -35,6 +35,7 @@ OWN = ("robot",)                                  # what add_arguments has that 
 SETTINGS = {"T.DriveSpeed": (25.0, 50.0), "T.LegSpeed": (20.0, 45.0), "T.Acceleration": (30.0, 90.0), "T.Deceleration": (30.0, 90.0),
             "T.SwingClearance": (1.5, 4.0), "T.FaceMargin": (2.0, 5.0), "T.LandingOverlap": (4.0, 9.0), "T.BaseHeightSpeed": (10.0, 30.0)}
 LOGGED_AT = re.compile(r"^s\s+\S+ cm\s+v\s+\S+\s+")     # where the robot was, in front of a line the executor logged
+PLANNER = "planner"                               # the setting that says which of the library's planners plans
 TOLD = (0, 3)                                     # what curb_bench ends with when every case was told of: 3, some of them errors
 HOLD_TIMEOUT_S = 8.0                              # FRammsCurbTuning::StepTimeout: the controller gives a held crossing up
 
@@ -78,6 +79,11 @@ def _call(command):
         raise SystemExit("%s failed:\n%s" % (" ".join(command), done.stdout[-3000:]))
 
 
+def a_crossings(setting):
+    """Whether a setting is each crossing's own: a field of the tuning, or who plans it."""
+    return setting.startswith("T.") or setting == PLANNER
+
+
 def case(scenario, settings, robot=None, extra=()):
     """A scenario as curb_bench reads it."""
     s = scenario
@@ -89,7 +95,7 @@ def case(scenario, settings, robot=None, extra=()):
             words.append("%s=%g" % (key, s[key]))
     if "step_err" in s:
         words.append("true_far=%g" % s["step_err"])
-    words += ["%s=%s" % (k, v) for k, v in settings.items() if k.startswith("T.")]
+    words += ["%s=%s" % (k, v) for k, v in settings.items() if a_crossings(k)]
     return " ".join(words + list(extra))
 
 
@@ -129,7 +135,7 @@ def fit(ranges, args):
 
 def cvars(settings):
     """The console variables among the settings: those are for a whole process."""
-    return tuple("%s=%s" % (k, v) for k, v in settings.items() if not k.startswith("T."))
+    return tuple("%s=%s" % (k, v) for k, v in settings.items() if not a_crossings(k))
 
 
 def run(work, cores, args):
