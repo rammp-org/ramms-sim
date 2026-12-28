@@ -7,6 +7,7 @@
 
 #include "ShimURLab.h"
 
+#include "Curb/RammsCurbLibrary.h"
 #include "Ramms5BarLinkageController.h"
 #include "RammsActuationBackendRegistry.h"
 #include "RammsCurbNegotiationController.h"
@@ -628,6 +629,7 @@ try
 	}
 
 	// Nothing of the last one's: its settings of console variables, its clock.
+	RammsCurb::AttachLibrary(); // (its settings are console variables from then on)
 	for (IConsoleVariable* V : IConsoleManager::Get().Variables)
 	{
 		V->Reset();

@@ -4,7 +4,7 @@ Tries a curb planner on thousands of crossings at once, one per processor core, 
 
 | Planner | What runs | Crossings a minute (24 cores) |
 |---|---|---|
-| `gen2` | RammsCore's per-wheel planner and its executor on a kinematic robot, the same source files as in Unreal ([`Plugins/RammsCore/Tools/CurbBench`](https://github.com/rammp-org/ramms-core/tree/main/Tools/CurbBench)) | 6,000 |
+| `gen2` | RammsCore's per-wheel planner and its executor ([rammp-mobility](https://github.com/rammp-org/rammp-mobility)'s) on a kinematic robot, the same source files as in Unreal ([`Plugins/RammsCore/Tools/CurbBench`](https://github.com/rammp-org/ramms-core/tree/main/Tools/CurbBench)) | 6,000 |
 | `gen1` | RAMMP Gen1's rolling sequence on the full robot in MuJoCo ([`mujoco/rammp_gen1/curb_sequence.py`](../../mujoco/rammp_gen1/README.md)), the reference of the Unreal controller | 600 |
 | `simulated` | A robot's own controllers, all of them, on its full model in MuJoCo ([`mujoco/robot_host`](../../mujoco/robot_host/README.md)): it finds the curb with its own traces, plans, and crosses with real motors, contact and slip | 570 |
 

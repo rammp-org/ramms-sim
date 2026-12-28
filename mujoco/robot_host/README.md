@@ -58,7 +58,7 @@ while data.time < 5:
 
 | | |
 |---|---|
-| The plugins' own code | RammsCore's components, the levelling law it has from [rammp-mobility](https://github.com/rammp-org/rammp-mobility), RammsMujocoSupport's motor backend (speed loops, motion profiles, torque limits at the physics rate), RammsControl's control surface |
+| The plugins' own code | RammsCore's components, the levelling law and the curb planner and executor it has from [rammp-mobility](https://github.com/rammp-org/rammp-mobility), RammsMujocoSupport's motor backend (speed loops, motion profiles, torque limits at the physics rate), RammsControl's control surface |
 | MuJoCo | The model Unreal compiled, on the `mujoco` package's own library |
 | Written for this | `Plugins/RammsCore/Tools/CurbBench/shim`: the part of Unreal's Core and Engine they use. `urlab/`: the part of URLab's. `src/robot.cpp`: the frame, the traces, the measuring |
 | Not here | Cameras, sensors, the arm's controllers (its joints are held at `data.ctrl`), network, anything drawn, Chaos |

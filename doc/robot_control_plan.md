@@ -1,6 +1,6 @@
 # Robot control outside Unreal, over RTPS
 
-**Status (2026-12-27): Milestone 1 (driving RAMMP Gen1 in RAMMS with the controller outside Unreal) works end to end on Windows: rammp-drive's `drive_node` drives the MuJoCo Gen1 over RTPS through its motor boards (`Scripts/rammp_gen1_mujoco/run_rammp_gen1_boards.sh`). Left of it: a gamepad run on Windows and Linux. Of Milestone 2, the levelling law is a library of its own, [rammp-mobility](https://github.com/rammp-org/rammp-mobility), and RammsCore uses it. The rest of Milestones 2 to 6 is planned.**
+**Status (2026-12-27): Milestone 1 (driving RAMMP Gen1 in RAMMS with the controller outside Unreal) works end to end on Windows: rammp-drive's `drive_node` drives the MuJoCo Gen1 over RTPS through its motor boards (`Scripts/rammp_gen1_mujoco/run_rammp_gen1_boards.sh`). Left of it: a gamepad run on Windows and Linux. Of Milestones 2 and 3, the levelling law and the curb planner and executor are a library of their own, [rammp-mobility](https://github.com/rammp-org/rammp-mobility), and RammsCore uses it. The rest of Milestones 2 to 6 is planned.**
 
 The goal is to run the RAMMP chairs' driving, self-levelling and curb traversal as portable C++ that runs the same way:
 - on the robots (the MIB's ESP32, or the Jetson);
@@ -62,16 +62,16 @@ the MIB's `DifferentialDrive` to 2e-6 rad/s.
    | --- | --- | --- |
    | `rammp-drive` | Driving from a stick or a setpoint. Stick shaping, drive profiles, who may drive (control tokens), shared control, the base's kinematics, and the PACE RACER motor commands. | The MIB's `DriveController`, `DifferentialDrive` and `Arbiter`; RAMMS' drive stick and `RammsDriveHandOver` |
    | `rammp-mobility`: `rammp_level` | Self-levelling: the level law and loop, allocation to the legs, the arbiter. **There since 2026-12-27.** To come: attitude, and a plant per platform. | RammsCore `Private/Level/` |
-   | `rammp-mobility`: `rammp_curb` | Curb traversal. Terrain fit and measurement, the planner, the executor, the speed law, safety, the seat and the stick during a crossing. | RammsCore `Private/Curb/` |
+   | `rammp-mobility`: `rammp_curb` | Curb traversal. Terrain fit and measurement, the planner, the executor, the speed law, safety, the seat and the stick during a crossing. **There since 2026-12-27.** To come: the modes of a controller round them, and Gen1's rolling sequence. | RammsCore `Private/Curb/` |
 
    Both use the platforms' descriptions (geometry, legs, limits). Where those descriptions live is open; see [Open questions](#open-questions).
 
 2. **Extract and share.** The laws in RammsCore move into `rammp-mobility`. RammsCore then builds a copy of its sources (`Scripts/sync_rammp_mobility.py` there), so the sim and the robots run the same code. The order of the work:
    1. Port a module to the library, in espp's types (below), with `double` and `float` both possible.
-   2. Hold it to RammsCore's own version. The levelling law was run beside the one it came from, on 2.4 million random steps, and gave the same answers to the last bit; its dry runs and tests moved with it. For curbs this much is there: RammsCore's `Tools/CurbBench` compiles the planner and the executor as they are, without Unreal, runs their own tests, and makes the editor's plans to the last digit. [`Scripts/curb_bench`](../Scripts/curb_bench/README.md) compares two versions on thousands of crossings, and [`mujoco/robot_host`](../mujoco/robot_host/README.md) runs a robot's whole set of controllers on its MuJoCo model the same way.
+   2. Hold it to RammsCore's own version. The levelling law was run beside the one it came from, on 2.4 million random steps, and gave the same answers to the last bit; its dry runs and tests moved with it. The curb planner and executor were held to theirs by every number their 230 tests compute, by 180 random crossings and by crossings of the whole robot in MuJoCo: the same to the last bit. [`Scripts/curb_bench`](../Scripts/curb_bench/README.md) compares two versions on thousands of crossings, and [`mujoco/robot_host`](../mujoco/robot_host/README.md) runs a robot's whole set of controllers on its MuJoCo model the same way.
    3. Switch RammsCore to the library. The Unreal-only parts stay in RammsCore as adapters: the plants that read the physics engine, the curb scope and the stability probe that query the world.
 
-   About 40k lines are involved. Only the plants, `RammsCurbScope` and `RammsCurbStabilityProbe` touch the Unreal world. The rest uses Unreal's math and containers only (`FVector`, `FQuat`, `TArray`, `FMath`).
+   Left in RammsCore of the control itself: the modes and motor loops of its components (`URammsCurbNegotiationController`, `URammsLevelAssistComponent`, the bases), and Gen1's rolling sequence. While they are there, `mujoco/robot_host` runs them on a stand-in for Unreal.
 
 3. **Sim in the loop first.** Each capability is brought up against RAMMS over RTPS before it runs on a robot, on a sim-only domain (46). See [Milestones](#milestones).
 
@@ -131,8 +131,8 @@ Two roles for RAMMS on the network:
    - **RammsCore:** uses it in place of its own law (done). `Private/Level/` keeps the plants and the attitude sources.
 3. **Curb traversal.**
    - **Terrain input:** a curb measurement or terrain topic, from the sim now and from perception (nvblox) on the robot.
-   - **`rammp-mobility`:** the ported planner, executor and speed law (`rammp_curb`).
-   - **RammsCore:** uses it in place of `Private/Curb/`.
+   - **`rammp-mobility`:** the ported planner, executor and speed law (done: `rammp_curb`).
+   - **RammsCore:** uses it in place of its own (done). `Private/Curb/` keeps what is drawn, what is recorded, and the way between Unreal's types and the library's.
 4. **RAMMS as the whole base:** the MIB's topics and services from RAMMS, so Jetson software runs against the sim.
 5. **On the robots:**
    - the libraries in the MIB firmware (ESP-IDF components);

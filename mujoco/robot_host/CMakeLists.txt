@@ -38,9 +38,11 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${BENCH}/tools/re
 
 file(GLOB CURB CONFIGURE_DEPENDS ${CORE}/Private/Curb/*.cpp)
 list(FILTER CURB EXCLUDE REGEX "PlanReplay|CurbScope|StabilityProbe|StabilityView") # drawing, and the editor's own tools: src/absent.cpp
-# The self-levelling law is a library of its own, rammp-mobility: RammsCore has a copy of its sources.
+# The self-levelling law and the curb planner and executor are a library of their own, rammp-mobility: RammsCore has a copy of
+# its sources.
 set(MOBILITY ${CORE}/Private/ThirdParty/rammp-mobility)
-file(GLOB LEVEL CONFIGURE_DEPENDS ${CORE}/Private/Level/*.cpp ${MOBILITY}/src/*.cpp)
+file(GLOB LEVEL CONFIGURE_DEPENDS ${CORE}/Private/Level/*.cpp)
+file(GLOB_RECURSE LIBRARY CONFIGURE_DEPENDS ${MOBILITY}/src/*.cpp)
 file(GLOB STOP CONFIGURE_DEPENDS ${CORE}/Private/Stop/*.cpp)
 set(PARTS Ramms4BarKinematics Ramms5BarKinematics RammsMotionProfile Ramms5BarLinkageController RammsRobotBaseComponent RammsDriveModeSelector
   RammsDriveHandOver RammsHolonomicDriveController RammsDifferentialDriveController RammsDifferentialDriveLibrary RammsSeatMechanismController
@@ -49,7 +51,7 @@ set(PARTS Ramms4BarKinematics Ramms5BarKinematics RammsMotionProfile Ramms5BarLi
 list(TRANSFORM PARTS PREPEND ${CORE}/Private/)
 list(TRANSFORM PARTS APPEND .cpp)
 
-add_library(robot_host SHARED src/robot.cpp src/absent.cpp ${PARTS} ${CURB} ${LEVEL} ${STOP}
+add_library(robot_host SHARED src/robot.cpp src/absent.cpp ${PARTS} ${CURB} ${LEVEL} ${LIBRARY} ${STOP}
   ${SUPPORT}/Private/RammsMujocoActuationBackend.cpp ${SUPPORT}/Private/RammsMjGroundSupportLibrary.cpp
   ${CONTROL}/Private/RammsControlSink.cpp ${CONTROL}/Private/RammsControlSurfaceRegistry.cpp)
 # standins/ first: two components that are not here, but that others ask after.
