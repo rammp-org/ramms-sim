@@ -92,8 +92,8 @@ native Linux.
 
   This came in with rammp-org/UnrealRoboticsLab#11 and rammp-org/ramms-sim#148 (2026-11-23). It
   makes RAMMP Gen1's curb crossings measure the same at 16, 30 and 50 fps.
-- **Background work taken on wall-clock frames.** The curb planner (`RammsCurbPlanTask`, run on
-  UE::Tasks) is taken on whichever frame finds it done. `Ramms.Curb.PlanInStep 1` holds the
+- **Background work taken on wall-clock frames.** The curb planner (rammp-mobility's `PlanTask`, run
+  on UE::Tasks) is taken on whichever frame finds it done. `Ramms.Curb.PlanInStep 1` holds the
   frame until the plan is done, so frame-locked runs repeat exactly. The curb runner sets both
   ([Frame-locked runs](../Scripts/curb_runner/README.md#frame-locked-runs---locked-frame-s)).
 - **Chaos-based content** (RammsCrowd pedestrians, vehicle dynamics) runs headless but is not

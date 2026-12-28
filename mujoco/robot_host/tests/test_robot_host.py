@@ -118,7 +118,7 @@ class RobotHost(unittest.TestCase):
         for name, value in (("Drive.MaxVelocity", "6O"), ("Drive.HoldWhenIdle", "perhaps"), ("Ramms.Curb.PlanInStep", "yes")):
             with self.assertRaises(KeyError):
                 self.drive(1, {}, [(name, value)])
-        self.drive(1, {}, [("Drive.HoldWhenIdle", 0), ("Drive.HoldWhenIdle", "true"), ("Ramms.Curb.PlanInStep", 1.0)])
+        self.drive(1, {}, [("Drive.HoldWhenIdle", 0), ("Drive.HoldWhenIdle", "true"), ("Ramms.Curb.PlanInStep", 1.0), ("Curb.PlanInStep", 0)])
 
     def test_a_record_cut_short_is_refused(self):
         m = mujoco.MjModel.from_xml_string(CART)

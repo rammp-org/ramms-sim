@@ -7,6 +7,7 @@
 
 #include "ShimURLab.h"
 
+#include "Curb/RammsCurbLibrary.h"
 #include "Ramms5BarLinkageController.h"
 #include "RammsActuationBackendRegistry.h"
 #include "RammsCurbNegotiationController.h"
@@ -628,6 +629,7 @@ try
 	}
 
 	// Nothing of the last one's: its settings of console variables, its clock.
+	RammsCurb::AttachLibrary(); // (its settings are console variables from then on)
 	for (IConsoleVariable* V : IConsoleManager::Get().Variables)
 	{
 		V->Reset();
@@ -930,7 +932,8 @@ try
 {
 	FRobot*			  R = static_cast<FRobot*>(H);
 	const std::string N(Name);
-	if (IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(Name))
+	// (One of the curb library's by its name there too: Curb.X.)
+	if (IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(N.rfind("Curb.", 0) == 0 ? ("Ramms." + N).c_str() : Name))
 	{
 		return V->SetText(Text) ? 1 : 0;
 	}

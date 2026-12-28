@@ -52,13 +52,13 @@ while data.time < 5:
     r.step(63)                                        # its physics: the motors' own loops run before each step
 ```
 
-`r.negotiate()` asks for the crossing of the curb ahead, `r.state()`, `r.crossing()` and `r.notes()` say how it is, and `r.measured()` has what MuJoCo knows and the robot does not (after `r.meter()`): how far its center of mass is inside the wheels that stand (and for how long it was not), its tilt, how far its heading turned, how much room the wheels had that it carried over the curb, what else touched the ground, how hard its motors worked, and what the rider felt. A check or an array index that would stop the editor raises `RuntimeError`.
+`r.negotiate()` asks for the crossing of the curb ahead, `r.state()`, `r.crossing()` and `r.notes()` say how it is, and `r.measured()` has what MuJoCo knows and the robot does not (after `r.meter()`): how far its center of mass is inside the wheels that stand (and for how long it was not), its tilt, how far its heading turned, how much room the wheels had that it carried over the curb, what else touched the ground, how hard its motors worked, and what the rider felt. A check or an array index that would stop the editor raises `RuntimeError`. (In the code that is rammp-mobility's, an index past the end of a `std::vector` ends the program.)
 
 ## What is the robot's and what is not
 
 | | |
 |---|---|
-| The plugins' own code | RammsCore's components, the levelling law it has from [rammp-mobility](https://github.com/rammp-org/rammp-mobility), RammsMujocoSupport's motor backend (speed loops, motion profiles, torque limits at the physics rate), RammsControl's control surface |
+| The plugins' own code | RammsCore's components, the levelling law and the curb planner and executor it has from [rammp-mobility](https://github.com/rammp-org/rammp-mobility), RammsMujocoSupport's motor backend (speed loops, motion profiles, torque limits at the physics rate), RammsControl's control surface |
 | MuJoCo | The model Unreal compiled, on the `mujoco` package's own library |
 | Written for this | `Plugins/RammsCore/Tools/CurbBench/shim`: the part of Unreal's Core and Engine they use. `urlab/`: the part of URLab's. `src/robot.cpp`: the frame, the traces, the measuring |
 | Not here | Cameras, sensors, the arm's controllers (its joints are held at `data.ctrl`), network, anything drawn, Chaos |

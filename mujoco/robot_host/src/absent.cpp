@@ -3,14 +3,14 @@
 
 #include "ShimWorld.h"
 
-#include "Curb/RammsCurbPlanner.h"
+#include "Curb/RammsCurbPlanReplay.h"
 #include "Curb/RammsCurbScope.h"
 #include "Curb/RammsCurbStabilityView.h"
 #include "RammsChaosActuationBackend.h"
 
 namespace RammsCurb
 {
-	void		  DumpPlannerInputIfAsked(const FPlannerInput&, FString&) {}
+	void		  DumpPlannerInputIfAsked(const rammp::curb::PlannerInput&, FString&) {}
 	void		  AddGraphSample(TArray<FDebugGraphSample>&, const FDebugGraphSample&, double) {}
 	TArray<int32> ConvexHull2D(TConstArrayView<FVector2D>)
 	{
@@ -45,10 +45,10 @@ namespace RammsCurb
 	{
 		return false;
 	}
-	FVector ToChassis(const FChassisFrame& Frame, const FVector& World)
+	FVector ToChassis(const rammp::curb::ChassisFrame& Frame, const FVector& World)
 	{
-		const FVector D = World - Frame.Origin;
-		return FVector(D | Frame.X, D | Frame.Y, D | Frame.Z);
+		const FVector D = World - FromLib(Frame.origin);
+		return FVector(D | FromLib(Frame.x), D | FromLib(Frame.y), D | FromLib(Frame.z));
 	}
 	FString StabilityTracePath()
 	{
@@ -62,11 +62,11 @@ namespace RammsCurb
 	{
 		return FString();
 	}
-	FString TraceFrame(const FChassisFrame&)
+	FString TraceFrame(const rammp::curb::ChassisFrame&)
 	{
 		return FString();
 	}
-	FString TraceMargin(const FPoseMargin&)
+	FString TraceMargin(const rammp::curb::PoseMargin&)
 	{
 		return FString();
 	}

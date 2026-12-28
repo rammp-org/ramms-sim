@@ -38,9 +38,11 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${BENCH}/tools/re
 
 file(GLOB CURB CONFIGURE_DEPENDS ${CORE}/Private/Curb/*.cpp)
 list(FILTER CURB EXCLUDE REGEX "PlanReplay|CurbScope|StabilityProbe|StabilityView") # drawing, and the editor's own tools: src/absent.cpp
-# The self-levelling law is a library of its own, rammp-mobility: RammsCore has a copy of its sources.
+# The self-levelling law and the curb planner and executor are a library of their own, rammp-mobility: RammsCore has a copy of
+# its sources.
 set(MOBILITY ${CORE}/Private/ThirdParty/rammp-mobility)
-file(GLOB LEVEL CONFIGURE_DEPENDS ${CORE}/Private/Level/*.cpp ${MOBILITY}/src/*.cpp)
+file(GLOB LEVEL CONFIGURE_DEPENDS ${CORE}/Private/Level/*.cpp)
+file(GLOB_RECURSE LIBRARY CONFIGURE_DEPENDS ${MOBILITY}/src/*.cpp)
 file(GLOB STOP CONFIGURE_DEPENDS ${CORE}/Private/Stop/*.cpp)
 set(PARTS Ramms4BarKinematics Ramms5BarKinematics RammsMotionProfile Ramms5BarLinkageController RammsRobotBaseComponent RammsDriveModeSelector
   RammsDriveHandOver RammsHolonomicDriveController RammsDifferentialDriveController RammsDifferentialDriveLibrary RammsSeatMechanismController
@@ -49,7 +51,7 @@ set(PARTS Ramms4BarKinematics Ramms5BarKinematics RammsMotionProfile Ramms5BarLi
 list(TRANSFORM PARTS PREPEND ${CORE}/Private/)
 list(TRANSFORM PARTS APPEND .cpp)
 
-add_library(robot_host SHARED src/robot.cpp src/absent.cpp ${PARTS} ${CURB} ${LEVEL} ${STOP}
+add_library(robot_host SHARED src/robot.cpp src/absent.cpp ${PARTS} ${CURB} ${LEVEL} ${LIBRARY} ${STOP}
   ${SUPPORT}/Private/RammsMujocoActuationBackend.cpp ${SUPPORT}/Private/RammsMjGroundSupportLibrary.cpp
   ${CONTROL}/Private/RammsControlSink.cpp ${CONTROL}/Private/RammsControlSurfaceRegistry.cpp)
 # standins/ first: two components that are not here, but that others ask after.
@@ -57,6 +59,13 @@ target_include_directories(robot_host PRIVATE standins ${BENCH}/shim urlab ${CMA
   ${MOBILITY}/include ${MOBILITY}/espp
   ${CONTROL}/Public ${SUPPORT}/Private ${SUPPORT}/Public ${MUJOCO_INCLUDE})
 target_compile_definitions(robot_host PRIVATE RAMMSCONTROL_API= RAMMSMUJOCOSUPPORT_API= $<$<CXX_COMPILER_ID:MSVC>:_USE_MATH_DEFINES>)
+# An index past the end of a std::vector of the library's ends the program, rather than go on with whatever is there. (Visual Studio
+# 17.14 has another name for it than those before, and refuses the old one.)
+if(MSVC AND MSVC_VERSION LESS 1944)
+  target_compile_definitions(robot_host PRIVATE _CONTAINER_DEBUG_LEVEL=1)
+else()
+  target_compile_definitions(robot_host PRIVATE _MSVC_STL_HARDENING=1 _GLIBCXX_ASSERTIONS _LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST)
+endif()
 if(MSVC)
   target_compile_options(robot_host PRIVATE /Zc:preprocessor /bigobj /utf-8 /MP /W0)
   # Python's MuJoCo comes without a library to link with, so one is made for what is called.
