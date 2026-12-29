@@ -410,6 +410,9 @@ class Gen2(unittest.TestCase):
         for bad in (dict(faulted=True, why="x"), dict(done=False, last="s 1 cm  v 2.0  hold: x"), dict(keep_off=1), dict(margin=-0.1), dict(max_hold=9.0)):
             self.assertEqual(gen2.judge(self.result(**bad))["verdict"], "failed", bad)
         self.assertEqual(gen2.judge(self.result(done=False, last="s  109.0 cm  v   1.7  hold: braked"))["why"], "it never finished: hold: braked")
+        # A plan made on the way that finds no crossing ends it on the robot, whatever becomes of the dry run.
+        again = gen2.judge(self.result(replan_refused="level plan refused: too high"))
+        self.assertEqual((again["verdict"], again["why"]), ("failed", "the terrain looked at again cannot be crossed: level plan refused: too high"))
         no = gen2.judge({"class": "refused", "summary": "per-wheel plan refused: too steep (planned in 3.0 ms)"})
         self.assertEqual((no["verdict"], no["why"]), ("refused", "too steep"))
         self.assertEqual(gen2.judge({"error": "no key 'x'"})["verdict"], "error")

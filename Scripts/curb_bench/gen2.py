@@ -110,7 +110,10 @@ def judge(result):
     run = result["exec"]
     row.update(seconds=run["seconds"], margin=run["margin"], clearance=run["clearance"], tilt=result["tilt"], stops=run["stops"],
                plan_margin=result["margin"], holds=run["holds"])
-    for bad, why in ((run["faulted"], run["why"]), (not run["done"], "it never finished: " + LOGGED_AT.sub("", run.get("last", ""))),
+    for bad, why in ((run["faulted"], run["why"]),
+                     # (Where the controller ends the crossing; the dry run goes on by the plan it has.)
+                     (run.get("replan_refused"), "the terrain looked at again cannot be crossed: " + run.get("replan_refused", "")),
+                     (not run["done"], "it never finished: " + LOGGED_AT.sub("", run.get("last", ""))),
                      (run["keep_off"], "a wheel stood too near the edge"), (run["into_terrain"], "a lifted wheel met the curb"),
                      (run["margin"] is not None and run["margin"] <= 0, "its center of mass left its wheels"),
                      (run["max_hold"] > HOLD_TIMEOUT_S, "it was held for longer than the controller waits")):

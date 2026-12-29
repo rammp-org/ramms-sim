@@ -65,7 +65,7 @@ python Scripts/curb_bench/curb_bench.py run --planner simulated --scene Saved/Ro
 python Scripts/curb_bench/curb_bench.py compare Saved/CurbBench/before Saved/CurbBench/after --gate
 ```
 
-A setting is a field of the curb controller's tuning (`T.LegSpeed`), any property of any of the robot's components (`HolonomicDrive.StopDeceleration`; `simulated` only) or a console variable (`Ramms.Curb.LiftWalk`). One that does not exist, or takes no such value, ends the run at once.
+A setting is a field of the curb controller's tuning (`T.LegSpeed`), any property of any of the robot's components (`HolonomicDrive.StopDeceleration`; `simulated` only), a console variable (`Ramms.Curb.LiftWalk`) or [`planner`](#another-planner-of-crossings). One that does not exist, or takes no such value, ends the run at once.
 
 ## Another planner of crossings
 
@@ -79,7 +79,7 @@ python Scripts/curb_bench/curb_bench.py compare Saved/CurbBench/search Saved/Cur
 
 `per-wheel` is the search that a crossing is planned with unless told otherwise; `steady` plans at one speed and one height, level, in a fraction of the time, and refuses what needs more. (`--planner` is another thing: which of the bench's robots and controllers runs.) `simulated` takes the setting too, and in Unreal it is the curb controller's `Planner`.
 
-To add one, write a `CurbPlanner` in rammp-mobility as [`steady_planner.cpp`](https://github.com/rammp-org/rammp-mobility/blob/main/components/rammp_curb/src/steady_planner.cpp) is one, named in `CurbPlanner::first()`, and give its name here. (For a first try, in RammsCore's copy of the library: the next run builds it.) Its plans are held to the library's own check (`check_plan`) before a robot gets them, and the runs show the rest.
+To add one, write a `CurbPlanner` in rammp-mobility as [`steady_planner.cpp`](https://github.com/rammp-org/rammp-mobility/blob/main/components/rammp_curb/src/steady_planner.cpp) is one, named in `CurbPlanner::first()`, and give its name here. (For a first try, commit it in a clone of the library and run `python Scripts/sync_rammp_mobility.py --local <clone>` in RammsCore: the next run builds it.) Before a robot gets its plans, the library looks at each (`check_plan`) and drives it once in the model (`rehearse_plan`); the runs show the rest.
 
 ## Watching them in Unreal
 
@@ -108,7 +108,7 @@ Of what it took on, the bench gives the share that failed and the rate it is und
 
 - **`hunt`** draws at random first, then near the crossings that came closest to failing, closing in. How many it fails there says nothing of how often it would.
 - **`tune`** (the cross-entropy method) tries many settings at once on the same crossings, half of them high curbs. One fall costs as much as a hundred refusals, so that it does not find what is only bolder. What it found is then compared with what was there on `--n` crossings it has not seen, and where it fails more of those, it says not to use it.
-- **`compare --gate`** ends with an error when anything is worse, to stop a change on: a crossing newly failed, refused (`--allow-refusals`: not that) or an error, more of them crossed roughly, crossings that are missing, errors at all, another planner, another robot or another model of it (by what is in its files). Another `robot.json` it only tells of ("its record"): two exports of one robot differ in what it did just then, and that a setting is another may be the change to try.
+- **`compare --gate`** ends with an error when anything is worse, to stop a change on: a crossing newly failed, refused (`--allow-refusals`: not that) or an error, more of them crossed roughly, crossings that are missing, errors at all, another `--planner`, another robot or another model of it (by what is in its files). Another `robot.json` it only tells of ("its record"): two exports of one robot differ in what it did just then, and that a setting is another, `planner` too, may be the change to try.
 
 **A failure here, in the editor.** An error in what the robot sees (`edge_err`, `step_err`) is not something the editor's own curb maps have. To see such a crossing there, `show --unreal` or `replay` it.
 
