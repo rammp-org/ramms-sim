@@ -963,7 +963,14 @@ try
 		Path = Path.substr(0, Last);
 	}
 	FShimFieldVisitor Each(V);
-	R->Named[N.substr(0, Dot)]->ShimVisit(Each);
+	UObject* const Of = R->Named[N.substr(0, Dot)];
+	Of->ShimVisit(Each);
+	// (A name takes any text. A planner's has to be one there is: with another every crossing is refused.)
+	const URammsCurbNegotiationController* const Curb = dynamic_cast<const URammsCurbNegotiationController*>(Of);
+	if (Curb && Curb->Planner != NAME_None && !URammsCurbNegotiationController::GetPlannerNames().Contains(Curb->Planner))
+	{
+		return 0;
+	}
 	return Each.Problems.empty() && Each.Unknown().empty() ? 1 : 0;
 }
 OR_KEPT(0)

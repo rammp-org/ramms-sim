@@ -410,6 +410,9 @@ class Gen2(unittest.TestCase):
         for bad in (dict(faulted=True, why="x"), dict(done=False, last="s 1 cm  v 2.0  hold: x"), dict(keep_off=1), dict(margin=-0.1), dict(max_hold=9.0)):
             self.assertEqual(gen2.judge(self.result(**bad))["verdict"], "failed", bad)
         self.assertEqual(gen2.judge(self.result(done=False, last="s  109.0 cm  v   1.7  hold: braked"))["why"], "it never finished: hold: braked")
+        # A plan made on the way that finds no crossing ends it on the robot, whatever becomes of the dry run.
+        again = gen2.judge(self.result(replan_refused="level plan refused: too high"))
+        self.assertEqual((again["verdict"], again["why"]), ("failed", "the terrain looked at again cannot be crossed: level plan refused: too high"))
         no = gen2.judge({"class": "refused", "summary": "per-wheel plan refused: too steep (planned in 3.0 ms)"})
         self.assertEqual((no["verdict"], no["why"]), ("refused", "too steep"))
         self.assertEqual(gen2.judge({"error": "no key 'x'"})["verdict"], "error")
@@ -451,6 +454,9 @@ class Gen2(unittest.TestCase):
         self.assertEqual(line, "id=3 step=-13 approach=4 true_far=0.5 T.LegSpeed=40.0")
         self.assertIn(' robot="', gen2.case({"id": 0, "step": 5.0}, {}, "Unreal Projects/a.planin"))
         self.assertEqual(gen2.cvars({"T.LegSpeed": 40.0, "Ramms.Curb.X": 1}), ("Ramms.Curb.X=1",))
+        # Who plans it is each crossing's own too, not the whole program's.
+        self.assertEqual(gen2.case({"id": 1, "step": 8.0}, {"planner": "steady"}), "id=1 step=8 planner=steady")
+        self.assertEqual(gen2.cvars({"planner": "steady"}), ())
 
 
 class Report(unittest.TestCase):

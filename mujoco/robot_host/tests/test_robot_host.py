@@ -120,6 +120,20 @@ class RobotHost(unittest.TestCase):
                 self.drive(1, {}, [(name, value)])
         self.drive(1, {}, [("Drive.HoldWhenIdle", 0), ("Drive.HoldWhenIdle", "true"), ("Ramms.Curb.PlanInStep", 1.0), ("Curb.PlanInStep", 0)])
 
+    def test_a_planner_there_is_none_of_is_refused(self):
+        """Its name is one there is, in any case of letters, or None: the search."""
+        told = json.loads(record())
+        told["pawns"][0]["components"].append({"name": "CurbNegotiation", "class": "RammsCurbNegotiationController", "tick_interval": 0.0, "props": {}})
+        m = mujoco.MjModel.from_xml_string(CART)
+        r = robot.Robot(self.library, m, mujoco.MjData(m), json.dumps(told))
+        try:
+            for name in ("steady", "per-wheel", "Steady", "None"):
+                r.set("CurbNegotiation.Planner", name)
+            with self.assertRaises(KeyError):
+                r.set("CurbNegotiation.Planner", "no-such-one")
+        finally:
+            r.free()
+
     def test_a_record_cut_short_is_refused(self):
         m = mujoco.MjModel.from_xml_string(CART)
         with self.assertRaisesRegex(RuntimeError, "not JSON"):

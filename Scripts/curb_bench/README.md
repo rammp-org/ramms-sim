@@ -4,7 +4,7 @@ Tries a curb planner on thousands of crossings at once, one per processor core, 
 
 | Planner | What runs | Crossings a minute (24 cores) |
 |---|---|---|
-| `gen2` | RammsCore's per-wheel planner and its executor ([rammp-mobility](https://github.com/rammp-org/rammp-mobility)'s) on a kinematic robot, the same source files as in Unreal ([`Plugins/RammsCore/Tools/CurbBench`](https://github.com/rammp-org/ramms-core/tree/main/Tools/CurbBench)) | 6,000 |
+| `gen2` | RammsCore's curb planners (the per-wheel search, or [another](#another-planner-of-crossings)) and their executor ([rammp-mobility](https://github.com/rammp-org/rammp-mobility)'s) on a kinematic robot, the same source files as in Unreal ([`Plugins/RammsCore/Tools/CurbBench`](https://github.com/rammp-org/ramms-core/tree/main/Tools/CurbBench)) | 6,000 |
 | `gen1` | RAMMP Gen1's rolling sequence on the full robot in MuJoCo ([`mujoco/rammp_gen1/curb_sequence.py`](../../mujoco/rammp_gen1/README.md)), the reference of the Unreal controller | 600 |
 | `simulated` | A robot's own controllers, all of them, on its full model in MuJoCo ([`mujoco/robot_host`](../../mujoco/robot_host/README.md)): it finds the curb with its own traces, plans, and crosses with real motors, contact and slip | 570 |
 
@@ -65,7 +65,21 @@ python Scripts/curb_bench/curb_bench.py run --planner simulated --scene Saved/Ro
 python Scripts/curb_bench/curb_bench.py compare Saved/CurbBench/before Saved/CurbBench/after --gate
 ```
 
-A setting is a field of the curb controller's tuning (`T.LegSpeed`), any property of any of the robot's components (`HolonomicDrive.StopDeceleration`; `simulated` only) or a console variable (`Ramms.Curb.LiftWalk`). One that does not exist, or takes no such value, ends the run at once.
+A setting is a field of the curb controller's tuning (`T.LegSpeed`), any property of any of the robot's components (`HolonomicDrive.StopDeceleration`; `simulated` only), a console variable (`Ramms.Curb.LiftWalk`) or [`planner`](#another-planner-of-crossings). One that does not exist, or takes no such value, ends the run at once.
+
+## Another planner of crossings
+
+What plans a crossing is one of the library's planners, behind one interface ([`CurbPlanner`](https://github.com/rammp-org/rammp-mobility#another-planner)), and a setting says which. So two are compared like any two settings, on the same crossings:
+
+```bash
+python Scripts/curb_bench/curb_bench.py run --planner gen2 --robot gen2.planin --n 4000 --out Saved/CurbBench/search
+python Scripts/curb_bench/curb_bench.py run --planner gen2 --robot gen2.planin --n 4000 --out Saved/CurbBench/steady --set planner=steady
+python Scripts/curb_bench/curb_bench.py compare Saved/CurbBench/search Saved/CurbBench/steady
+```
+
+`per-wheel` is the search that a crossing is planned with unless told otherwise; `steady` plans at one speed and one height, level, in a fraction of the time, and refuses what needs more. (`--planner` is another thing: which of the bench's robots and controllers runs.) `simulated` takes the setting too, and in Unreal it is the curb controller's `Planner`.
+
+To add one, write a `CurbPlanner` in rammp-mobility as [`steady_planner.cpp`](https://github.com/rammp-org/rammp-mobility/blob/main/components/rammp_curb/src/steady_planner.cpp) is one, named in `CurbPlanner::first()`, and give its name here. (For a first try, commit it in a clone of the library and run `python Scripts/sync_rammp_mobility.py --local <clone>` in RammsCore: the next run builds it.) Before a robot gets its plans, the library looks at each (`check_plan`) and drives it once in the model (`rehearse_plan`); the runs show the rest.
 
 ## Watching them in Unreal
 
@@ -94,11 +108,11 @@ Of what it took on, the bench gives the share that failed and the rate it is und
 
 - **`hunt`** draws at random first, then near the crossings that came closest to failing, closing in. How many it fails there says nothing of how often it would.
 - **`tune`** (the cross-entropy method) tries many settings at once on the same crossings, half of them high curbs. One fall costs as much as a hundred refusals, so that it does not find what is only bolder. What it found is then compared with what was there on `--n` crossings it has not seen, and where it fails more of those, it says not to use it.
-- **`compare --gate`** ends with an error when anything is worse, to stop a change on: a crossing newly failed, refused (`--allow-refusals`: not that) or an error, more of them crossed roughly, crossings that are missing, errors at all, another planner, another robot or another model of it (by what is in its files). Another `robot.json` it only tells of ("its record"): two exports of one robot differ in what it did just then, and that a setting is another may be the change to try.
+- **`compare --gate`** ends with an error when anything is worse, to stop a change on: a crossing newly failed, refused (`--allow-refusals`: not that) or an error, more of them crossed roughly, crossings that are missing, errors at all, another `--planner`, another robot or another model of it (by what is in its files). Another `robot.json` it only tells of ("its record"): two exports of one robot differ in what it did just then, and that a setting is another, `planner` too, may be the change to try.
 
 **A failure here, in the editor.** An error in what the robot sees (`edge_err`, `step_err`) is not something the editor's own curb maps have. To see such a crossing there, `show --unreal` or `replay` it.
 
-## A planner of your own
+## A robot and controller of your own
 
 A module beside `gen1.py` with `NAME`, `RANGES` (the crossings it is for), `IGNORES` (conditions it has no use for), `SETTINGS` (what `tune` may change, and between what), `add_arguments(parser)`, `about(args)`, `show(scenario, settings, args)` and:
 
@@ -110,7 +124,7 @@ def run(work, cores, args):
 
 `show` returns the crossing's row and what to print of it. `OWN` names what of its arguments a run is of (its robot).
 
-Then add its name to `PLANNERS` in `curb_bench.py`. A planner derived from Gen2's needs none of this: change `Plugins/RammsCore`, run again, and compare.
+Then add its name to `PLANNERS` in `curb_bench.py`. A planner for Gen2's executor, or one derived from Gen2's, needs none of this: see [another planner of crossings](#another-planner-of-crossings).
 
 ## Tests
 

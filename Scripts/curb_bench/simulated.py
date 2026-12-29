@@ -215,8 +215,10 @@ def ready(r, settings):
     r.set("Ramms.Curb.PlanInStep", 1)             # the same crossing is the same every time
     for name, value in settings.items():
         try:
-            r.set("CurbNegotiation.Tuning." + name[2:] if name.startswith("T.") else name, value)
+            r.set("CurbNegotiation.Tuning." + name[2:] if name.startswith("T.") else "CurbNegotiation.Planner" if name == "planner" else name, value)
         except KeyError:                          # and so it would be for every crossing
+            if name == "planner":
+                raise SystemExit("there is no planner of crossings '%s'" % value) from None
             raise SystemExit("no setting %s, or not one that takes %s: T.<a field of the tuning>, Component.Property or a console variable" % (name, value)) from None
     for name, value in _robot["controls"].items():
         r.hold(name, value)
