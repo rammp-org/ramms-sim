@@ -23,6 +23,7 @@ KEYS = {
     "edge_err": ("cm", 0.0, "how much further away the edge is than the robot is told"),
     "step_err": ("cm", 0.0, "how much higher the far surface is than it is told"),
     "stance": ("", None, "gen1: the stance it starts from"),
+    "steer": ("x", 0.0, "the rider's stick to the side, once the crossing can be steered out of: -1 all the way left, 1 right"),
 }
 CHOICES = ("stance",)                             # a range of these is the names to choose from
 DIRS = ("up", "down", "both")

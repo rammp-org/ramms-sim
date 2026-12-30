@@ -235,6 +235,7 @@ def cross(r, m, d, s, settings, up, beyond, lines, watch, settle, fps):
     row, over = dict(s), None
     steps, asked, ended = max(1, math.floor(1.0 / fps / m.opt.timestep + 0.5)), None, None       # rounded as Unreal does it: 63 at 16
     looks = max(1, round(60.0 / fps))
+    side, turnable, straight = max(-1.0, min(1.0, s.get("steer") or 0.0)), 0, None
     warned = mujoco.mjtWarning
     bad = {warned.mjWARN_BADQPOS: "came apart", warned.mjWARN_BADQVEL: "came apart", warned.mjWARN_BADQACC: "came apart",
            warned.mjWARN_BADCTRL: "had a motor sent what is no number", warned.mjWARN_CONTACTFULL: "had no room for all its contacts",
@@ -253,7 +254,13 @@ def cross(r, m, d, s, settings, up, beyond, lines, watch, settle, fps):
         elif ended is None and state["phase"] in _robot["host"].OVER:
             ended = now, state["phase"], state["status"]
         if asked is not None:
-            r.control("drive.forward", 1.0 if ended is None else None)
+            if side and ended is None and state.get("can_steer"):
+                turnable += 1
+                straight = r.measured()["turn"] if straight is None else straight      # how far off it was before it was asked to turn
+            to_side = side if turnable else 0.0
+            # (The stick goes round: all the way to the side it is hardly forward any more.)
+            r.control("drive.forward", max(0.3, math.sqrt(1.0 - to_side * to_side)) if ended is None else None)
+            r.control("drive.turn", to_side if ended is None else None)
         if ended and now - ended[0] >= (AFTER_S if ended[1] == "Done" else 0.5):
             over = ended
         elif asked is not None and now - asked > TIMEOUT_S:
@@ -273,6 +280,8 @@ def cross(r, m, d, s, settings, up, beyond, lines, watch, settle, fps):
                seconds=round(over[0] - asked, 2), stops=stats["Stops"], plan_margin=stats["MinPlannedMarginCm"], told_margin=stats["MinMeasuredMarginCm"],
                told_clearance=stats["MinSwingClearanceCm"], holds=stats["Holds"], replans=stats["Replans"], drift=round(stats["LateralDriftCm"], 2),
                turned=round(felt["turned"], 3), status=over[2])
+    if side:
+        row.update(turn=felt["turn"] if straight is None else straight, steered=round(felt["turned"], 1), open=round(turnable / fps, 2))
     why = ""
     if over[1] == "Faulted" and stats["CrossingSeconds"] == 0 and "refused" in over[2] and felt["tilt"] < slope + UNLEVEL_DEG and felt["strike"] <= STRUCK_N:
         return dict(row, verdict="refused", why=over[2])

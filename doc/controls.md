@@ -296,6 +296,9 @@ Both curb controllers are drive modes (`curb`) with the same operator controls:
   stick is let go. Held back before any wheel has lifted for the curb, it cancels. After a
   crossing the assist started that did not finish, the assist waits for the stick to be let go
   before it starts another.
+- **As a crossing ends (RAMMP Gen2)**, every wheel down on the far side or up and clear on its way
+  there, the stick held forward and to one side turns the robot, by up to `Tuning.SteerOutDegPerSec`
+  (30 deg/s; 0: not before it is done).
 - **`curb.abort`** (End or pad B, held 0.5 s) stops the crossing. On RAMMP Gen1 the robot is handed
   back to the differential mode once both drive wheels are on the ground; stopped with them up, the
   controller holds the wheels and leaves the lifts to the operator until they are down.

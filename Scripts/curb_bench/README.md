@@ -50,6 +50,7 @@ Each is drawn at random from ranges, the planner's own unless told otherwise. Cr
 | `load`, `ahead`, `side` | The rider: his mass by the standard one, and where he sits (cm). **The planner is not told** (`gen1`'s knows: it reads the robot's weight and center of mass from the model) |
 | `grip` | The friction by the standard one (not `gen2`) |
 | `edge_err`, `step_err` | How far off the edge (not `gen2`) and the far surface are from what the planner is told (cm). `step_err` 1: the far surface is 1 cm higher than it was told |
+| `steer` | The rider's stick to the side (-1 all the way left, 1 right; `simulated` only) from when the crossing can be steered out of: every wheel down on the far side, or up and clear on its way there. Not varied unless asked (`--range steer=-1:1`); its row then has how far it turned (`steered`, deg) and for how long it could (`open`, s) |
 | `stance` | The stance it starts in, by name (`gen1` only: `--range stance=reference`) |
 
 `--range step=10:18 --range approach=-20:20` sets ranges, `--only` leaves out the planner's others, and `--grid step=9 --grid approach=7` goes through them evenly.
