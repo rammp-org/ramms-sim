@@ -212,6 +212,9 @@ def tell(rows, meta=None):
         turned = [abs(r["turn"]) for r in crossed if r.get("turn") is not None]
         if turned:
             lines.append("its heading turned %.1f deg on average and %.1f at most on the way" % (sum(turned) / len(turned), max(turned)))
+        steered = [abs(r["steered"]) for r in crossed if r.get("open")]
+        if steered:
+            lines.append("steered out of %d of them, by %.0f deg on average and %.0f at most" % (len(steered), sum(steered) / len(steered), max(steered)))
         rough = [r for r in crossed if r.get("rough")]
         if rough:
             lines.append("%d of them it crossed roughly:" % len(rough))
