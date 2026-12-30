@@ -43,6 +43,7 @@ SETTLE_S = 2.0                                    # standing, before it is asked
 AFTER_S = 1.5                                     # after it says it is done: the legs handed back
 TIMEOUT_S = 60.0
 LET_GO_S = 1.0                                    # a rider who lets go to be taken back pulls the stick back this much later
+PAUSE_S = 2.0                                     # one who pauses on the way lets go of the stick for this long, unless told otherwise
 PULLS_S = 5.0                                     # and, where the robot does not go back, for this long; then it is forward again
 START_CM = 180.0                                  # from the robot's origin to the edge, along its way
 DEFAULTS = {"start_cm": START_CM, "fps": FPS}     # of OWN
@@ -227,16 +228,25 @@ def ready(r, settings):
         r.hold(name, value)
 
 
+def pauses(s, at):
+    """Whether he has let go of the stick for a while, this long (s) after the robot was asked on, to go on then."""
+    begins = s.get("pause") or 0.0
+    return begins > 0.0 and begins <= at < begins + s.get("pause_for", PAUSE_S)
+
+
 def ahead(s, at, state, sent):
     """How far forward the rider holds the stick, this long (s) after the robot was asked on. sent: when it began to go back, why it did not,
     and when he was told that it is over, kept here."""
     let_go = s.get("back") or 0.0
+    if let_go and at >= let_go:
+        if state.get("backing_out"):
+            sent.setdefault("at", at)
+        elif "cannot go back" in state["status"]:
+            sent.setdefault("no way", state["status"])
+    if pauses(s, at):
+        return 0.0
     if not let_go or at < let_go:
         return 1.0
-    if state.get("backing_out"):
-        sent.setdefault("at", at)
-    elif "cannot go back" in state["status"]:
-        sent.setdefault("no way", state["status"])
     if "release the stick" in state["status"] and at >= sent.setdefault("told", at) + LET_GO_S:
         return 0.0
     if at < let_go + LET_GO_S:
@@ -258,7 +268,7 @@ def cross(r, m, d, s, settings, up, beyond, lines, watch, settle, fps):
     steps, asked, ended = max(1, math.floor(1.0 / fps / m.opt.timestep + 0.5)), None, None       # rounded as Unreal does it: 63 at 16
     looks = max(1, round(60.0 / fps))
     side, turnable, straight, sent = max(-1.0, min(1.0, s.get("steer") or 0.0)), 0, None, {}
-    held, left, body_id = None, None, m.jnt_bodyid[_robot["free"]]
+    paused, held, left, body_id = 0, None, None, m.jnt_bodyid[_robot["free"]]
     warned = mujoco.mjtWarning
     bad = {warned.mjWARN_BADQPOS: "came apart", warned.mjWARN_BADQVEL: "came apart", warned.mjWARN_BADQACC: "came apart",
            warned.mjWARN_BADCTRL: "had a motor sent what is no number", warned.mjWARN_CONTACTFULL: "had no room for all its contacts",
@@ -280,6 +290,8 @@ def cross(r, m, d, s, settings, up, beyond, lines, watch, settle, fps):
         if asked is not None:
             # (Once it is over the drive mode has the robot, and the stick is let go; but one still pulled back would be driven by it --
             # as it is meant to be where he called it off on the way there, its legs as they were.)
+            if ended is None and held == 0.0 and pauses(s, now - asked) and state["status"].startswith("Paused"):
+                paused += 1
             held = ahead(s, now - asked, state, sent) if ended is None else held if held and held < 0.0 and "before any leg" not in ended[2] else None
             if side and ended is None and state.get("can_steer"):
                 turnable += 1
@@ -309,6 +321,8 @@ def cross(r, m, d, s, settings, up, beyond, lines, watch, settle, fps):
                turned=round(felt["turned"], 3), status=over[2])
     if side:
         row.update(turn=felt["turn"] if straight is None else straight, steered=round(felt["turned"], 1), open=round(turnable / fps, 2))
+    if s.get("pause"):
+        row.update(paused=0.0 if "in place" in over[2] else round(paused / fps, 2))
     # (Pulled back before a wheel had begun to cross, the crossing is off, and the robot stays where it stands.)
     returned = bool(state.get("backed_out") or (s.get("back") and over[1] == "Aborted" and "the rider" in over[2]))
     if s.get("back"):
