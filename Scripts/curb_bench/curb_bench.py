@@ -215,6 +215,9 @@ def tell(rows, meta=None):
         steered = [abs(r["steered"]) for r in crossed if r.get("open")]
         if steered:
             lines.append("steered out of %d of them, by %.0f deg on average and %.0f at most" % (len(steered), sum(steered) / len(steered), max(steered)))
+        paused = [r["paused"] for r in crossed if r.get("paused") is not None]
+        if paused:
+            lines.append("paused on the way in %d of them; %d were over by then, or finished where they stood" % (sum(p > 0 for p in paused), paused.count(0)))
         asked = [r for r in crossed if r.get("returned") is not None]
         if asked:
             back = [r["returned"] for r in asked if r["sent_back"] is not None]

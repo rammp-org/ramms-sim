@@ -601,7 +601,7 @@ class Worlds(unittest.TestCase):
                     mujoco.mj_forward(m, d)
 
             def state(self):
-                over = 200 if back else 40
+                over = 200 if back or s.get("pause") else 40
                 state = {"phase": phases[0] if self.ticks < over else phases[1], "status": said(self.ticks) if callable(said) else said, "can_steer": 30 <= self.ticks < 40}
                 return dict(state, backing_out=back[0] <= self.ticks < min(back[1], over), backed_out=back[1] > over and self.ticks >= over) if back else state
 
@@ -646,6 +646,54 @@ class Worlds(unittest.TestCase):
         sticks.clear()
         self.assertNotIn("steered", self.cross({"step": 15.0}, sticks=sticks)[0])
         self.assertEqual({v for v in sticks["drive.turn"].values() if v is not None}, {0.0})
+
+    def test_a_pause(self):
+        """pause: forward, let go for two seconds or for pause_for, and forward again until it is over."""
+        said = lambda k: "Paused: push the stick forward to go on" if 12 <= k < 40 else "crossing"
+        for asked, seconds, paused in (({}, 2.0, 28 / 16), ({"pause_for": 0.5}, 0.5, 5 / 16), ({"pause_for": 3.0}, 3.0, 28 / 16)):
+            sticks = {}
+            row, _ = self.cross({"step": 15.0, "pause": 0.5, **asked}, sticks=sticks, said=said)
+            held = [(v, len(list(some)) / 16) for v, some in itertools.groupby(sticks["drive.forward"].values()) if v is not None]
+            self.assertEqual([v for v, _ in held], [1.0, 0.0, 1.0])
+            self.assertAlmostEqual(held[0][1], 0.5, delta=0.1)
+            self.assertAlmostEqual(held[1][1], seconds, delta=0.1)
+            self.assertEqual(row["verdict"], "crossed")
+            self.assertAlmostEqual(row["paused"], paused, delta=0.13)                   # (as the controller has it, which may take a moment)
+            self.assertNotIn("sent_back", row)
+        self.assertNotIn("paused", self.cross({"step": 15.0})[0])
+        self.assertEqual(self.cross({"step": 15.0, "pause": 0.5})[0]["paused"], 0.0)
+        in_place = lambda k: "Paused: let go, the crossing finishes where the robot stands" if 12 <= k < 20 else "climbed, finished in place"
+        self.assertEqual(self.cross({"step": 15.0, "pause": 0.5}, said=in_place)[0]["paused"], 0.0)
+        some = {"verdict": "crossed", "why": "", "seconds": 9.0, "margin": 5.0, "clearance": 2.0}
+        self.assertIn("paused on the way in 2 of them; 1 were over by then", curb_bench.tell([dict(some, paused=2.0), dict(some, paused=0.1), dict(some, paused=0.0), some]))
+
+    def test_a_pause_and_then_back(self):
+        """pause and back: each when it is asked for, and that it began to go back is noted though it did as he let go for a while."""
+        near, sticks = {"wheels": [[-0.9, 0.0, 0.3], [-0.2, 0.0, 0.3]]}, {}
+        row, _ = self.cross({"step": 15.0, "pause": 0.5, "pause_for": 0.5, "back": 2.0}, near, sticks=sticks, back=(60, 999))
+        self.assertEqual([v for v, _ in itertools.groupby(sticks["drive.forward"].values()) if v is not None], [1.0, 0.0, 1.0, 0.0, -1.0])
+        self.assertEqual(row["returned"], True)
+        sticks.clear()
+        row, _ = self.cross({"step": 15.0, "pause": 3.3, "pause_for": 1.0, "back": 2.0}, near, sticks=sticks, back=(60, 999))
+        self.assertEqual([v for v, _ in itertools.groupby(sticks["drive.forward"].values()) if v is not None], [1.0, 0.0, -1.0, 0.0, -1.0])
+        self.assertAlmostEqual(row["sent_back"], 58 / 16, delta=0.1)
+
+    def test_what_each_planner_has_no_use_for(self):
+        """What the rider does on the way is for the whole robot alone, and every condition there is is one of a scenario."""
+        import gen1
+        for planner in (gen1, gen2):
+            self.assertLessEqual({"steer", "pause", "pause_for", "back", "again"}, set(planner.IGNORES))
+        for planner in (gen1, gen2, self.planner):
+            self.assertLessEqual(set(planner.IGNORES) | set(planner.RANGES), set(S.KEYS))
+            self.assertFalse(set(planner.IGNORES) & set(planner.RANGES))
+        both = {"step": (5.0, 9.0), "pause": (0.0, 2.0), "pause_for": (0.0, 2.0), "back": (0.0, 2.0), "again": (0.0, 2.0)}
+        S.check(both, "up")
+        for key in ("pause", "pause_for", "back", "again"):
+            with self.assertRaisesRegex(S.Wrong, "%s's range is of seconds, from 0 up" % key):
+                S.check(dict(both, **{key: (-1.0, 2.0)}), "up")
+        for key, whose in (("pause_for", "pause"), ("again", "back")):
+            with self.assertRaisesRegex(S.Wrong, "%s is nothing without %s" % (key, whose)):
+                S.check({k: v for k, v in both.items() if k != whose}, "up")
 
     def test_the_stick_pulled_back(self):
         """back: forward, let go for a second, and back until it is over; again: forward again; and forward again too where the robot does not go."""
