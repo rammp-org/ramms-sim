@@ -21,12 +21,17 @@ the assist starts has ended (or ASSIST_WAIT_S without one). --stance spawn leave
 rather than putting them in its profile's standard stance; --start-offset-cm moves a climb's start and
 --start-yaw-deg turns it off square to the curb (as a rider's stick drifts). None of these runs is a standard one (its
 history row's start is "assist", or its stance, offset or yaw is not the standard).
+
+--rider has the rider do more on the way than hold the stick forward: let go of it for a while (pause, pause_for), pull it
+back to be taken back (back) and push it forward again (again), or hold it to the side once it steers the robot (steer).
+The same rider as the curb bench's (Scripts/curb_bench/rider.py; its README says what each is). Not a standard run either.
 Exit status: 1 when a crossing did not meet its expectation (or did not run), else 0. Only the standard library.
 """
 
 import argparse
 import datetime
 import json
+import math
 import os
 import subprocess
 import sys
@@ -36,9 +41,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(ROOT, "Scripts", "curb_maps"))
+sys.path.insert(0, os.path.join(ROOT, "Scripts", "curb_bench"))
 import curb_terrain as ct  # noqa: E402
 import history  # noqa: E402
 import measures  # noqa: E402
+import rider  # noqa: E402
 import robots  # noqa: E402
 import scoring  # noqa: E402
 
@@ -143,7 +150,7 @@ def row_of(prof, sid, direction, trace, expect, start, ran_at):
         setup["stick"] = cfg["stick"]
     row = {
         "robot_id": prof["robot_id"], "history_robot": prof.get("history_robot"), "scenario": sid, "dir": direction,
-        "start": "assist" if cfg.get("assist") else "standing", "descent_start": (cfg.get("start") if direction == "down" else None), "ran_at": ran_at,
+        "start": "ridden" if cfg.get("rider") else "assist" if cfg.get("assist") else "standing", "descent_start": (cfg.get("start") if direction == "down" else None), "ran_at": ran_at,
         "settings": {"max_fps": trace.get("max_fps_set", cfg.get("max_fps")), "frame_ms": fmed, "frame_max_ms": fmax, "frame_p99_ms": fp99,
                      "physics_step_ms": round(1000.0 / rate, 3) if rate else None, "maps": "public",
                      "ask_sim_s": cfg.get("ask_sim_s"), "steady": bool((ask.get("steady") or {}).get("steady")),
@@ -158,9 +165,59 @@ def row_of(prof, sid, direction, trace, expect, start, ran_at):
         "shared": shared, "rider": rider, "rider_why": rider_why, "controller": controller,
         "trace": None,
     }
+    if cfg.get("rider"):
+        row["ridden"] = ridden_of(trace, samples, wheels, frame)
     sc = scoring.score(row, expect, frame.step_range, prof.get("checks"))
     row["outcome"].update(sc)
     return row
+
+
+def ridden_of(trace, samples, wheels, frame):
+    """What came of what the rider did on the way (--rider): for how long the controller had it paused, when it began to go
+    back, or why it could not, whether it ended where it came from (gone back, or called off before a wheel was lifted), from
+    when and for how long the stick steered it, and how far it turned from the ask to the end (+ to the right, as the stick);
+    when it was over; and, at the end, how far past the edge its wheels are, the furthest and the least (their hubs, cm), and
+    how far it leans on a surface that slopes so much (deg)."""
+    kept, plan = trace.get("ridden") or {}, trace["cfg"]["rider"]
+    ask, end = trace.get("ask") or {}, trace.get("end") or {}
+    called_off = bool(plan.get("back")) and end.get("phase") == "ABORTED" and "the rider" in (end.get("status") or "")
+    returned = kept.get("returned") or called_off
+    during = [s for s in samples if ask.get("t") is not None and s["t"] >= ask["t"] and (not end.get("t") or s["t"] <= end["t"] + 1e-6)]
+    held = [s for s in during if s.get("rider")]
+    out = {"plan": plan, "paused_s": round(kept["paused_to"] - kept["paused_from"], 2) if "paused_from" in kept else 0.0,
+           "sent_back_s": round(kept["at"], 2) if "at" in kept else None, "no_way_back": kept.get("no way"), "returned": bool(returned),
+           "called_off": called_off, "over_s": round(end["t"] - (trace.get("begun") or ask["t"]), 2) if end.get("t") and ask.get("t") is not None else None,
+           "steers_from_s": kept.get("can_steer"), "steered_s": round(sum(b["t"] - a["t"] for a, b in zip(held, held[1:]) if a["rider"][1]), 2)}
+    if during:
+        turn = during[-1]["chassis"]["yaw"] - during[0]["chassis"]["yaw"]
+        pitch, roll = (math.radians(during[-1]["chassis"][k]) for k in ("pitch", "roll"))
+        past = [frame.along(measures.hub(samples[-1], k)) for k in range(len(wheels)) if measures.hub(samples[-1], k)]
+        out.update(turned_deg=round((turn + 180.0) % 360.0 - 180.0, 1), most_past_cm=round(max(past), 1) if past else None,
+                   least_past_cm=round(min(past), 1) if past else None, leans_deg=round(math.degrees(math.acos(math.cos(pitch) * math.cos(roll))), 2),
+                   ground_deg=round((frame.plane_from if returned else frame.plane_to).slope_deg(), 2))
+    return out
+
+
+def rider_plan(text):
+    """--rider's words, "pause=5.5,pause_for=0.7", as rider.py takes them."""
+    out = {}
+    for part in (text or "").split(","):
+        key, _, value = part.strip().partition("=")
+        if not part.strip():
+            continue
+        if key not in rider.KEYS:
+            raise ValueError("--rider knows %s, not %r" % (", ".join(rider.KEYS), key))
+        low, high, what = (-1.0, 1.0, "from -1, all the way left, to 1") if key == "steer" else (0.0, TIMEOUT_SIM_S, "in seconds, from 0 to %g" % TIMEOUT_SIM_S)
+        try:
+            out[key] = float(value)
+        except ValueError:
+            out[key] = math.nan
+        if not low <= out[key] <= high:
+            raise ValueError("--rider %s is %s, not %r" % (key, what, value))
+    for key, whose in (("pause_for", "pause"), ("again", "back")):
+        if key in out and whose not in out:
+            raise ValueError("--rider %s is nothing without %s" % (key, whose))
+    return out
 
 
 def rider_why_of(trace, rider_body, rider):
@@ -226,7 +283,7 @@ def run_setup(prof, stance):
 
 
 def run_one(prof, sid, direction, out_dir, max_fps, locked_frame_s=0.0, assist=False, stance="standard", start_offset_cm=None,
-            start_yaw_deg=0.0):
+            start_yaw_deg=0.0, ride=None):
     start = "top" if direction == "down" and prof.get("descent_start", "top") == "top" else "climb"
     trace_path = os.path.join(out_dir, "%s_%s.trace.json" % (sid, direction))
     offset = prof.get("start_offset_cm", 0.0) if start_offset_cm is None else start_offset_cm
@@ -234,7 +291,7 @@ def run_one(prof, sid, direction, out_dir, max_fps, locked_frame_s=0.0, assist=F
            "scenario": sid, "dir": direction, "start": start,
            "start_offset_cm": offset if start == "climb" else 0.0,
            "start_yaw_deg": float(start_yaw_deg or 0.0) if start == "climb" else 0.0,
-           "assist": bool(assist), "assist_wait_s": ASSIST_WAIT_S,
+           "assist": bool(assist), "assist_wait_s": ASSIST_WAIT_S, "rider": ride or None,
            "setup": run_setup(prof, stance), "setup_at_s": SETUP_AT_S, "ask_sim_s": ASK_SIM_S,
            "stick": (prof.get("setup") or {}).get("stick", 1.0), "max_fps": max_fps, "locked_frame_s": locked_frame_s,
            "post_s": POST_S,
@@ -343,7 +400,13 @@ def main():
                     "(default: the profile's)")
     ap.add_argument("--start-yaw-deg", type=float, default=0.0, help="a climb's start turned this far off square to the "
                     "curb (+ to the left)")
+    ap.add_argument("--rider", default=None, metavar="PLAN", help="what the rider does on the way beside holding the stick "
+                    "forward, in s from the ask: pause=5.5,pause_for=0.7 | back=4,again=2 | steer=-0.6 (curb_bench/rider.py)")
     args = ap.parse_args()
+    try:
+        args.ride = rider_plan(args.rider)
+    except ValueError as exc:
+        ap.error(str(exc))
     if args.rescore:
         rows = rescore(args.rescore)
         for r in rows:
@@ -416,12 +479,15 @@ def run_all(args, prof, scenarios, dirs, max_fps, out, all_rows):
                 print("[%s %s %s%s]" % (prof["robot_id"], sid, direction, " rep %d" % rep if args.repeat > 1 else ""), flush=True)
                 try:
                     row = run_one(prof, sid, direction, d, max_fps, args.locked_frame_s, assist=args.start == "assist",
-                                  stance=args.stance, start_offset_cm=args.start_offset_cm, start_yaw_deg=args.start_yaw_deg)
+                                  stance=args.stance, start_offset_cm=args.start_offset_cm, start_yaw_deg=args.start_yaw_deg,
+                                  ride=args.ride)
                 except Exception as exc:  # one broken crossing must not lose the others
                     row = error_row(prof, sid, direction, prof["expect"](sid, direction), str(exc).splitlines()[0])
                 rows.append(row)
                 all_rows.append(row)
                 print("  " + summary_line(row), flush=True)
+                if row.get("ridden"):
+                    print("  the rider: %s" % ", ".join("%s %s" % (k, v) for k, v in row["ridden"].items() if k != "plan" and v is not None), flush=True)
                 write_results(d, rows)
 
 

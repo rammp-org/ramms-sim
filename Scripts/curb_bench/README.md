@@ -55,6 +55,8 @@ Each is drawn at random from ranges, the planner's own unless told otherwise. Cr
 | `back`, `again` | How long into the crossing (s) the rider lets go of the stick, a second later to pull it back until the robot is back where it came from; and how long after it began to go back he pushes the stick forward again (`simulated` only; 0, unless asked for: never. `--range back=1.5:7`). The row then has when it began to go back (`sent_back`, s; none: there was no way back from there, which `no_way_back` says why, or it was all but over, and he pushed the stick forward again) and whether it ended where it came from (`returned`: back all the way, or called off, the stick pulled back before a wheel had begun to cross): it has crossed if it stands on the side where it was then to end |
 | `stance` | The stance it starts in, by name (`gen1` only: `--range stance=reference`) |
 
+`steer`, `pause`, `back` and `again` are what the rider does with the stick ([`rider.py`](rider.py)). The curb runner's `--rider` has him do the same in the editor.
+
 `--range step=10:18 --range approach=-20:20` sets ranges, `--only` leaves out the planner's others, and `--grid step=9 --grid approach=7` goes through them evenly.
 
 **A condition there is not** (a gutter, a rounded edge, a wet stripe): a line in `KEYS` in `scenarios.py`, which every planner then has, and what it does in the planner's own module. For `simulated` that is `world()`, which changes MuJoCo's model of the scene: anything the model can hold. Runs from before it stay comparable.

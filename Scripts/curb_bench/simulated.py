@@ -23,6 +23,7 @@ import tempfile
 
 import gen2
 import processes
+import rider
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
@@ -42,9 +43,6 @@ FPS = 16.0                                        # the curb runner's
 SETTLE_S = 2.0                                    # standing, before it is asked
 AFTER_S = 1.5                                     # after it says it is done: the legs handed back
 TIMEOUT_S = 60.0
-LET_GO_S = 1.0                                    # a rider who lets go to be taken back pulls the stick back this much later
-PAUSE_S = 2.0                                     # one who pauses on the way lets go of the stick for this long, unless told otherwise
-PULLS_S = 5.0                                     # and, where the robot does not go back, for this long; then it is forward again
 START_CM = 180.0                                  # from the robot's origin to the edge, along its way
 DEFAULTS = {"start_cm": START_CM, "fps": FPS}     # of OWN
 TIPPED_DEG = 15.0                                 # over the surfaces' own slope
@@ -228,34 +226,6 @@ def ready(r, settings):
         r.hold(name, value)
 
 
-def pauses(s, at):
-    """Whether he has let go of the stick for a while, this long (s) after the robot was asked on, to go on then."""
-    begins = s.get("pause") or 0.0
-    return begins > 0.0 and begins <= at < begins + s.get("pause_for", PAUSE_S)
-
-
-def ahead(s, at, state, sent):
-    """How far forward the rider holds the stick, this long (s) after the robot was asked on. sent: when it began to go back, why it did not,
-    and when he was told that it is over, kept here."""
-    let_go = s.get("back") or 0.0
-    if let_go and at >= let_go:
-        if state.get("backing_out"):
-            sent.setdefault("at", at)
-        elif "cannot go back" in state["status"]:
-            sent.setdefault("no way", state["status"])
-    if pauses(s, at):
-        return 0.0
-    if not let_go or at < let_go:
-        return 1.0
-    if "release the stick" in state["status"] and at >= sent.setdefault("told", at) + LET_GO_S:
-        return 0.0
-    if at < let_go + LET_GO_S:
-        return 0.0
-    if "at" not in sent:
-        return -1.0 if at < let_go + LET_GO_S + PULLS_S else 1.0
-    return 1.0 if s.get("again") and at >= sent["at"] + s["again"] else -1.0
-
-
 def cross(r, m, d, s, settings, up, beyond, lines, watch, settle, fps):
     import mujoco
     import numpy as np
@@ -290,15 +260,14 @@ def cross(r, m, d, s, settings, up, beyond, lines, watch, settle, fps):
         if asked is not None:
             # (Once it is over the drive mode has the robot, and the stick is let go; but one still pulled back would be driven by it --
             # as it is meant to be where he called it off on the way there, its legs as they were.)
-            if ended is None and held == 0.0 and pauses(s, now - asked) and state["status"].startswith("Paused"):
+            if ended is None and held == 0.0 and rider.pauses(s, now - asked) and state["status"].startswith("Paused"):
                 paused += 1
-            held = ahead(s, now - asked, state, sent) if ended is None else held if held and held < 0.0 and "before any leg" not in ended[2] else None
+            held = rider.ahead(s, now - asked, state, sent) if ended is None else held if held and held < 0.0 and "before any leg" not in ended[2] else None
             if side and ended is None and state.get("can_steer"):
                 turnable += 1
                 straight = r.measured()["turn"] if straight is None else straight      # how far off it was before it was asked to turn
             to_side = side if turnable and held == 1.0 else 0.0
-            # (The stick goes round: all the way to the side it is hardly forward any more.)
-            r.control("drive.forward", held if held is None else min(held, max(0.3, math.sqrt(1.0 - to_side * to_side))))
+            r.control("drive.forward", held if held is None else rider.stick(held, to_side))
             r.control("drive.turn", to_side if ended is None else None)
         if ended and now - ended[0] >= (AFTER_S if ended[1] == "Done" else 0.5):
             over = ended
