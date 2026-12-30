@@ -293,12 +293,18 @@ Both curb controllers are drive modes (`curb`) with the same operator controls:
 - **`curb.negotiate`** ("Cross the curb ahead" on RAMMP Gen1, "Cross curb ahead" on Gen2) starts a
   crossing at a curb ahead without the assist. Selecting the curb mode by hand does the same.
 - **The stick drives the crossing**: it goes on only while forward is held and pauses when the
-  stick is let go. Held back before any wheel has lifted for the curb, it cancels. After a
+  stick is let go. Held back before any wheel has lifted for the curb, it cancels; on RAMMP Gen2,
+  once its legs have moved for the curb, the robot stands until the stick is let go. After a
   crossing the assist started that did not finish, the assist waits for the stick to be let go
   before it starts another.
 - **As a crossing ends (RAMMP Gen2)**, every wheel down on the far side or up and clear on its way
   there, the stick held forward and to one side turns the robot, by up to `Tuning.SteerOutDegPerSec`
   (30 deg/s; 0: not before it is done).
+- **Part way over (RAMMP Gen2)**, the robot at rest and the stick held back for 0.8 s, it backs out of
+  the crossing the way it came, at 10 cm/s at the most and for as long as the stick is held back; let
+  go it pauses, and held forward it goes on over the curb again. From a few places there is no safe
+  way back: the status says so, and forward goes on. **Nothing looks at what is behind the robot.**
+  `Stick.bBackOut` off, it stays paused instead.
 - **`curb.abort`** (End or pad B, held 0.5 s) stops the crossing. On RAMMP Gen1 the robot is handed
   back to the differential mode once both drive wheels are on the ground; stopped with them up, the
   controller holds the wheels and leaves the lifts to the operator until they are down.
