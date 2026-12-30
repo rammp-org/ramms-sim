@@ -215,6 +215,13 @@ def tell(rows, meta=None):
         steered = [abs(r["steered"]) for r in crossed if r.get("open")]
         if steered:
             lines.append("steered out of %d of them, by %.0f deg on average and %.0f at most" % (len(steered), sum(steered) / len(steered), max(steered)))
+        asked = [r for r in crossed if r.get("returned") is not None]
+        if asked:
+            back = [r["returned"] for r in asked if r["sent_back"] is not None]
+            lines.append("sent back in %d of them, %d all the way; called off in %d, before a wheel had begun to cross"
+                         % (len(back), sum(back), sum(r["returned"] for r in asked) - sum(back)))
+        for why, n in report.reasons([dict(r, why=r["no_way_back"]) for r in asked if r.get("no_way_back")], "crossed")[:4]:
+            lines.append("  %-8s %5d  %s" % ("not back", n, why[:150]))
         rough = [r for r in crossed if r.get("rough")]
         if rough:
             lines.append("%d of them it crossed roughly:" % len(rough))
@@ -335,6 +342,9 @@ def compare(args):
     newly = [i for i in calm if roughly(b[i]) and not roughly(a[i])]
     if newly:
         print("newly rough: %s" % ", ".join("%s (%s)" % (i, b[i].get("rough") or "margin %.1f cm" % b[i]["margin"]) for i in newly[:5]) + (" and %d more" % (len(newly) - 5) if len(newly) > 5 else ""))
+    back = [[i for i in both if rows[i].get("sent_back") is not None or rows[i].get("returned")] for rows in (a, b)]
+    if len(back[1]) < len(back[0]):
+        stops.append("%d went back when they were asked to, where %d did (%s)" % (len(back[1]), len(back[0]), ", ".join(map(str, sorted(set(back[0]) - set(back[1]))[:5]))))
     errors = sum(r["verdict"] == "error" for r in now)
     if errors and "error" not in worse:
         stops.append("%d crossings are errors, as before: nothing is said of those" % errors)

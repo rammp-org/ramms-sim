@@ -137,8 +137,9 @@ class Robot:
         return json.loads(self.lib.robot_measured(self.handle))
 
     def state(self, motors=False):
-        """Its drive mode, the curb controller's phase, status, margin (cm) and speed, and whether the stick can steer a crossing now
-        (can_steer); with motors, each one's value, rate and commands."""
+        """Its drive mode, the curb controller's phase, status, margin (cm) and speed; whether the stick can steer a crossing now
+        (can_steer), whether the robot is on its way back out of one (backing_out), and whether the last one ended so (backed_out);
+        with motors, each one's value, rate and commands."""
         return dict({"phase": "Idle"}, **json.loads(self.lib.robot_state(self.handle, motors)))
 
     def crossing(self, lines=False):

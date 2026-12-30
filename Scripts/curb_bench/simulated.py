@@ -42,10 +42,13 @@ FPS = 16.0                                        # the curb runner's
 SETTLE_S = 2.0                                    # standing, before it is asked
 AFTER_S = 1.5                                     # after it says it is done: the legs handed back
 TIMEOUT_S = 60.0
+LET_GO_S = 1.0                                    # a rider who lets go to be taken back pulls the stick back this much later
+PULLS_S = 5.0                                     # and, where the robot does not go back, for this long; then it is forward again
 START_CM = 180.0                                  # from the robot's origin to the edge, along its way
 DEFAULTS = {"start_cm": START_CM, "fps": FPS}     # of OWN
 TIPPED_DEG = 15.0                                 # over the surfaces' own slope
 STRUCK_N = 20.0                                   # what is no wheel, on the ground harder than this
+DROVE_ON_M = 0.3                                   # handed back to be driven with the stick pulled back
 UNLEVEL_DEG = 1.5                                 # off the far surface when it is over
 # It came through, but not as it should: its center of mass outside its wheels for longer than this, its heading off by more, or its
 # rider pushed harder (about 2.2 is what a crossing has). A wheel it carried that touched the ground is rough too.
@@ -224,6 +227,25 @@ def ready(r, settings):
         r.hold(name, value)
 
 
+def ahead(s, at, state, sent):
+    """How far forward the rider holds the stick, this long (s) after the robot was asked on. sent: when it began to go back, why it did not,
+    and when he was told that it is over, kept here."""
+    let_go = s.get("back") or 0.0
+    if not let_go or at < let_go:
+        return 1.0
+    if state.get("backing_out"):
+        sent.setdefault("at", at)
+    elif "cannot go back" in state["status"]:
+        sent.setdefault("no way", state["status"])
+    if "release the stick" in state["status"] and at >= sent.setdefault("told", at) + LET_GO_S:
+        return 0.0
+    if at < let_go + LET_GO_S:
+        return 0.0
+    if "at" not in sent:
+        return -1.0 if at < let_go + LET_GO_S + PULLS_S else 1.0
+    return 1.0 if s.get("again") and at >= sent["at"] + s["again"] else -1.0
+
+
 def cross(r, m, d, s, settings, up, beyond, lines, watch, settle, fps):
     import mujoco
     import numpy as np
@@ -235,7 +257,8 @@ def cross(r, m, d, s, settings, up, beyond, lines, watch, settle, fps):
     row, over = dict(s), None
     steps, asked, ended = max(1, math.floor(1.0 / fps / m.opt.timestep + 0.5)), None, None       # rounded as Unreal does it: 63 at 16
     looks = max(1, round(60.0 / fps))
-    side, turnable, straight = max(-1.0, min(1.0, s.get("steer") or 0.0)), 0, None
+    side, turnable, straight, sent = max(-1.0, min(1.0, s.get("steer") or 0.0)), 0, None, {}
+    held, left, body_id = None, None, m.jnt_bodyid[_robot["free"]]
     warned = mujoco.mjtWarning
     bad = {warned.mjWARN_BADQPOS: "came apart", warned.mjWARN_BADQVEL: "came apart", warned.mjWARN_BADQACC: "came apart",
            warned.mjWARN_BADCTRL: "had a motor sent what is no number", warned.mjWARN_CONTACTFULL: "had no room for all its contacts",
@@ -253,13 +276,17 @@ def cross(r, m, d, s, settings, up, beyond, lines, watch, settle, fps):
                 r.meter()
         elif ended is None and state["phase"] in _robot["host"].OVER:
             ended = now, state["phase"], state["status"]
+            left = d.xpos[body_id].copy()
         if asked is not None:
+            # (Once it is over the drive mode has the robot, and the stick is let go; but one still pulled back would be driven by it --
+            # as it is meant to be where he called it off on the way there, its legs as they were.)
+            held = ahead(s, now - asked, state, sent) if ended is None else held if held and held < 0.0 and "before any leg" not in ended[2] else None
             if side and ended is None and state.get("can_steer"):
                 turnable += 1
                 straight = r.measured()["turn"] if straight is None else straight      # how far off it was before it was asked to turn
-            to_side = side if turnable else 0.0
+            to_side = side if turnable and held == 1.0 else 0.0
             # (The stick goes round: all the way to the side it is hardly forward any more.)
-            r.control("drive.forward", max(0.3, math.sqrt(1.0 - to_side * to_side)) if ended is None else None)
+            r.control("drive.forward", held if held is None else min(held, max(0.3, math.sqrt(1.0 - to_side * to_side))))
             r.control("drive.turn", to_side if ended is None else None)
         if ended and now - ended[0] >= (AFTER_S if ended[1] == "Done" else 0.5):
             over = ended
@@ -282,21 +309,30 @@ def cross(r, m, d, s, settings, up, beyond, lines, watch, settle, fps):
                turned=round(felt["turned"], 3), status=over[2])
     if side:
         row.update(turn=felt["turn"] if straight is None else straight, steered=round(felt["turned"], 1), open=round(turnable / fps, 2))
+    # (Pulled back before a wheel had begun to cross, the crossing is off, and the robot stays where it stands.)
+    returned = bool(state.get("backed_out") or (s.get("back") and over[1] == "Aborted" and "the rider" in over[2]))
+    if s.get("back"):
+        row.update(sent_back=round(sent["at"], 2) if "at" in sent else None, returned=returned)
+        if "no way" in sent:
+            row["no_way_back"] = sent["no way"]
     why = ""
     if over[1] == "Faulted" and stats["CrossingSeconds"] == 0 and "refused" in over[2] and felt["tilt"] < slope + UNLEVEL_DEG and felt["strike"] <= STRUCK_N:
         return dict(row, verdict="refused", why=over[2])
     out = np.append(edge(s)[0], 0.0)
-    behind = [w for w in felt["wheels"] if np.dot(w[:3], out) <= 0.0]
-    body = d.xmat[m.jnt_bodyid[_robot["free"]]].reshape(3, 3)
-    off = math.degrees(math.acos(min(1.0, abs(float(body[:, 2] @ beyond)))))
-    if over[1] != "Done":
+    behind = [w for w in felt["wheels"] if (np.dot(w[:3], out) <= 0.0) != returned]
+    body = d.xmat[body_id].reshape(3, 3)
+    drove = float(np.linalg.norm((d.xpos[body_id] - left)[:2])) if held else 0.0
+    off = math.degrees(math.acos(min(1.0, abs(float(body[:, 2] @ (up if returned else beyond))))))
+    if over[1] != "Done" and not returned:
         why = over[2]
     elif felt["tilt"] > slope + TIPPED_DEG:
         why = "it tipped %.0f deg" % felt["tilt"]
     elif felt["strike"] > STRUCK_N:
         why = "its %s struck the ground (%.0f N)" % (felt["strike_body"], felt["strike"])
     elif behind:
-        why = "it says it is over, and %d of its wheels are not past the edge" % len(behind)
+        why = "it says it is %s, and %d of its wheels are %s the edge" % (("back", len(behind), "past") if returned else ("over", len(behind), "not past"))
+    elif drove > DROVE_ON_M:
+        why = "it was handed back with the stick pulled back, and went on by %.2f m" % drove
     elif off > slope + UNLEVEL_DEG:
         why = "it ended %.1f deg off the surface it is on" % off
     row.update(verdict="failed" if why else "crossed", why=why)

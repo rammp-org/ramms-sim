@@ -24,6 +24,8 @@ KEYS = {
     "step_err": ("cm", 0.0, "how much higher the far surface is than it is told"),
     "stance": ("", None, "gen1: the stance it starts from"),
     "steer": ("x", 0.0, "the rider's stick to the side, once the crossing can be steered out of: -1 all the way left, 1 right"),
+    "back": ("s", 0.0, "how long into it the rider lets go of the stick, and a second later pulls it back to be taken back; 0: never"),
+    "again": ("s", 0.0, "how long after it began to go back the rider pushes the stick forward again; 0: never"),
 }
 CHOICES = ("stance",)                             # a range of these is the names to choose from
 DIRS = ("up", "down", "both")

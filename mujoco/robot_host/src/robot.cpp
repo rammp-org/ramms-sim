@@ -1035,6 +1035,8 @@ try
 		O += std::string(",\"phase\":\"") + Phase + "\"";
 		O += ",\"status\":\"" + Escape(*R.Curb->GetStatusText()) + "\"";
 		O += R.Curb->CanSteer() ? ",\"can_steer\":true" : ",\"can_steer\":false";
+		O += R.Curb->IsBackingOut() ? ",\"backing_out\":true" : ",\"backing_out\":false";
+		O += R.Curb->DidBackOut() ? ",\"backed_out\":true" : ",\"backed_out\":false";
 		O += ",\"margin\":" + Num(R.Curb->GetStabilityMargin());
 		const FVector2D V = R.Curb->GetDriveSpeed();
 		O += ",\"speed\":[" + Num(V.X) + "," + Num(V.Y) + "]";
