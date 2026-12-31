@@ -334,6 +334,8 @@ def cross(r, m, d, s, settings, up, beyond, lines, watch, settle, fps):
         row.update(sent_back=round(sent["at"], 2) if "at" in sent else None, returned=returned)
         if "no way" in sent:
             row["no_way_back"] = sent["no way"]
+        if "no way on" in sent:
+            row["no_way_on"] = sent["no way on"]
     why = ""
     if over[1] == "Faulted" and stats.get("CrossingSeconds", 1) == 0 and "refused" in over[2] and felt["tilt"] < slope + UNLEVEL_DEG and felt["strike"] <= STRUCK_N:
         return dict(row, verdict="refused", why=over[2])

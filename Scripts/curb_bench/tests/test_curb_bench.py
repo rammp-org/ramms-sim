@@ -767,6 +767,12 @@ class Worlds(unittest.TestCase):
         sticks.clear()
         row, _ = self.cross(up, sticks=sticks, said="Paused: it cannot go back from here (too high)", back=(999, 0))
         self.assertIn("too high", row["no_way_back"])
+        # Where it cannot go on again either, he has it take him back after all.
+        sticks.clear()
+        row, _ = self.cross(dict(up, again=1.5), near, sticks=sticks, said=lambda k: "Paused: it cannot go on from here (by the edge)" if 85 <= k < 130 else "going", back=(60, 999))
+        self.assertEqual([v for v, _ in held(sticks)], [1.0, 0.0, -1.0, 1.0, 0.0, -1.0])
+        self.assertEqual((row["verdict"], row["returned"]), ("crossed", True))
+        self.assertIn("by the edge", row["no_way_on"])
 
     def test_what_went_back_is_judged_as_the_rest(self):
         up, near = {"step": 15.0, "back": 2.0}, {"wheels": [[-0.9, 0.0, 0.3], [-0.2, 0.0, 0.3]]}
