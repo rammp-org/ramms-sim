@@ -244,7 +244,7 @@ class Bench(unittest.TestCase):
                 ("rocks", [dict(good[0], margin=-30.0)] + same[1:], {}, "1 newly crossed roughly"),
                 ("turns", [dict(good[0], rough="it turned")] + same[1:], {}, "1 newly crossed roughly"),
                 ("other one", [dict(good[0], rough="it turned")] + same[1:], {}, "1 newly crossed roughly"),
-                ("leans", [dict(r, tilt=1.0 + 0.1 * (r["id"] % 3)) for r in good], {}, "tilt is worse by 1.09 deg on average"),
+                ("leans", [dict(r, tilt=1.0 + 0.1 * (r["id"] % 2)) for r in good], {}, "tilt is worse by 1.05 deg on average"),
                 ("nearer", [dict(r, margin=3.4) for r in good], {}, "margin is worse by 0.60 cm on average"),
                 ("chance", [dict(r, margin=4.0 + (3.0 if r["id"] % 2 else -4.0)) for r in good], {}, None),
                 ("part", same, {"partial": "stopped by hand"}, "only a part"), ("planner", same, {"planner": "gen1"}, "not the same planner"),
