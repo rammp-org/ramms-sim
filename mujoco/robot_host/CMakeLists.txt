@@ -70,7 +70,7 @@ if(MSVC)
   target_compile_options(robot_host PRIVATE /Zc:preprocessor /bigobj /utf-8 /MP /W0)
   # Python's MuJoCo comes without a library to link with, so one is made for what is called.
   set(CALLED mj_contactForce mj_id2name mj_name2id mj_rayHfield mj_rayMesh mj_step mj_version mju_rayGeom)
-  string(REPLACE ";" "\n" CALLED "LIBRARY mujoco.dll\nEXPORTS;${CALLED}")
+  string(REPLACE ";" "\n" CALLED "LIBRARY mujoco.dll\nEXPORTS;${CALLED};mjcb_contactfilter DATA")
   file(WRITE ${CMAKE_BINARY_DIR}/mujoco.def "${CALLED}\n")
   execute_process(COMMAND ${CMAKE_AR} /nologo /machine:x64 /def:${CMAKE_BINARY_DIR}/mujoco.def /out:${CMAKE_BINARY_DIR}/mujoco.lib COMMAND_ERROR_IS_FATAL ANY OUTPUT_QUIET)
   target_link_libraries(robot_host PRIVATE ${CMAKE_BINARY_DIR}/mujoco.lib)

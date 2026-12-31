@@ -19,7 +19,7 @@ ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 NAME = "gen1"
 RANGES = {"step": (4.0, 15.0), "approach": (-8.0, 8.0), "load": (0.6, 1.4), "ahead": (-5.0, 5.0), "side": (-3.0, 3.0), "grip": (0.6, 1.0),
           "edge_err": (-1.5, 1.5), "step_err": (-0.5, 0.5), "stance": ("reference", "outdoor")}
-IGNORES = ("near_rise", "near_side", "far_rise", "far_side", "entry", "steer", "pause", "pause_for", "back", "again")
+IGNORES = ("near_rise", "near_side", "far_rise", "far_side", "entry", "steer", "pause", "pause_for", "back", "again", "ride", "stick", "think", "hitch", "hitch_at")
 # curb_sequence.py's own numbers (m, s), and where to look for better ones. The Unreal controller's FRammsRammpGen1CurbConfig has
 # the same in cm: CrawlSpeedCmS, ApproachSpeedCmS, BlendNearCm, BlendAccelCmS2, BlendStopGain, BlendClearCm, BlendLeadUpCm,
 # BlendLeadDownCm, LandMarginCm, ClearanceCm.

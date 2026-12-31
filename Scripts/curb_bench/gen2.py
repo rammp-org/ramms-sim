@@ -29,7 +29,7 @@ import built  # noqa: E402
 NAME = "gen2"
 RANGES = {"step": (4.0, 20.0), "approach": (-30.0, 30.0), "load": (0.6, 1.4), "ahead": (-5.0, 5.0), "side": (-3.0, 3.0),
           "step_err": (-1.0, 1.0)}
-IGNORES = ("grip", "edge_err", "stance", "steer", "pause", "pause_for", "back", "again")          # a kinematic robot has no use for them
+IGNORES = ("grip", "edge_err", "stance", "steer", "pause", "pause_for", "back", "again", "ride", "stick", "think", "hitch", "hitch_at")          # a kinematic robot has no use for them
 OWN = ("robot",)                                  # what add_arguments has that a run is of
 # The settings most worth a search, and where to look: tuning fields (T.) of FRammsCurbTuning.
 SETTINGS = {"T.DriveSpeed": (25.0, 50.0), "T.LegSpeed": (20.0, 45.0), "T.Acceleration": (30.0, 90.0), "T.Deceleration": (30.0, 90.0),

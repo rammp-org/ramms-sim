@@ -21,6 +21,7 @@
 #include "RammsRobotBaseComponent.h"
 #include "RammsRobotControlSurfaceComponent.h"
 #include "RammsSeatMechanismController.h"
+#include "Tasks/Task.h"
 
 #include <array>
 #include <fstream>
@@ -228,6 +229,42 @@ namespace
 		return nullptr;
 	}
 
+	/** Whether geom G is clear of box B (each grown by the larger of their margins): apart along one of the box's own axes. */
+	bool ClearOfBox(const mjModel* M, const mjData* D, int G, int B)
+	{
+		const mjtNum *R = D->geom_xmat + 9 * G, *Q = D->geom_xmat + 9 * B, *Aabb = M->geom_aabb + 6 * G, *Size = M->geom_size + 3 * B;
+		const mjtNum  Gap = std::max(M->geom_margin[G], M->geom_margin[B]) + 1e-9;
+		mjtNum		  C[3];
+		for (int i = 0; i < 3; ++i)
+		{
+			C[i] = D->geom_xpos[3 * G + i] - D->geom_xpos[3 * B + i] + R[3 * i] * Aabb[0] + R[3 * i + 1] * Aabb[1] + R[3 * i + 2] * Aabb[2];
+		}
+		for (int k = 2; k >= 0; --k) // (its top first: that is what most are clear of)
+		{
+			const mjtNum At = Q[k] * C[0] + Q[3 + k] * C[1] + Q[6 + k] * C[2];
+			mjtNum		 Half = Size[k];
+			for (int i = 0; i < 3; ++i)
+			{
+				Half += std::fabs(Q[k] * R[i] + Q[3 + k] * R[3 + i] + Q[6 + k] * R[6 + i]) * Aabb[3 + i];
+			}
+			if (std::fabs(At) > Half + Gap)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+	/** MuJoCo's contact filter: its own, by the geoms' bits, and those left out that a box is clear of. The ground's boxes are meters
+	 *  across: its test by bounding spheres finds every part of the robot near them, and half of a crossing went into looking for
+	 *  the contacts of parts high over the ground. What it leaves out has none: the same contacts, the same crossing. */
+	int NoContact(const mjModel* M, mjData* D, int A, int B)
+	{
+		return (!(M->geom_contype[A] & M->geom_conaffinity[B]) && !(M->geom_contype[B] & M->geom_conaffinity[A]))
+				|| (M->geom_type[B] == mjGEOM_BOX && ClearOfBox(M, D, A, B)) || (M->geom_type[A] == mjGEOM_BOX && ClearOfBox(M, D, B, A))
+			? 1
+			: 0;
+	}
+
 	/** What the physics itself says of a run, step by step. */
 	struct FMeter
 	{
@@ -245,6 +282,9 @@ namespace
 		double				Strike = 0.0, StrikeAt = 0.0; // the hardest a body that is no wheel met the ground (N, all its contacts)
 		int					StrikeBody = -1;
 		std::vector<double> Hit;								 // this step's, by body
+		double				Face = 0.0, FaceAt = 0.0;			 // the hardest a wheel ran into something upright: the curb's face (N, all its contacts)
+		int					FaceWheel = -1;
+		std::vector<double> Pushed;								 // this step's, by wheel
 		std::vector<bool>	Carried;							 // whether the curb controller has each wheel up and on its way across
 		double				Clearance = -1e9;					 // the least one of those had over the ground as it is (m; under -1e8: none was)
 		std::vector<bool>	SetDown;							 // whether it has each wheel on its way down
@@ -352,6 +392,7 @@ namespace
 				}
 			}
 			std::fill(Hit.begin(), Hit.end(), 0.0);
+			std::fill(Pushed.begin(), Pushed.end(), 0.0);
 			for (int c = 0; c < D->ncon; ++c)
 			{
 				const mjContact& C = D->contact[c];
@@ -378,9 +419,21 @@ namespace
 						StrikeBody = Body;
 					}
 				}
-				else if (F[0] > 0.01 * Weight)
+				else
 				{
-					Last[W] = Now;
+					// Against a wall it does not stand, however hard: what bears is what of it is upward.
+					const double Up = std::fabs(C.frame[2]);
+					if (F[0] * Up > 0.01 * Weight)
+					{
+						Last[W] = Now;
+					}
+					Pushed[W] += Up < 0.5 ? F[0] : 0.0;
+					if (Pushed[W] > Face)
+					{
+						Face = Pushed[W];
+						FaceAt = Now;
+						FaceWheel = W;
+					}
 				}
 			}
 			// What it stands on: the wheels that bear, and those a hair over the ground, which bear as soon as it leans on them.
@@ -699,7 +752,8 @@ try
 		Component->ObjectName = FName(Name->Word.c_str());
 		R->Named[Name->Word] = Component;
 		R->Pawn.AddComponent(Component);
-		Made.emplace_back(Component, C.Field("props"));
+		// (What is the robot's own, where the record has that by itself: the rest is as the C++ here has it, as in Unreal.)
+		Made.emplace_back(Component, C.Field("own") ? C.Field("own") : C.Field("props"));
 		if (const FShimValue* Every = C.Field("tick_interval"); Every && std::strtod(Every->Word.c_str(), nullptr) > 0.0)
 		{
 			R->Notes += *Component->GetName() + std::string(" ticks every ") + Every->Word + " s in Unreal, and every frame here\n";
@@ -722,6 +776,8 @@ try
 	R->Curb = R->Pawn.FindComponentByClass<URammsCurbNegotiationController>();
 	R->Gen1 = R->Pawn.FindComponentByClass<URammsRammpGen1CurbController>();
 	R->Modes = R->Pawn.FindComponentByClass<URammsDriveModeSelector>();
+	mjcb_contactfilter = NoContact;
+	GShimTaskSeconds = 0.0;
 	return R;
 }
 OR_KEPT(nullptr)
@@ -761,7 +817,7 @@ try
 	if (R.Meter.bOn)
 	{
 		FMeter&								T = R.Meter;
-		const TArray<FRammsCurbWheelStatus> Now = R.Curb->GetWheelStatus();
+		const TArray<FRammsCurbWheelStatus> Now = R.Curb ? R.Curb->GetWheelStatus() : TArray<FRammsCurbWheelStatus>();
 		for (std::size_t w = 0; w < T.Carried.size(); ++w)
 		{
 			const FRammsCurbWheelStatus W = static_cast<int32>(w) < Now.Num() ? Now[static_cast<int32>(w)] : FRammsCurbWheelStatus();
@@ -801,8 +857,9 @@ try
 }
 OR_KEPT()
 
-/** Measures every physics step from here on, afresh: what the robot stands on by the curb controller's legs, how hard its position
- *  motors work, what of it meets the ground beside its wheels, and what the rider feels. */
+/** Measures every physics step from here on, afresh: what the robot stands on by the curb controller's wheels, how hard its position
+ *  motors work, what of it meets the ground beside its wheels, what those run into, and what the rider feels. (Which wheels it has
+ *  up, RAMMP Gen1's controller does not say: of those there is no clearance.) */
 ROBOT_API int robot_meter(void* H)
 try
 {
@@ -810,7 +867,7 @@ try
 	FMeter&		   T = R.Meter;
 	const mjModel* M = R.Model;
 	T = FMeter();
-	if (!R.Curb || !R.Base)
+	if ((!R.Curb && !R.Gen1) || !R.Base)
 	{
 		return 0;
 	}
@@ -819,15 +876,33 @@ try
 		return A ? A->Id.GetValue() : -1;
 	};
 	T.Ground = R.Ground;
-	for (const FRammsCurbLeg& Leg : R.Curb->Legs)
+	std::vector<std::pair<int, float>> Wheels; // their hubs' bodies, and radii (cm)
+	if (R.Curb)
 	{
-		const int a = Id(Leg.Wheel.MotorId);
-		if (a < 0)
+		for (const FRammsCurbLeg& Leg : R.Curb->Legs)
+		{
+			const int a = Id(Leg.Wheel.MotorId);
+			Wheels.emplace_back(a < 0 ? -1 : M->jnt_bodyid[M->actuator_trnid[2 * a]], Leg.WheelRadiusCm);
+		}
+	}
+	else
+	{
+		const FRammsRammpGen1CurbConfig& C = R.Gen1->Config;
+		for (const auto& [Body, Radius] : { std::pair(C.DriveWheelLeftBody, C.DriveWheelRadiusCm), std::pair(C.DriveWheelRightBody, C.DriveWheelRadiusCm),
+				 std::pair(C.FrontOmniLeftBody, C.FrontOmniRadiusCm), std::pair(C.FrontOmniRightBody, C.FrontOmniRadiusCm),
+				 std::pair(C.RearOmniLeftBody, C.RearOmniRadiusCm), std::pair(C.RearOmniRightBody, C.RearOmniRadiusCm) })
+		{
+			Wheels.emplace_back(mj_name2id(M, mjOBJ_BODY, (R.Prefix + *Body.ToString()).c_str()), Radius);
+		}
+	}
+	for (const auto& [Body, Radius] : Wheels)
+	{
+		if (Body < 0)
 		{
 			return 0;
 		}
-		T.Hubs.push_back(M->jnt_bodyid[M->actuator_trnid[2 * a]]);
-		T.Radius.push_back(Leg.WheelRadiusCm / 100.0);
+		T.Hubs.push_back(Body);
+		T.Radius.push_back(Radius / 100.0);
 	}
 	if (T.Hubs.empty())
 	{
@@ -853,13 +928,14 @@ try
 	T.Carried.assign(T.Hubs.size(), false);
 	T.SetDown.assign(T.Hubs.size(), false);
 	T.Hit.assign(M->nbody, 0.0);
+	T.Pushed.assign(T.Hubs.size(), 0.0);
 	for (const FName& Motor : R.Base->GetMotorIds())
 	{
 		const int a = Id(Motor);
 		if (a >= 0 && R.Base->GetMotorType(Motor) == ERammsActuatorType::Position)
 		{
 			T.Legs.push_back(a);
-			T.Seat.push_back(Motor == R.Curb->Seat.TiltMotor || Motor == R.Curb->Seat.Linkage.ProximalMotorA || Motor == R.Curb->Seat.Linkage.ProximalMotorB);
+			T.Seat.push_back(R.Curb && (Motor == R.Curb->Seat.TiltMotor || Motor == R.Curb->Seat.Linkage.ProximalMotorA || Motor == R.Curb->Seat.Linkage.ProximalMotorB));
 			T.Rated.push_back(M->actuator_forcelimited[a] ? std::max(std::fabs(M->actuator_forcerange[2 * a]), std::fabs(M->actuator_forcerange[2 * a + 1])) : 0.0);
 		}
 	}
@@ -888,7 +964,8 @@ try
 		return std::string(N ? N : "").substr(N ? R.Prefix.size() : 0);
 	};
 	R.Reply = "{\"margin\":" + Num(T.MinMargin * 100.0) + ",\"margin_at\":" + Num(T.MinMarginAt) + ",\"tilt\":" + Num(T.MaxTilt) + ",\"tilt_at\":" + Num(T.MaxTiltAt)
-		+ ",\"strike\":" + Num(T.Strike) + ",\"strike_at\":" + Num(T.StrikeAt) + ",\"strike_body\":\"" + Name(mjOBJ_BODY, T.StrikeBody) + "\",\"peak\":" + Num(T.PeakA)
+		+ ",\"strike\":" + Num(T.Strike) + ",\"strike_at\":" + Num(T.StrikeAt) + ",\"strike_body\":\"" + Name(mjOBJ_BODY, T.StrikeBody) + "\",\"face\":" + Num(T.Face) + ",\"face_at\":" + Num(T.FaceAt)
+		+ ",\"face_wheel\":\"" + Name(mjOBJ_BODY, T.FaceWheel < 0 ? -1 : T.Hubs[T.FaceWheel]) + "\",\"peak\":" + Num(T.PeakA)
 		+ ",\"shake\":" + Num(T.Steps > 0.0 ? std::sqrt(T.SumA2 / T.Steps) : 0.0) + ",\"rocked\":" + Num(T.Rocked * M->opt.timestep)
 		+ ",\"clearance\":" + (T.Clearance < -1e8 ? "null" : Num(T.Clearance * 100.0)) + ",\"turn\":" + Num(T.Turn * 180.0 / 3.14159265358979323846)
 		+ ",\"air_load\":" + Num(T.AirLoad) + ",\"early\":" + Num(T.Early * 100.0) + ",\"turned\":" + Num(T.Turned * 180.0 / 3.14159265358979323846) + ",\"wheels\":[";
@@ -988,6 +1065,15 @@ try
 	return Each.Problems.empty() && Each.Unknown().empty() ? 1 : 0;
 }
 OR_KEPT(0)
+
+/** How long (s, by the simulation's clock) a plan takes that is asked for ahead of time: with Ramms.Curb.PlanInStep 0, the controller
+ *  has it that much later, as in a game that goes on meanwhile. 0: as soon as it looks. */
+ROBOT_API void robot_think(double Seconds)
+try
+{
+	GShimTaskSeconds = std::max(0.0, Seconds);
+}
+OR_KEPT()
 
 ROBOT_API void robot_log(int Level)
 try
@@ -1162,6 +1248,7 @@ try
 	R->Pawn.Owned.clear();
 	AAMjManager::Engine() = nullptr;
 	GShimClock = nullptr;
+	mjcb_contactfilter = nullptr;
 	delete R;
 }
 OR_KEPT()
