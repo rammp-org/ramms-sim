@@ -50,6 +50,20 @@ python -I Scripts/curb_runner/run_curb.py --robot rammp_gen1 --scenarios S4 --di
 
 This is the curb showcase tour's crossing (`Scripts/curb_showcase`), 4 deg off square. RAMMP Gen1 held at a 4 in curb's face there until RammsCore set its front omni wheels down sooner (2026-12-09).
 
+## A rider who does more than hold the stick (`--rider`)
+
+By default the stick is held forward until the crossing is over. `--rider` has the rider let go of it, pull it back or hold it to the side on the way. He is the curb bench's rider (`Scripts/curb_bench/rider.py`), so a crossing that went wrong there can be ridden the same way in the editor. (Only as it ends he differs: here he lets go of the stick at once.) Times are in seconds from the ask, or with `--start assist` from when the crossing began.
+
+- `pause=4.5,pause_for=0.7`: he lets go for so long, then goes on. `pause_for` is 2 where it is left out.
+- `back=4`: he lets go, pulls the stick back a second later, and holds it back until the robot is where it came from. With `again=2` he pushes it forward again 2 s after it began to go back.
+- `steer=-0.7`: he holds the stick to the side (-1 all the way left, 1 right) from when the crossing can be steered out of.
+
+```
+python -I Scripts/curb_runner/run_curb.py --robot rammp_gen1 --scenarios S0,A30 --rider pause=4.5,pause_for=0.7 --no-history
+```
+
+A row then has `ridden`: how long the controller had it paused, when it began to go back and whether it ended there, from when the stick steered it, how far it turned, and how far past the edge its wheels are at the end. Every sample of the trace has the stick (`rider`: forward, to the side, on its way back, can be steered). What he asked for has to have happened, or the crossing fails (`scoring.py`): a pause that was one, a crossing sent back that ends with every wheel short of the edge, one steered that turned that way. A crossing that was over by then, or finished where it stood, is not held to it. None of these runs is standard: the history row's `start` is `ridden`. A controller that cannot go back or be steered, as RAMMP Gen1's, fails those.
+
 ## Frame-locked runs (`--locked-frame-s`)
 
 By default MuJoCo runs on its own, paced to the wall clock, and a controller reads whatever state it last published. How much physics happens between two of a controller's ticks then depends on the frame rate, and so do the figures. `--locked-frame-s S` sets URLab's `urlab.LockedFrameSeconds` for the session. MuJoCo then steps exactly `round(S / timestep)` steps per frame, between the frame's actor ticks, so every tick reads the state at the end of one whole batch and the figures no longer depend on the frame rate. The simulation then runs at `S` times the frame rate. `S` becomes the controllers' rate: 0.0625 is the same as RAMMP Gen1's standard 16 fps.

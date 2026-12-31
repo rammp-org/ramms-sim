@@ -14,6 +14,15 @@ The shared checks of a crossing that ran:
               two surfaces' slopes explain (measures: final_pitch_change_deg / final_roll_change_deg)
   landing     every wheel came down at least LANDING_MIN_R radii past the edge
   upright     its chassis never leaned past UPRIGHT_DEG
+
+One that was ridden otherwise than straight across (run_curb.py --rider) is held to what the rider asked of it too, unless it
+was over by then or finished where it stood ("in place"):
+  paused      the controller had it paused
+  back        pulled back, it went back, or said why it cannot. Not sent forward again, it ends so, every wheel short of the
+              edge (in place of across and landing); called off before a wheel was lifted, it need not be Done
+  steered     held to the side it turned that way, by STEERED_DEG or, held less than half way over, by its share of that; and
+              no wheel is short of the edge at the end (across)
+  level       turned or back where it was, it leans no more than FINAL_LEVEL_DEG over what the surface it is on slopes
 """
 
 import re
@@ -22,6 +31,9 @@ STEP_TOL_CM = 1.5
 FINAL_LEVEL_DEG = 1.5
 LANDING_MIN_R = 0.3
 UPRIGHT_DEG = 25.0
+STEERED_DEG = 5.0
+SEEN_S = 0.3  # let go for less, or as it ends, a pause may not be taken for one
+PULLED_S = 3.0  # let go to be taken back, the stick is pulled back 1 s later, and a robot that can goes back within this
 
 
 def shared_checks(row, step_range):
@@ -44,6 +56,34 @@ def shared_checks(row, step_range):
         failed.append("landing")
     if (att.get("max_chassis_incl_to_done_deg", att.get("max_chassis_incl_deg")) or 0.0) > UPRIGHT_DEG:
         failed.append("upright")
+    if row.get("ridden"):
+        failed = ridden_checks(row["ridden"], failed, "in place" in (o.get("status") or ""))
+    return failed
+
+
+def ridden_checks(ridden, failed, in_place):
+    """What failed of a crossing that was ridden so, from what fails of one straight across."""
+    plan, over = ridden["plan"], ridden.get("over_s") or 0.0
+    level = (ridden.get("leans_deg") or 0.0) <= (ridden.get("ground_deg") or 0.0) + FINAL_LEVEL_DEG
+    turned = plan.get("steer") and not in_place
+
+    def instead(of, by):
+        kept = [k for k in failed if k not in of]
+        return kept + [k for k, wrong in by if wrong and k not in kept]
+    if ridden.get("returned"):
+        past = ridden.get("most_past_cm")
+        failed = instead(("across", "landing", "level") + (("done",) if ridden.get("called_off") else ()),
+                         (("back", past is None or past >= 0.0 or not plan.get("back")), ("level", not level)))
+    elif turned:
+        least, turn = ridden.get("least_past_cm"), (ridden.get("turned_deg") or 0.0) * (1.0 if plan["steer"] > 0 else -1.0)
+        failed = instead(("level",), (("level", not level), ("across", least is None or least <= 0.0),
+                                      ("steered", turn < STEERED_DEG * min(1.0, 2.0 * abs(plan["steer"])))))
+    if plan.get("pause") and not in_place and over > plan["pause"] + SEEN_S and not ridden.get("paused_s") and plan.get("pause_for", 1.0) > SEEN_S:
+        failed = failed + ["paused"]
+    if plan.get("back") and not ridden.get("returned") and "back" not in failed:
+        sent = ridden.get("sent_back_s") is not None
+        if (not sent and not ridden.get("no_way_back") and not in_place and over > plan["back"] + PULLED_S) or (sent and not plan.get("again")):
+            failed = failed + ["back"]
     return failed
 
 

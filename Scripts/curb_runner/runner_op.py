@@ -6,7 +6,8 @@
                    start ("climb" | "top"), start_offset_cm, setup, setup_at_s, ask_sim_s, stick, max_fps,
                    locked_frame_s (urlab.LockedFrameSeconds for the session; 0 off; above 0, plans are waited for
                    where they are asked, Ramms.Curb.PlanInStep), post_s, timeout_sim_s,
-                   timeout_wall_s, trace_path
+                   timeout_wall_s, trace_path, rider (what the rider does on the way, curb_bench/rider.py's ride; none:
+                   the stick held forward)
     begin_course <json>  a level-assist course run instead of a crossing (course.py's plan; see "The course
                    session" below): open the course's map, place the start, choose the robot, begin PIE and arm the
                    session; json: robot_id, adapter, wheels, rider_body, imu, setup, plan, max_fps, locked_frame_s,
@@ -24,6 +25,8 @@ frame-locked stepping on (urlab.LockedFrameSeconds) the physics and the world's 
     STEADY_MAX_WAIT_S later, then anyway, flagged unsteady);
   - after an accepted ask: the rider's stick held (`stick`) on every frame the crossing is under way (its planning
     included), let go on the first frame it has ended (the drive mode it hands back to never sees it);
+  - with `rider` (run_curb.py --rider) the stick does what that says instead, and every sample has it and what the
+    controller said of it: let go for a while, pulled back, forward again, or to the side once it steers the robot;
   - with `assist` (run_curb.py --start assist) the ask is curb.assist set On instead, and the stick is held from then
     on, in the robot's drive mode, until a crossing the assist started has ended -- or, none begun, assist_wait_s
     after the ask (ended NOT_STARTED, with the status of the last look);
@@ -38,6 +41,7 @@ import math
 import os
 import sys
 import time
+import types
 
 import unreal
 
@@ -228,7 +232,7 @@ def finish(s, why):
     rec = {k: s.get(k) for k in ("cfg", "start_placed", "robot_active", "robot_source", "setup_done", "setup_t", "ask", "begun",
                                  "refused", "end", "end_why", "imu_dropped", "imu_error", "imu_rate_hz", "frames", "error",
                                  "max_fps_set", "first_t", "clock", "locked_frame_s_set", "locked_frame_s_end",
-                                 "plan_in_step_set")}
+                                 "plan_in_step_set", "ridden")}
     rec["samples"] = s["samples"]
     rec["imu"] = s["imu"]
     path = s["cfg"]["trace_path"]
@@ -318,6 +322,7 @@ def step(s):
     tracing = t >= ask_t - TRACE_LEAD_S
     chassis = a.chassis()
     generic, raw = a.phase()
+    sample = None
     if tracing:
         if s.get("imu_next") is None:
             s["imu_next"] = imu_read(s, -1)
@@ -382,15 +387,53 @@ def step(s):
             a.release_stick()
             s["end"] = {"t": round(t, 5), "phase": generic, "raw": raw, "status": a.status(), "stats": a.stats(),
                         "step_found": a.step_found(), "lifts": a.lifts()}
+            if cfg.get("rider") and hasattr(getattr(a, "curb", None), "did_back_out"):
+                s["ridden"] = dict(s.get("ridden") or {}, returned=bool(a.curb.did_back_out()))
             s["post_until"] = t + cfg["post_s"]
             s["stage"] = "post"
         elif generic != "IDLE":
-            a.hold_stick(cfg.get("stick", 1.0))
+            ride(s, t, sample)
         return
 
     if t >= s["post_until"]:
         s["end"]["stats_post"] = a.stats()
         finish(s, "ended")
+
+
+def ride(s, t, sample):
+    """The rider's stick, this frame: held forward (`stick`), or what cfg's `rider` has him do (curb_bench/rider.py), as the
+    robot stands: whether it is on its way back out, and whether the stick steers it now. Kept in the sample."""
+    a, cfg = s["adapter"], s["cfg"]
+    plan = cfg.get("rider")
+    if not plan:
+        a.hold_stick(cfg.get("stick", 1.0))
+        return
+    rider = s["rider"]
+    says = lambda name: bool(getattr(a.curb, name)()) if hasattr(getattr(a, "curb", None), name) else False
+    state = {"status": a.status(), "backing_out": says("is_backing_out"), "can_steer": says("can_steer")}
+    kept = s.setdefault("ridden", {})
+    at = t - (s.get("begun") or s["ask"]["t"])
+    forward = rider.ahead(plan, at, state, kept)
+    if state["can_steer"]:
+        kept.setdefault("can_steer", round(at, 4))
+    side = max(-1.0, min(1.0, float(plan.get("steer") or 0.0))) if "can_steer" in kept and forward == 1.0 else 0.0
+    a.hold_stick(rider.stick(forward, side) * cfg.get("stick", 1.0))
+    if side:
+        a.set_control("drive.turn", side)
+    if forward == 0.0 and rider.pauses(plan, at) and state["status"].startswith("Paused"):
+        kept["paused_from"] = kept.get("paused_from", round(at, 4))
+        kept["paused_to"] = round(at, 4)
+    if sample is not None:
+        sample["rider"] = [round(rider.stick(forward, side), 3), round(side, 3), int(state["backing_out"]), int(state["can_steer"])]
+
+
+def rider_module():
+    """Scripts/curb_bench/rider.py beside this file, as it is now: the editor outlives edits to it, and other checkouts."""
+    p = os.path.normpath(os.path.join(here(), "..", "curb_bench", "rider.py"))
+    mod = types.ModuleType("curb_rider")
+    with open(p, encoding="utf-8") as f:
+        exec(compile(f.read(), p, "exec"), mod.__dict__)
+    return mod
 
 
 def rnd_pose(c):
@@ -445,7 +488,7 @@ def op_begin(cfg):
     unreal._curb_runner_session = {"cfg": cfg, "stage": "wait_pie", "samples": [], "imu": [], "steady": Steady(),
                                    "started_wall": time.time(), "start_placed": placed, "finished": False,
                                    "max_fps_set": cvar_float("t.MaxFPS"), "locked_frame_s_set": cvar_float(LOCK_CVAR),
-                                   "plan_in_step_set": cvar_float(PLAN_CVAR)}
+                                   "plan_in_step_set": cvar_float(PLAN_CVAR), "rider": rider_module() if cfg.get("rider") else None}
     les.editor_request_begin_play()
     unreal._curb_runner_handle = unreal.register_slate_post_tick_callback(tick)
     return {"map": path, "start": placed}
