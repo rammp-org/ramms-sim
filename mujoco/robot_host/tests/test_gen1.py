@@ -25,7 +25,7 @@ MODEL = os.path.join(GEN1, "rammp_gen1_powered_front.xml")
 DT, STEP = 1.0 / 60.0, 0.002
 
 
-def record():
+def record(style="Blended"):
     """The robot's record, from what is in this repository: the curb crossing's config and the model's motors."""
     with open(os.path.join(GEN1, "curb_config_powered_front.json"), encoding="utf-8") as f:
         config = json.load(f)["config"]
@@ -47,7 +47,7 @@ def record():
              "pid_kp": 15.0, "pid_ki": 60.0, "pid_kd": 0.0, "pid_integral_max": 1.0, "brake_deceleration": 212.0}
     parts = (("RobotBase", "RammsRobotBaseComponent", {"motor_table": {"table": "/Test/Motors"}, "backend": {"enum": "RammsPhysicsBackend", "name": "MUJOCO"}}),
              ("DifferentialDrive", "RammsDifferentialDriveController", drive),
-             ("CurbController", "RammsRammpGen1CurbController", {"config": config, "return_mode_id": "differential", "style": {"enum": "RammsRammpGen1CurbStyle", "name": "Blended"}}),
+             ("CurbController", "RammsRammpGen1CurbController", {"config": config, "return_mode_id": "differential", "style": {"enum": "RammsRammpGen1CurbStyle", "name": style}}),
              ("DriveModeSelector", "RammsDriveModeSelector", {"initial_mode_id": "differential"}),
              ("ControlSurface", "RammsRobotControlSurfaceComponent", {}))
     return json.dumps({"pawns": [{"name": "G1", "components": [{"name": n, "class": c, "tick_interval": 0.0, "props": p} for n, c, p in parts]}],
@@ -103,7 +103,7 @@ class Gen1(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.library = robot.build()
-        cls.record = record()
+        cls.record, cls.stepped = record(), record("Stepped")
 
     def tearDown(self):
         self.gone()
@@ -113,10 +113,10 @@ class Gen1(unittest.TestCase):
             self.r.free()    # one at a time in a process
         self.r = None
 
-    def stand(self, *of, **has):
+    def stand(self, *of, stepped=False, **has):
         self.gone()
         self.m, self.d = curb(*of, **has)
-        self.r = robot.Robot(self.library, self.m, self.d, self.record)
+        self.r = robot.Robot(self.library, self.m, self.d, self.stepped if stepped else self.record)
         self.r.begin()
         self.steps, self.push = 0.0, 0.0
         self.run_for(2.0)
@@ -187,6 +187,23 @@ class Gen1(unittest.TestCase):
         self.assertLess(abs(self.d.body("G1_chassis").xpos[0] - before), 0.05)
         self.push = 1.0
         self.run_for(40.0, until=lambda s: s["mode"] == "differential")
+        self.assertIn("crossed", self.r.state()["status"])
+
+    def test_let_go_while_its_translators_go_back_on_a_grade(self):
+        # The stepped style: its front hubs hold the chassis while the drive wheels roll under it. After a pause they were let
+        # go for good, and it rolled off down the grade.
+        self.stand(5.0, uphill_deg=4.0, stepped=True)
+        self.push = 1.0
+        self.assertTrue(self.r.negotiate()[0])
+        self.assertTrue(self.run_for(60.0, until=lambda s: s["phase"] == "Recentre"))
+        before = self.d.body("G1_chassis").xpos[0]
+        self.run_for(0.4)
+        self.push = 0.0
+        self.run_for(0.5)
+        self.push = 1.0
+        self.run_for(20.0, until=lambda s: s["phase"] != "Recentre" and not s["status"].startswith("Paused"))
+        self.assertLess(abs(self.d.body("G1_chassis").xpos[0] - before), 0.10)
+        self.run_for(30.0, until=lambda s: s["mode"] == "differential")
         self.assertIn("crossed", self.r.state()["status"])
 
     def test_held_when_another_mode_takes_it_with_its_drive_wheels_up(self):
