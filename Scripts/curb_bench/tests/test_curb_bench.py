@@ -667,6 +667,19 @@ class Worlds(unittest.TestCase):
         self.assertEqual((row["verdict"], row["why"]), ("refused", "it stopped short: too steep"))
         row, _ = self.cross({"step": 15.0, "ride": 300.0}, phases=("Idle", "Idle"), said="nothing ahead")
         self.assertEqual((row["verdict"], row["why"]), ("failed", "it drove 2 of its wheels over the edge: nothing ahead"))
+        # Ridden into it, or over, it has not refused it.
+        short = {"wheels": [[-0.2, 0.0, 0.3], [-0.9, 0.0, 0.3]]}
+        for measured, why in (({"face": 9000.0}, "a wheel ran into the curb's face with 9000 N"), ({"tilt": 160.0}, "it tipped 160 deg")):
+            row, _ = self.cross({"step": 15.0, "ride": 300.0}, dict(short, **measured), phases=("Idle", "Idle"), said="too high")
+            self.assertEqual((row["verdict"], row["why"]), ("failed", why + ": too high"))
+
+    def test_one_that_stands_nose_up_by_itself(self):
+        """The first robot stands 1.4 deg nose up before it begins and 1.6 after: it is where it was, not off the surface it is on."""
+        def lean(by):
+            half = math.radians(by) / 2
+            return lambda d: d.qpos.__setitem__(slice(3, 7), (math.cos(half), 0.0, -math.sin(half), 0.0))
+        self.assertEqual(self.cross({"step": 15.0}, during=lean(1.6), at=0)[0]["verdict"], "crossed")
+        self.assertEqual(self.cross({"step": 15.0}, during=lean(1.6), at=30)[0]["verdict"], "failed")
 
     def test_one_that_never_ends(self):
         with unittest.mock.patch.object(self.planner, "TIMEOUT_S", 1.0):
@@ -784,11 +797,12 @@ class Worlds(unittest.TestCase):
         self.assertEqual((row["verdict"], row["returned"], row["why"]), ("failed", False, "stalled"))
         row, _ = self.cross(up, near, phases=("Cross", "Aborted"), said="the heading turned", back=(60, 0))
         self.assertEqual((row["verdict"], row["returned"]), ("failed", False))
-        # As level as the surface it is back on: near, that rises, not far.
-        def nose_down(d):
-            d.qpos[3:7] = math.cos(math.radians(1.5)), 0.0, math.sin(math.radians(1.5)), 0.0
-        self.assertEqual(self.cross(dict(up, near_rise=3.0), near, during=nose_down, back=(60, 999))[0]["verdict"], "failed")
-        self.assertEqual(self.cross(dict(up, near_rise=-3.0), near, during=nose_down, back=(60, 999))[0]["verdict"], "crossed")
+        # As it stood on the surface it is back on, or with that.
+        def nose_down(by):
+            half = math.radians(by) / 2
+            return lambda d: d.qpos.__setitem__(slice(3, 7), (math.cos(half), 0.0, math.sin(half), 0.0))
+        self.assertEqual(self.cross(dict(up, near_rise=3.0), near, during=nose_down(6.0), at=60, back=(60, 999))[0]["verdict"], "failed")
+        self.assertEqual(self.cross(dict(up, near_rise=-3.0), near, during=nose_down(3.0), at=60, back=(60, 999))[0]["verdict"], "crossed")
         # Handed back with the stick still pulled back, and driven on by it.
         def drive_on(d):
             d.qpos[0] -= 0.5

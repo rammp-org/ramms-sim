@@ -61,10 +61,14 @@ def fields(text):
     return out
 
 
+SAME = object()
+
+
 def own(value, default):
-    """What of a property (plain) is the robot's own, not what its C++ class has by itself; None: nothing of it."""
+    """What of a property (plain) is the robot's own, not what its C++ class has by itself; SAME: nothing of it. (None is the robot's
+    own where the class refers to something and the robot to nothing.)"""
     if value == default:
-        return None
+        return SAME
     if isinstance(value, dict) and isinstance(default, dict) and "text" in value and value.get("struct") == default.get("struct"):
         theirs = dict(fields(default["text"]))
         return dict(value, text="(%s)" % ",".join("%s=%s" % f for f in fields(value["text"]) if theirs.get(f[0]) != f[1]))
@@ -89,7 +93,7 @@ def record(pawn, tables):
                 mine = own(props[name], plain(usual.get_editor_property(name)))
             except Exception:                     # nothing to compare it with
                 mine = props[name]
-            if mine is not None:
+            if mine is not SAME:
                 differs[name] = mine
             if isinstance(v, unreal.DataTable) and v.get_path_name() not in tables:
                 tables[v.get_path_name()] = rows(v)

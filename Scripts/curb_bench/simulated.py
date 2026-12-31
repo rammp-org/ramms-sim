@@ -255,6 +255,7 @@ def cross(r, m, d, s, settings, up, beyond, lines, watch, settle, fps):
         r.set("Ramms.Curb.PlanInStep", 0)
         r.think(s["think"])
     paused, held, left, body_id = 0, None, None, m.jnt_bodyid[_robot["free"]]
+    stood_as, before = None, {}                   # how it stood when it was asked, which need not be level; and what it ran into on a ride there
     warned = mujoco.mjtWarning
     bad = {warned.mjWARN_BADQPOS: "came apart", warned.mjWARN_BADQVEL: "came apart", warned.mjWARN_BADQACC: "came apart",
            warned.mjWARN_BADCTRL: "had a motor sent what is no number", warned.mjWARN_CONTACTFULL: "had no room for all its contacts",
@@ -267,16 +268,23 @@ def cross(r, m, d, s, settings, up, beyond, lines, watch, settle, fps):
             # Ridden up to it: what the stick is for is the robot's to say, and it begins by itself.
             if now >= settle and held is None:
                 r.meter()
+                stood_as = d.xmat[body_id].reshape(3, 3).copy()
                 r.control("curb.assist", 1.0)
                 held = push
                 r.control("drive.forward", held)
             speed = np.linalg.norm(d.qvel[m.jnt_dofadr[_robot["free"]]:][:2])
             stood = stood + 1.0 / fps if held is not None and speed < 0.01 else 0.0
             if held is not None and state["phase"] not in _robot["host"].OVER:
-                asked = now
+                asked, before = now, r.measured()
+                r.meter()                         # the crossing's own from here: how the drive mode sets off and steers is not
             elif now - settle > RIDE_S or stood > STOOD_S:
-                past = sum(np.dot(w[:2], edge(s)[0]) > 0.0 for w in r.measured()["wheels"])
-                return dict(row, verdict="failed" if past else "refused", why=("it drove %d of its wheels over the edge: " % past if past else "it stopped short: ") + state["status"])
+                felt = r.measured()
+                past = sum(np.dot(w[:2], edge(s)[0]) > 0.0 for w in felt["wheels"])
+                hurt = [say % felt[k] for k, say, most in (("face", "a wheel ran into the curb's face with %.0f N", ROUGH["face"]), ("strike", "it struck the ground with %.0f N", STRUCK_N),
+                                                           ("tilt", "it tipped %.0f deg", slope + TIPPED_DEG)) if felt[k] > most]
+                if past:
+                    hurt.insert(0, "it drove %d of its wheels over the edge" % past)
+                return dict(row, verdict="failed" if hurt else "refused", why="%s: %s" % (", ".join(hurt) or "it stopped short", state["status"]))
         elif asked is None:
             if now >= settle:
                 begun, why = r.negotiate()
@@ -284,6 +292,7 @@ def cross(r, m, d, s, settings, up, beyond, lines, watch, settle, fps):
                     return dict(row, verdict="refused", why=why)
                 asked = now
                 r.meter()
+                stood_as = d.xmat[body_id].reshape(3, 3).copy()
         elif ended is None and state["phase"] in _robot["host"].OVER:
             ended = now, state["phase"], state["status"]
             left = d.xpos[body_id].copy()
@@ -316,6 +325,9 @@ def cross(r, m, d, s, settings, up, beyond, lines, watch, settle, fps):
             if wrong:                             # (MuJoCo starts afresh, or leaves the motors out for a step, and goes on by itself)
                 return dict(row, verdict="failed", why="the simulation %s, %.1f s in" % (wrong, now - (asked or 0.0)))
     felt, told = r.measured(), r.crossing(lines)
+    if before.get("strike", 0.0) > felt["strike"]:
+        felt.update(strike=before["strike"], strike_body=before["strike_body"])
+    felt["face"] = max(felt["face"], before.get("face", 0.0))
     stats = told["stats"]
     row.update({k: felt[k] for k in ("margin", "rocked", "clearance", "tilt", "turn", "peak", "shake", "strike", "face", "air_load", "early", "effort", "at_limit", "seat_effort", "seat_at_limit")},
                seconds=round(over[0] - asked, 2), margin_at=round((felt.get("margin_at") or asked) - asked, 2), turned=round(felt["turned"], 3), status=over[2])
@@ -329,7 +341,7 @@ def cross(r, m, d, s, settings, up, beyond, lines, watch, settle, fps):
     if s.get("pause"):
         row.update(paused=0.0 if "in place" in over[2] else round(paused / fps, 2))
     # (Pulled back before a wheel had begun to cross, the crossing is off, and the robot stays where it stands.)
-    returned = bool(state.get("backed_out") or (s.get("back") and over[1] == "Aborted" and "the rider" in over[2]))
+    returned = bool(state.get("backed_out") or (s.get("back") and over[1] == "Aborted" and ("the rider" in over[2] or "stick held back" in over[2])))
     if s.get("back"):
         row.update(sent_back=round(sent["at"], 2) if "at" in sent else None, returned=returned)
         if "no way" in sent:
@@ -343,7 +355,8 @@ def cross(r, m, d, s, settings, up, beyond, lines, watch, settle, fps):
     behind = [w for w in felt["wheels"] if (np.dot(w[:3], out) <= 0.0) != returned]
     body = d.xmat[body_id].reshape(3, 3)
     drove = float(np.linalg.norm((d.xpos[body_id] - left)[:2])) if held and left is not None else 0.0
-    off = math.degrees(math.acos(min(1.0, abs(float(body[:, 2] @ (up if returned else beyond))))))
+    # (How the ground's normal lies in the robot, against how it did before: the first robot stands some 1.5 deg nose up.)
+    off = math.degrees(math.acos(max(-1.0, min(1.0, float((body.T @ (up if returned else beyond)) @ (stood_as.T @ up))))))
     if over[1] != "Done" and not returned:
         why = over[2]
     elif felt["tilt"] > slope + TIPPED_DEG:

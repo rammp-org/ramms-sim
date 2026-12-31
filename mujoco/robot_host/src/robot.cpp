@@ -229,11 +229,11 @@ namespace
 		return nullptr;
 	}
 
-	/** Whether geom G is clear of box B (each grown by the larger of their margins): apart along one of the box's own axes. */
+	/** Whether geom G is clear of box B, by more than both their margins: apart along one of the box's own axes. */
 	bool ClearOfBox(const mjModel* M, const mjData* D, int G, int B)
 	{
 		const mjtNum *R = D->geom_xmat + 9 * G, *Q = D->geom_xmat + 9 * B, *Aabb = M->geom_aabb + 6 * G, *Size = M->geom_size + 3 * B;
-		const mjtNum  Gap = std::max(M->geom_margin[G], M->geom_margin[B]) + 1e-9;
+		const mjtNum  Gap = M->geom_margin[G] + M->geom_margin[B] + 1e-9;
 		mjtNum		  C[3];
 		for (int i = 0; i < 3; ++i)
 		{

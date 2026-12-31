@@ -249,7 +249,7 @@ class Export(unittest.TestCase):
                 self.export_text = lambda: text
 
         class Component:
-            gain, speed, tuning, same = 1.0, 2.0, None, None
+            gain, speed, tuning, same, cleared, empty = 1.0, 2.0, None, None, None, None
 
             def __init__(self, **values):
                 self.values = values
@@ -261,16 +261,16 @@ class Export(unittest.TestCase):
             def get_editor_property(self, name):
                 return self.values[name]
         unreal.SceneComponent, unreal.ActorComponent = type("SceneComponent", (), {}), Component
-        unreal.get_default_object = lambda kind: Component(gain=1.0, speed=2.0, tuning=Struct('(A=1.0,B=(X=1,Y=2),C="a,(b",D=(3,4))'), same=Struct("(A=1)"))
+        unreal.get_default_object = lambda kind: Component(gain=1.0, speed=2.0, tuning=Struct('(A=1.0,B=(X=1,Y=2),C="a,(b",D=(3,4))'), same=Struct("(A=1)"), cleared="a", empty=None)
         pawn = types.SimpleNamespace(get_name=lambda: "R", get_class=lambda: types.SimpleNamespace(get_path_name=lambda: "/R"), get_components_by_class=lambda kind: [
-            Component(gain=1.0, speed=3.0, tuning=Struct('(A=1.0,B=(X=1,Y=5),C="a,(b",D=(3,4))'), same=Struct("(A=1)"))])
+            Component(gain=1.0, speed=3.0, tuning=Struct('(A=1.0,B=(X=1,Y=5),C="a,(b",D=(3,4))'), same=Struct("(A=1)"), cleared=None, empty=None)])
         with unittest.mock.patch.dict(sys.modules, unreal=unreal):
             of = {}
             exec(code, of)
             made, = of["record"](pawn, {})["components"]
             self.assertEqual(of["fields"]('(A=1.0,B=(X=1,Y=2),C="a,(b",D=(3,4))'), [("A", "1.0"), ("B", "(X=1,Y=2)"), ("C", '"a,(b"'), ("D", "(3,4)")])
-        self.assertEqual(made["own"], {"speed": 3.0, "tuning": {"struct": "Struct", "text": "(B=(X=1,Y=5))"}})
-        self.assertEqual(set(made["props"]), {"gain", "speed", "tuning", "same"})
+        self.assertEqual(made["own"], {"speed": 3.0, "tuning": {"struct": "Struct", "text": "(B=(X=1,Y=5))"}, "cleared": None})
+        self.assertEqual(set(made["props"]), {"gain", "speed", "tuning", "same", "cleared", "empty"})
 
     def test_the_editors_own_code_is_python(self):
         for code in (export_robot.STATE, export_robot.PLAY % ("/Game/A", "/Game/A", "b"), export_robot.STOP % "", export_robot.BACK % "/Game/A", export_robot.QUIT):
