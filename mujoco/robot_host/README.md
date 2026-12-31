@@ -1,6 +1,6 @@
 # A robot's own controllers, without Unreal
 
-Runs a RAMMS robot's components (its base, drive modes, linkages, seat, curb controller and level assist) against its MuJoCo model from Python. They are the plugins' C++ files, unchanged. There is no editor and no renderer, one crossing runs per processor core, and the same run gives the same result every time.
+Runs a RAMMS robot's components (its base, drive modes, linkages, seat, curb controllers and level assist) against its MuJoCo model from Python. They are the plugins' C++ files, unchanged. There is no editor and no renderer, one crossing runs per processor core, and the same run gives the same result every time.
 
 [`Scripts/curb_bench`](../../Scripts/curb_bench/README.md) tries thousands of curb crossings with it (`--planner simulated`).
 
@@ -81,4 +81,4 @@ A frame goes as in Unreal with `urlab.LockedFrameSeconds`: the state is publishe
 python -m unittest discover -s mujoco/robot_host/tests
 ```
 
-A two-wheeled cart, its motor table and three components: it drives at the speed asked, takes a setting, refuses what is none, says what it does not know, and does the same twice. A trolley whose margin, tilt, turn and jolts are known beforehand, for what is measured. And `export_robot.py` with an editor that is made up: what it leaves behind, whatever goes wrong.
+A two-wheeled cart, its motor table and three components: it drives at the speed asked, takes a setting, refuses what is none, says what it does not know, and does the same twice. A trolley whose margin, tilt, turn and jolts are known beforehand, for what is measured. And `export_robot.py` with an editor that is made up: what it leaves behind, whatever goes wrong. And RAMMP Gen1 (`mujoco/rammp_gen1`) up and down curbs with light and heavy riders, by its own controller (`test_gen1.py`).

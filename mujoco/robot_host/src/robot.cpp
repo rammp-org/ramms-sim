@@ -17,6 +17,7 @@
 #include "RammsLevelAssistComponent.h"
 #include "RammsLowLevelDriveMode.h"
 #include "RammsMujocoActuationBackend.h"
+#include "RammsRammpGen1CurbController.h"
 #include "RammsRobotBaseComponent.h"
 #include "RammsRobotControlSurfaceComponent.h"
 #include "RammsSeatMechanismController.h"
@@ -220,6 +221,8 @@ namespace
 			return new URammsDriveModeSelector();
 		if (Class == "RammsCurbNegotiationController")
 			return new URammsCurbNegotiationController();
+		if (Class == "RammsRammpGen1CurbController")
+			return new URammsRammpGen1CurbController();
 		if (Class == "RammsLevelAssistComponent")
 			return new URammsLevelAssistComponent();
 		return nullptr;
@@ -459,6 +462,7 @@ namespace
 		URammsRobotBaseComponent*			Base = nullptr;
 		URammsRobotControlSurfaceComponent* Surface = nullptr;
 		URammsCurbNegotiationController*	Curb = nullptr;
+		URammsRammpGen1CurbController*  	Gen1 = nullptr;
 		URammsDriveModeSelector*			Modes = nullptr;
 		std::string							Reply;
 		/** How what the traces see of the ground is off from what is there (robot_seen). */
@@ -644,6 +648,11 @@ try
 	R->Engine.Robots.push_back(&R->Pawn);
 	AAMjManager::Engine() = &R->Engine;
 	R->Pawn.Bind(Model, Pre, RootBody);
+	// (Its bodies are components of it too: RAMMP Gen1's curb controller finds its wheels by their names.)
+	for (UMjBody* Body : R->Pawn.Bodies)
+	{
+		R->Pawn.Owned.push_back(Body);
+	}
 	R->Pawn.Staged.assign(Data->ctrl, Data->ctrl + Model->nu); // what none of these commands (an arm's joint) stays as it is
 	R->Pawn.ObjectName = FName("robot");
 	for (int32 g = 0; g < Model->ngeom; ++g)
@@ -679,6 +688,10 @@ try
 		const FShimValue* Class = C.Field("class");
 		const FShimValue* Name = C.Field("name");
 		UActorComponent*  Component = Class ? Make(Class->Word) : nullptr;
+		if (!Component && Class && Class->Word.find("Curb") != std::string::npos)
+		{
+			R->Notes += "there is no " + Class->Word + " here: the robot has none of what it does\n";
+		}
 		if (!Component || !Name)
 		{
 			continue;
@@ -707,6 +720,7 @@ try
 	R->Base = R->Pawn.FindComponentByClass<URammsRobotBaseComponent>();
 	R->Surface = R->Pawn.FindComponentByClass<URammsRobotControlSurfaceComponent>();
 	R->Curb = R->Pawn.FindComponentByClass<URammsCurbNegotiationController>();
+	R->Gen1 = R->Pawn.FindComponentByClass<URammsRammpGen1CurbController>();
 	R->Modes = R->Pawn.FindComponentByClass<URammsDriveModeSelector>();
 	return R;
 }
@@ -901,7 +915,7 @@ try
 {
 	FRobot&	   R = *static_cast<FRobot*>(H);
 	FString	   Why;
-	const bool bOk = R.Curb && R.Curb->NegotiateStepAhead(Why);
+	const bool bOk = R.Curb ? R.Curb->NegotiateStepAhead(Why) : R.Gen1 && R.Gen1->StartCrossing(Why);
 	std::snprintf(Reply, Size, "%s", *Why);
 	return bOk ? 1 : 0;
 }
@@ -1041,6 +1055,18 @@ try
 		const FVector2D V = R.Curb->GetDriveSpeed();
 		O += ",\"speed\":[" + Num(V.X) + "," + Num(V.Y) + "]";
 	}
+	else if (R.Gen1)
+	{
+		const char* Phase = "";
+		for (const FShimEnumName& N : TShimEnumNames<ERammsRammpGen1CurbPhase>::Names)
+		{
+			Phase = N.Value == static_cast<int64>(R.Gen1->GetPhase()) ? N.Name : Phase;
+		}
+		ERammsControlTextSeverity Severity = ERammsControlTextSeverity::Info;
+		O += std::string(",\"phase\":\"") + Phase + "\"";
+		O += ",\"status\":\"" + Escape(*R.Gen1->GetStatusLine(Severity)) + "\"";
+		O += ",\"margin\":" + Num(R.Gen1->GetStats().MinStabilityMarginCm);
+	}
 	if (bMotors && R.Base)
 	{
 		std::string Q = "", W = "", C = "", S = "", N = "", P = "";
@@ -1096,6 +1122,13 @@ try
 			O += "]";
 		}
 	}
+	else if (R.Gen1)
+	{
+		FNumbers				 Each;
+		FRammsRammpGen1CurbStats Stats = R.Gen1->GetStats();
+		Stats.VisitProperties(Each);
+		O += "\"stats\":{" + (Each.Out.empty() ? "" : Each.Out.substr(1)) + "}";
+	}
 	O += "}";
 	return O.c_str();
 }
@@ -1106,6 +1139,7 @@ ROBOT_API void robot_free(void* H)
 try
 {
 	FRobot* R = static_cast<FRobot*>(H);
+	std::erase_if(R->Pawn.Owned, [](UActorComponent* C) { return dynamic_cast<UMjNodeComponent*>(C) != nullptr; }); // (ById's, below)
 	for (UActorComponent* C : R->Pawn.Owned)
 	{
 		C->EndPlay(EEndPlayReason::Quit);
