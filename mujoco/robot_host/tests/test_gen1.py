@@ -14,6 +14,7 @@ import sys
 import unittest
 
 import mujoco
+import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
@@ -53,17 +54,33 @@ def record():
                        "tables": {"/Test/Motors": motors}})
 
 
-def curb(step_cm, rider_kg=None, approach_deg=0.0):
-    """The robot before a curb (cm, up positive), its front omni wheels some 70 cm from it; its rider of a weight."""
+def times(a, b):
+    out = np.zeros(4)
+    mujoco.mju_mulQuat(out, np.array(a, float), np.array(b, float))
+    return out
+
+
+def curb(step_cm, rider_kg=None, approach_deg=0.0, uphill_deg=0.0, across_deg=0.0):
+    """The robot before a curb (cm, up positive), its front omni wheels some 70 cm from it; its rider of a weight; all of it on
+    a road that goes uphill the way the robot does, and falls across it."""
     spec, body = mujoco.MjSpec(), mujoco.MjSpec.from_file(MODEL)
     spec.option.timestep = STEP
     spec.option.integrator = mujoco.mjtIntegrator.mjINT_IMPLICITFAST
     spec.option.cone, spec.option.impratio = mujoco.mjtCone.mjCONE_ELLIPTIC, 100
-    spec.worldbody.add_geom(name="road", type=mujoco.mjtGeom.mjGEOM_PLANE, size=[20, 20, 0.1])
+    up, side = math.radians(uphill_deg) / 2, math.radians(across_deg) / 2
+    lie = times([math.cos(up), 0, -math.sin(up), 0], [math.cos(side), math.sin(side), 0, 0])
+
+    def on_road(at):
+        out = np.zeros(3)
+        mujoco.mju_rotVecQuat(out, np.array(at, float), lie)
+        return out
+
+    spec.worldbody.add_geom(name="road", type=mujoco.mjtGeom.mjGEOM_PLANE, size=[20, 20, 0.1], quat=lie)
     a, long, face, high = math.radians(approach_deg), 8.0, 1.5, 0.01 * abs(step_cm)
     at = face + long * math.cos(a) if step_cm > 0 else face - long * math.cos(a)
     side = math.copysign(long * math.sin(a), step_cm)
-    spec.worldbody.add_geom(name="curb", type=mujoco.mjtGeom.mjGEOM_BOX, pos=[at, side, 0.5 * high], quat=[math.cos(a / 2), 0, 0, math.sin(a / 2)], size=[long, 8, 0.5 * high])
+    spec.worldbody.add_geom(name="curb", type=mujoco.mjtGeom.mjGEOM_BOX, pos=on_road([at, side, 0.5 * high]),
+                            quat=times(lie, [math.cos(a / 2), 0, 0, math.sin(a / 2)]), size=[long, 8, 0.5 * high])
     spec.attach(body, prefix="G1_", frame=spec.worldbody.add_frame())
     model = spec.compile()
     data = mujoco.MjData(model)
@@ -77,6 +94,7 @@ def curb(step_cm, rider_kg=None, approach_deg=0.0):
         mujoco.mj_setConst(model, mujoco.MjData(model))
     if step_cm < 0:
         data.qpos[2] += high
+    data.qpos[:3], data.qpos[3:7] = on_road(data.qpos[:3]), times(lie, data.qpos[3:7])
     mujoco.mj_forward(model, data)
     return model, data
 
@@ -143,6 +161,33 @@ class Gen1(unittest.TestCase):
         begun, why = self.r.negotiate()
         self.assertFalse(begun)
         self.assertIn("off square", why)
+
+    def test_refuses_ground_that_falls_across_its_path(self):
+        # With its drive wheels up it stands on omni wheels: at 4 degrees it slid 3 m sideways.
+        for across in (3.0, -3.0):
+            with self.subTest(across=across):
+                self.stand(12.0, across_deg=across)
+                begun, why = self.r.negotiate()
+                self.assertFalse(begun)
+                self.assertIn("across the robot's path", why)
+
+    def test_climbs_a_curb_on_a_grade_and_stays_where_the_stick_is_let_go(self):
+        # The lifts that carry it sag further there: the drive wheels stopped short of clear of the curb, and the crossing
+        # faulted. And let go with little load on the drive wheels, it rolled off down the grade.
+        self.stand(15.0, uphill_deg=4.0)
+        self.push = 1.0
+        begun, why = self.r.negotiate()
+        self.assertTrue(begun, why)
+        self.assertTrue(self.run_for(40.0, until=lambda s: s["phase"] == "Recentre"))
+        self.run_for(1.0)
+        self.push = 0.0
+        self.run_for(1.0)
+        before = self.d.body("G1_chassis").xpos[0]
+        self.run_for(4.0)
+        self.assertLess(abs(self.d.body("G1_chassis").xpos[0] - before), 0.05)
+        self.push = 1.0
+        self.run_for(40.0, until=lambda s: s["mode"] == "differential")
+        self.assertIn("crossed", self.r.state()["status"])
 
     def test_held_when_another_mode_takes_it_with_its_drive_wheels_up(self):
         self.stand(15.0)
