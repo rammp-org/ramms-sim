@@ -379,7 +379,7 @@ def cross(r, m, d, s, settings, up, beyond, lines, watch, settle, fps):
     if rough and not why:
         row["rough"] = ", ".join(rough)
     if lines:
-        row.update(log=told["log"], plan=told["plan"], felt=felt)
+        row.update(log=told["log"], plan=told.get("plan", []), felt=felt)
     return row
 
 

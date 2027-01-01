@@ -1214,6 +1214,17 @@ try
 		FRammsRammpGen1CurbStats Stats = R.Gen1->GetStats();
 		Stats.VisitProperties(Each);
 		O += "\"stats\":{" + (Each.Out.empty() ? "" : Each.Out.substr(1)) + "}";
+		if (bLines)
+		{
+			O += ",\"log\":[";
+			bool bFirst = true;
+			for (const FString& L : R.Gen1->GetPhaseLog())
+			{
+				O += std::string(bFirst ? "" : ",") + "\"" + Escape(*L) + "\"";
+				bFirst = false;
+			}
+			O += "]"; // (it follows a sequence of its own, not a plan)
+		}
 	}
 	O += "}";
 	return O.c_str();
