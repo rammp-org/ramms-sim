@@ -279,12 +279,14 @@ def cross(r, m, d, s, settings, up, beyond, lines, watch, settle, fps):
                 r.meter()                         # the crossing's own from here: how the drive mode sets off and steers is not
             elif now - settle > RIDE_S or stood > STOOD_S:
                 felt = r.measured()
-                past = sum(np.dot(w[:2], edge(s)[0]) > 0.0 for w in felt["wheels"])
+                wheels = [float(np.dot(w[:2], edge(s)[0])) for w in felt["wheels"]]
+                past = sum(at > 0.0 for at in wheels)
                 hurt = [say % felt[k] for k, say, most in (("face", "a wheel ran into the curb's face with %.0f N", ROUGH["face"]), ("strike", "it struck the ground with %.0f N", STRUCK_N),
                                                            ("tilt", "it tipped %.0f deg", slope + TIPPED_DEG)) if felt[k] > most]
                 if past:
                     hurt.insert(0, "it drove %d of its wheels over the edge" % past)
-                return dict(row, verdict="failed" if hurt else "refused", why="%s: %s" % (", ".join(hurt) or "it stopped short", state["status"]))
+                return dict(row, verdict="failed" if hurt else "refused", why="%s: %s" % (", ".join(hurt) or "it stopped short", state["line"]),
+                            short=round(-100.0 * max(wheels), 1))         # its foremost wheel's center, of the edge
         elif asked is None:
             if now >= settle:
                 begun, why = r.negotiate()

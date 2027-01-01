@@ -56,7 +56,7 @@ It starts at the first station unless:
 
 The robot is driven as everywhere else ([Controls and input](controls.md)). For a curb, turn **curb assist** on
 (Enter, pad A) and hold the stick forward: the robot starts the crossing as it reaches the curb, and pauses whenever
-the stick is let go. At the level-assist lane, turn **level assist** on (the HUD's Drive tab).
+the stick is let go. A curb that it does not cross it [stops short of](controls.md#curb-assist). At the level-assist lane, turn **level assist** on (the HUD's Drive tab).
 
 The showcase adds its own controls to the robot, in the HUD's **Showcase** tab:
 

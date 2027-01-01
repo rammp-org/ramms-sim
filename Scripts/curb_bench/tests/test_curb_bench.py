@@ -610,7 +610,8 @@ class Worlds(unittest.TestCase):
 
             def state(self):
                 over = 200 if back or s.get("pause") else 40
-                state = {"phase": phases[0] if self.ticks < over else phases[1], "status": said(self.ticks) if callable(said) else said, "can_steer": 30 <= self.ticks < 40}
+                words = said(self.ticks) if callable(said) else said
+                state = {"phase": phases[0] if self.ticks < over else phases[1], "status": words, "line": "Said: " + words, "can_steer": 30 <= self.ticks < 40}
                 return dict(state, backing_out=back[0] <= self.ticks < min(back[1], over), backed_out=back[1] > over and self.ticks >= over) if back else state
 
             def crossing(self, lines):
@@ -666,14 +667,14 @@ class Worlds(unittest.TestCase):
         self.assertEqual({v for v in sticks["drive.forward"].values() if v is not None}, {0.6})
         self.assertEqual(set(sticks["curb.assist"].values()), {1.0})
         row, _ = self.cross({"step": 15.0, "ride": 300.0}, {"wheels": [[-0.2, 0.0, 0.3], [-0.9, 0.0, 0.3]]}, phases=("Idle", "Idle"), said="too steep")
-        self.assertEqual((row["verdict"], row["why"]), ("refused", "it stopped short: too steep"))
+        self.assertEqual((row["verdict"], row["why"], row["short"]), ("refused", "it stopped short: Said: too steep", 20.0))
         row, _ = self.cross({"step": 15.0, "ride": 300.0}, phases=("Idle", "Idle"), said="nothing ahead")
-        self.assertEqual((row["verdict"], row["why"]), ("failed", "it drove 2 of its wheels over the edge: nothing ahead"))
+        self.assertEqual((row["verdict"], row["why"], row["short"]), ("failed", "it drove 2 of its wheels over the edge: Said: nothing ahead", -90.0))
         # Ridden into it, or over, it has not refused it.
         short = {"wheels": [[-0.2, 0.0, 0.3], [-0.9, 0.0, 0.3]]}
         for measured, why in (({"face": 9000.0}, "a wheel ran into the curb's face with 9000 N"), ({"tilt": 160.0}, "it tipped 160 deg")):
             row, _ = self.cross({"step": 15.0, "ride": 300.0}, dict(short, **measured), phases=("Idle", "Idle"), said="too high")
-            self.assertEqual((row["verdict"], row["why"]), ("failed", why + ": too high"))
+            self.assertEqual((row["verdict"], row["why"]), ("failed", why + ": Said: too high"))
 
     def test_one_that_stands_nose_up_by_itself(self):
         """The first robot stands 1.4 deg nose up before it begins and 1.6 after: it is where it was, not off the surface it is on."""
