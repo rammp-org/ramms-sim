@@ -109,6 +109,25 @@ class CurbRobot(object):
         return False
 
 
+class DrivenRobot(CurbRobot):
+    """One whose hold_stick does nothing unless a crossing has it, as RAMMP Gen2's."""
+
+    def __init__(self, **kw):
+        super(DrivenRobot, self).__init__(**kw)
+        self.drove, self.held = set(), False
+
+    def drive(self, forward, turn):
+        self.drove.add((forward, turn))
+        self.fwd, self.held = forward, True
+
+    def hold_stick(self, v):
+        if self.begun_at is not None:
+            self.fwd, self.held = v, True
+
+    def release_stick(self):
+        self.fwd, self.held = 0.0, False
+
+
 def run_session(tmp, robot, **cfg_kw):
     ed = tcs.Editor()
     ed.start.get_actor_forward_vector = lambda: tcs.Vec(1.0, 0.0, 0.0)
@@ -159,6 +178,17 @@ class AssistStart(unittest.TestCase):
         self.assertEqual(robot.fwd, 0.0, "let go once it ended")
         moving = [s for s in trace["samples"] if s["t"] > trace["ask"]["t"] + DT and s["phase"] == "IDLE"]
         self.assertTrue(moving and moving[-1]["chassis"]["xyz"][0] > moving[0]["chassis"]["xyz"][0], "it drove at the curb")
+
+    def test_it_is_driven_by_the_drive_modes_own_stick_until_then(self):
+        """An adapter's hold_stick may hold it in the curb mode only: what drives the robot there is drive()."""
+        for starts in (True, False):
+            robot = DrivenRobot(starts=starts)
+            trace = run_session(self.tmp, robot, assist=True, assist_wait_s=3.0, stick=0.8)
+            self.assertEqual(trace["end"]["phase"], "DONE" if starts else "NOT_STARTED")
+            self.assertEqual(robot.drove, {(0.8, 0.0)})
+            self.assertEqual((robot.fwd, robot.held), (0.0, False), "let go once it is over")
+            at = [s["chassis"]["xyz"][0] for s in trace["samples"] if s["phase"] == "IDLE"]
+            self.assertGreater(max(at), 30.0, "it drove at the curb")
 
     def test_no_crossing_begun_ends_the_run(self):
         trace = run_session(self.tmp, CurbRobot(starts=False), assist=True, assist_wait_s=3.0)
