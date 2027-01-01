@@ -206,6 +206,32 @@ class Gen1(unittest.TestCase):
         self.run_for(30.0, until=lambda s: s["mode"] == "differential")
         self.assertIn("crossed", self.r.state()["status"])
 
+    def test_ground_a_little_off_from_where_it_was_measured(self):
+        # Its wheels stood on ground 1 cm higher than it was told, by the numbers still 1 cm above it: the lift went on, and the
+        # crossing faulted with its drive wheels up.
+        for step, higher in ((12.0, 1.0), (-12.0, 1.0), (12.0, -1.0), (-12.0, -1.0)):
+            with self.subTest(step=step, higher=higher):
+                self.stand(step)
+                self.r.seen((0.0, 0.0), (1.0, 0.0), 0.0, 0.0, -higher)
+                self.r.meter()
+                self.assertIn("crossed", self.cross())
+                self.assertLess(self.r.measured()["tilt"], 5.0)
+
+    def test_let_go_as_its_front_wheels_go_down_off_the_edge(self):
+        # They were let straight down where it stood then, their arm onto the edge.
+        self.stand(-14.0, rider_kg=100.0)
+        self.push = 1.0
+        self.assertTrue(self.r.negotiate()[0])
+        self.assertTrue(self.run_for(40.0, until=lambda s: s["phase"] == "FrontDown"))
+        self.r.meter()
+        self.run_for(0.4)
+        self.push = 0.0
+        self.run_for(1.0)
+        self.push = 1.0
+        self.run_for(40.0, until=lambda s: s["mode"] == "differential")
+        self.assertIn("crossed", self.r.state()["status"])
+        self.assertLess(self.r.measured()["strike"], 100.0)
+
     def test_held_when_another_mode_takes_it_with_its_drive_wheels_up(self):
         self.stand(15.0)
         self.push = 1.0
