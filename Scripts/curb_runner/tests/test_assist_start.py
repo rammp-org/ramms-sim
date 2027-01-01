@@ -110,22 +110,28 @@ class CurbRobot(object):
 
 
 class DrivenRobot(CurbRobot):
-    """One whose hold_stick does nothing unless a crossing has it, as RAMMP Gen2's."""
+    """One whose hold_stick does nothing unless a crossing has it, as RAMMP Gen2's: that stick and drive's are two, each let
+    go on its own."""
 
     def __init__(self, **kw):
+        self.drove, self.driven, self.held = set(), 0.0, 0.0
         super(DrivenRobot, self).__init__(**kw)
-        self.drove, self.held = set(), False
+
+    fwd = property(lambda self: self.held or self.driven, lambda self, value: None)
 
     def drive(self, forward, turn):
         self.drove.add((forward, turn))
-        self.fwd, self.held = forward, True
+        self.driven = forward
+
+    def release_drive(self):
+        self.driven = 0.0
 
     def hold_stick(self, v):
         if self.begun_at is not None:
-            self.fwd, self.held = v, True
+            self.held = v
 
     def release_stick(self):
-        self.fwd, self.held = 0.0, False
+        self.held = 0.0
 
 
 def run_session(tmp, robot, **cfg_kw):
@@ -186,7 +192,7 @@ class AssistStart(unittest.TestCase):
             trace = run_session(self.tmp, robot, assist=True, assist_wait_s=3.0, stick=0.8)
             self.assertEqual(trace["end"]["phase"], "DONE" if starts else "NOT_STARTED")
             self.assertEqual(robot.drove, {(0.8, 0.0)})
-            self.assertEqual((robot.fwd, robot.held), (0.0, False), "let go once it is over")
+            self.assertEqual((robot.driven, robot.held), (0.0, 0.0), "both let go once it is over")
             at = [s["chassis"]["xyz"][0] for s in trace["samples"] if s["phase"] == "IDLE"]
             self.assertGreater(max(at), 30.0, "it drove at the curb")
 

@@ -291,18 +291,32 @@ Both curb controllers are drive modes (`curb`) with the same operator controls:
   edge is within the trigger distance (80 cm by default, sooner at speed), on the move. It does not
   steer.
 - **At a curb it does not cross** (too high, too far off square, nothing to land on) curb assist stops
-  the robot, its front tyres 15 cm short of it or a little more, and keeps it from going forward. The
-  status says why. From there:
-  - turn to face the curb or drive off: turning and backing work as ever;
+  the robot, its front tyres 15 cm short of it or somewhat more, and keeps it from going forward. The
+  status says what it stopped for and why. From there:
+  - turn to face the curb, or back away. Brought on again from a little further back, the robot goes up
+    to it slowly.
   - **to drive on all the same**, let go of the stick, then hold it forward for a second, or press
-    "Drive on over the curb" (`curb.override`). The robot goes on at 40 cm/s at the most, until it is
-    2 m past it, has turned away, or the stick has been let go for 3 s. The push that brought it there does
-    not count, however long it is held.
+    "Drive on over the curb" (`curb.override`). The robot goes on at about 40 cm/s at the most, until all
+    of it is past the curb, it has turned away, or the stick has been let go for 3 s.
+  - what does not count as asking for that: the push that brought it there, however long it is held; a
+    stick that drops out for less than 0.3 s; and the first push after the robot has been turned or
+    moved, which asks for the curb to be crossed from there.
 
   A step under 3 cm is driven over, and what rises more than 40 cm (a wall, a table, a door) is left to
-  the rider. A drop is stopped for however deep it is. `Assist` on the controller has these numbers, and
-  `bStopAtRefused` off leaves every curb it does not cross to the rider. Where the stick is held to one
-  side, no crossing begins: straight ahead, it does.
+  the rider. A drop is stopped for however deep it is. What stands in the way of a curb that it does
+  cross is stopped for too.
+- **No wheel is turned over an edge.** With curb assist on, turning on the spot, or sliding sideways on
+  a holonomic base, is held where it would take a wheel off a drop; within 1.5 m of where the robot was
+  stopped, into what it was stopped for too. The status says so: move clear of it first, or turn the
+  other way. Driving ahead goes on meanwhile. (Between two drops a few centimetres from its wheels the
+  robot may not be let steer at all: switch curb assist off there.)
+- **What it does not do.** It does not look behind the robot as it backs. A hard turn at speed beside
+  an edge a few centimetres off can take a wheel over it. A hitch of 0.3 s or so as the robot
+  comes to an edge can too. And a drive that nothing brakes once its stick is let go (torque control,
+  with neither automatic braking nor a hold) is not stopped.
+- `Assist` on the controller has these numbers, and `bStopAtRefused` off leaves every curb it does not
+  cross to the rider, and every edge. Where the stick is held to one side, no crossing begins: straight
+  ahead, it does.
 - **`curb.negotiate`** ("Cross the curb ahead" on RAMMP Gen1, "Cross curb ahead" on Gen2) starts a
   crossing at a curb ahead without the assist. Selecting the curb mode by hand does the same.
 - **The stick drives the crossing**: it goes on only while forward is held and pauses when the

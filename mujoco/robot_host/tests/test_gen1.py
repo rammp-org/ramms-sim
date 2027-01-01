@@ -261,6 +261,12 @@ class Gen1(unittest.TestCase):
         a = math.radians(approach_deg)
         return 100.0 * min((1.5 - self.d.body("G1_front_omni_" + side).xpos[0]) * math.cos(a) - self.d.body("G1_front_omni_" + side).xpos[1] * math.sin(a) for side in "lr")
 
+    def wheels_short(self, approach_deg):
+        """How far (cm) the wheel nearest to it is short of the curb's line, by its center."""
+        a = math.radians(approach_deg)
+        return 100.0 * min((1.5 - p[0]) * math.cos(a) - p[1] * math.sin(a) for p in (self.d.body("G1_" + w).xpos for w in (
+            "front_omni_l", "front_omni_r", "drive_wheel_l", "drive_wheel_r", "rear_omni_l", "rear_omni_r")))
+
     def assisted(self, *of, **has):
         self.stand(*of, **has)
         self.r.control("curb.assist", 1.0)
@@ -273,14 +279,22 @@ class Gen1(unittest.TestCase):
                 self.run_for(6.0)
                 short = self.hubs_short()
                 self.assertTrue(20.0 < short < 45.0, short)
-                self.assertRegex(self.r.state()["line"], "^Stopped: the step ahead is .*more than 17")
+                self.assertRegex(self.r.state()["line"], "^Stopped short of a 24 cm step (up|down): the step ahead is .*more than 17")
                 self.run_for(3.0)                    # held as long as it may be
                 self.assertLess(abs(self.hubs_short() - short), 0.5)
                 self.push = 0.0
-                self.run_for(0.3)
+                self.run_for(0.1)                    # dropped out, not let go
+                self.push = 1.0
+                self.run_for(3.0)
+                self.assertLess(abs(self.hubs_short() - short), 0.5)
+                self.push = 0.0
+                self.run_for(0.5)
                 self.push = 1.0
                 self.run_for(0.7)                    # too short a push
+                self.push = 0.0
+                self.run_for(2.0)
                 self.assertLess(abs(self.hubs_short() - short), 0.5)
+                self.push = 1.0
                 self.run_for(3.0)                    # and on, at the rider's word
                 self.assertLess(self.hubs_short(), 10.0 if step > 0 else -10.0)
 
@@ -299,6 +313,20 @@ class Gen1(unittest.TestCase):
         self.assertTrue(self.run_for(1.0, until=lambda s: s["mode"] == "curb"), self.r.state()["line"])
         self.run_for(60.0, until=lambda s: s["mode"] == "differential")
         self.assertIn("crossed", self.r.state()["status"])
+
+    def test_curb_assist_lets_no_wheel_be_turned_over_an_edge(self):
+        for turn in (-0.5, 0.5):
+            with self.subTest(turn=turn):
+                self.assisted(-20.0, approach_deg=60.0)
+                self.assertTrue(self.run_for(10.0, until=lambda s: s["line"].startswith("Stopped short")), self.r.state()["line"])
+                self.run_for(1.0)
+                self.push = 0.0
+                self.run_for(0.5)
+                self.r.control("drive.turn", turn)
+                least = [1.0e3]
+                self.run_for(8.0, until=lambda s: least.append(self.wheels_short(60.0)) or False)
+                self.r.control("drive.turn", None)
+                self.assertGreater(min(least), 0.0)
 
     def test_curb_assist_leaves_a_sill_and_a_wall_to_the_rider(self):
         for step in (2.0, 60.0):

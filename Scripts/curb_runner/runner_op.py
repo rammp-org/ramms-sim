@@ -219,11 +219,8 @@ def finish(s, why):
     """Write the trace and end the session (PIE stays up; `end` ends it)."""
     if s.get("finished"):
         return
-    try:
-        if s.get("adapter") is not None:
-            s["adapter"].release_stick()
-    except Exception:  # noqa: BLE001
-        pass
+    if s.get("adapter") is not None:
+        let_go(s["adapter"])
     s["finished"] = True
     s["stage"] = "finished"
     s["end_why"] = why
@@ -376,7 +373,7 @@ def step(s):
             if generic == "IDLE":
                 drive_at_it(a, cfg)
                 if t - s["ask"]["t"] > float(cfg.get("assist_wait_s") or 30.0):
-                    a.release_stick()
+                    let_go(a)
                     s["end"] = {"t": round(t, 5), "phase": "NOT_STARTED", "raw": raw, "status": a.status(), "stats": a.stats(),
                                 "step_found": a.step_found(), "lifts": a.lifts()}
                     s["post_until"] = t + min(cfg["post_s"], 0.5)
@@ -384,7 +381,7 @@ def step(s):
                 return
             s["begun"] = round(t, 5)
         if generic in TERMINAL:
-            a.release_stick()
+            let_go(a)
             s["end"] = {"t": round(t, 5), "phase": generic, "raw": raw, "status": a.status(), "stats": a.stats(),
                         "step_found": a.step_found(), "lifts": a.lifts()}
             if cfg.get("rider") and hasattr(getattr(a, "curb", None), "did_back_out"):
@@ -398,6 +395,15 @@ def step(s):
     if t >= s["post_until"]:
         s["end"]["stats_post"] = a.stats()
         finish(s, "ended")
+
+
+def let_go(a):
+    """Every stick of the adapter's let go: hold_stick's, and drive's where it has one."""
+    for release in ("release_stick", "release_drive"):
+        try:
+            getattr(a, release, lambda: None)()
+        except Exception:  # noqa: BLE001  (PIE already gone)
+            pass
 
 
 def drive_at_it(a, cfg):
@@ -528,11 +534,7 @@ def op_end():
     s = session()
     stop_session()
     if s is not None and s.get("adapter") is not None:
-        for release in ("release_stick", "release_drive"):
-            try:
-                getattr(s["adapter"], release)()
-            except Exception:  # noqa: BLE001  (an adapter without it, or PIE already gone)
-                pass
+        let_go(s["adapter"])
     if world() is not None:
         les.editor_request_end_play()
     saved = getattr(unreal, "_curb_runner_saved", None)
