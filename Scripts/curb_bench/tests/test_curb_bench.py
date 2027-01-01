@@ -241,14 +241,20 @@ class Bench(unittest.TestCase):
                 ("no", [dict(good[0], verdict="refused")] + same[1:], {}, "1 newly refused"),
                 ("broken", [dict(r, verdict="error") for r in good], {}, "20 newly an error"),
                 ("short", same[:5], {}, "15 of the 20"), ("other", same[:19] + [dict(good[19], step=7.7)], {}, "1 of the 20"),
-                ("rocks", [dict(good[0], margin=-30.0)] + same[1:], {}, "1 crossed roughly"),
-                ("turns", [dict(good[0], rough="it turned")] + same[1:], {}, "1 crossed roughly"),
+                ("rocks", [dict(good[0], margin=-30.0)] + same[1:], {}, "1 newly crossed roughly"),
+                ("turns", [dict(good[0], rough="it turned")] + same[1:], {}, "1 newly crossed roughly"),
+                ("other one", [dict(good[0], rough="it turned")] + same[1:], {}, "1 newly crossed roughly"),
+                ("leans", [dict(r, tilt=1.0 + 0.1 * (r["id"] % 2)) for r in good], {}, "tilt is worse by 1.05 deg on average"),
+                ("nearer", [dict(r, margin=3.4) for r in good], {}, "margin is worse by 0.60 cm on average"),
+                ("chance", [dict(r, margin=4.0 + (3.0 if r["id"] % 2 else -4.0)) for r in good], {}, None),
                 ("part", same, {"partial": "stopped by hand"}, "only a part"), ("planner", same, {"planner": "gen1"}, "not the same planner"),
                 ("robot", same, {"own": {"robot": "b.planin"}}, "not the same robot")):
             self.rows(name, rows, **meta)
             stopped, said = self.gate("good", name)
             self.assertEqual(stopped, says is not None, (name, said))
             self.assertIn(says or "Nothing is worse", said)
+        self.rows("one rough", same[:1] + [dict(good[1], rough="it turned")] + same[2:])
+        self.assertIn("1 newly crossed roughly, or with its center of mass outside its wheels for a moment (1 no longer)", self.gate("one rough", "other one")[1])
         self.assertFalse(self.gate("good", "no", allow_refusals=True)[0])
         self.assertTrue(self.gate("good", "fell", allow_refusals=True)[0])
         self.assertTrue(self.gate("no", "fell")[0])
@@ -565,7 +571,7 @@ class Worlds(unittest.TestCase):
         self.assertAlmostEqual(float(m.geom("low").friction[0]), 0.5)
         self.assertAlmostEqual(float(self.planner._robot["m"].body("R_rider").mass[0]), 80.0)
 
-    def cross(self, s, measured=None, phases=("Cross", "Done"), said="climbed", during=None, sticks=None, back=None, at=20, later=None):
+    def cross(self, s, measured=None, phases=("Cross", "Done"), said="climbed", during=None, sticks=None, back=None, at=20, later=None, ticks=None):
         """The simulated planner's crossing of a robot that does as told: its row, and what its traces were made to see. said may be by the tick; later is
         what else is measured from tick at on."""
         planner, seen = self.planner, []
@@ -573,13 +579,13 @@ class Worlds(unittest.TestCase):
         d = mujoco.MjData(m)
         d.qpos[:3] = 0.6, 0.0, max(0.0, s["step"] / 100) + 0.7
         mujoco.mj_forward(m, d)
-        felt = dict({"margin": 5.0, "rocked": 0.0, "clearance": 2.0, "tilt": 0.5, "turn": 0.3, "turned": 0.1, "peak": 2.0, "shake": 0.5, "strike": 0.0, "strike_body": "frame",
+        felt = dict({"margin": 5.0, "rocked": 0.0, "clearance": 2.0, "tilt": 0.5, "turn": 0.3, "turned": 0.1, "peak": 2.0, "shake": 0.5, "strike": 0.0, "strike_body": "frame", "face": 0.0,
                      "air_load": 0.0, "early": 0.0, "effort": 0.5, "at_limit": 0.0, "seat_effort": 0.5, "seat_at_limit": 0.0, "wheels": [[0.2, 0.0, 0.3], [0.9, 0.0, 0.3]]}, **measured or {})
 
         class Robot:
             ticks = 0
             set = hold = lambda self, *a: True
-            begin = meter = lambda self: None
+            begin = meter = think = lambda self, *a: None
             negotiate = lambda self: (True, "")
             measured = lambda self: felt
 
@@ -592,6 +598,8 @@ class Worlds(unittest.TestCase):
 
             def tick(self, seconds):
                 self.ticks += 1
+                if ticks is not None:
+                    ticks.append(seconds)
                 felt.update(later if later and self.ticks >= at else {})
 
             def step(self, n):
@@ -619,10 +627,13 @@ class Worlds(unittest.TestCase):
             row, _ = self.cross(up, measured)
             self.assertEqual(row["verdict"], "failed")
             self.assertIn(why, row["why"])
-        for measured, how in (({"rocked": 0.4}, "0.40 s"), ({"turn": -3.0}, "turned 3.0"), ({"peak": 5.0}, "5.0 m/s^2"), ({"clearance": -0.41}, "0.4 cm in the ground")):
+        for measured, how in (({"rocked": 0.4}, "0.40 s"), ({"turn": -3.0}, "turned 3.0"), ({"peak": 5.0}, "5.0 m/s^2"), ({"clearance": -0.41}, "0.4 cm in the ground"),
+                              ({"face": 300.0}, "face with 300 N"), ({"tilt": 4.0}, "leaned 4.0 deg on ground of 0.0")):
             self.assertIn(how, self.cross(up, measured)[0]["rough"])
         self.assertEqual(self.cross(up, phases=("Cross", "Faulted"), said="the heading turned")[0]["verdict"], "failed")
         self.assertEqual(self.cross(up, phases=("Plan", "Faulted"), said="refused at rest: too steep")[0]["verdict"], "refused")
+        row = self.cross(up, {"face": 9000.0}, phases=("Plan", "Faulted"), said="refused at rest: too steep")[0]
+        self.assertEqual(row["verdict"], "failed", "it had run into the curb first")
 
     def test_the_stick_to_the_side(self):
         """steer: forward alone until the crossing can be steered out of; then to the side too, until it is over."""
@@ -646,6 +657,44 @@ class Worlds(unittest.TestCase):
         sticks.clear()
         self.assertNotIn("steered", self.cross({"step": 15.0}, sticks=sticks)[0])
         self.assertEqual({v for v in sticks["drive.turn"].values() if v is not None}, {0.0})
+
+    def test_a_ride_up_to_it(self):
+        """ride: curb assist on, the stick held as far as it says, and the crossing begins by itself -- or the robot stands before the curb, or drives at it."""
+        sticks = {}
+        row, _ = self.cross({"step": 15.0, "ride": 300.0, "stick": 0.6, "think": 0.2}, sticks=sticks)
+        self.assertEqual(row["verdict"], "crossed")
+        self.assertEqual({v for v in sticks["drive.forward"].values() if v is not None}, {0.6})
+        self.assertEqual(set(sticks["curb.assist"].values()), {1.0})
+        row, _ = self.cross({"step": 15.0, "ride": 300.0}, {"wheels": [[-0.2, 0.0, 0.3], [-0.9, 0.0, 0.3]]}, phases=("Idle", "Idle"), said="too steep")
+        self.assertEqual((row["verdict"], row["why"]), ("refused", "it stopped short: too steep"))
+        row, _ = self.cross({"step": 15.0, "ride": 300.0}, phases=("Idle", "Idle"), said="nothing ahead")
+        self.assertEqual((row["verdict"], row["why"]), ("failed", "it drove 2 of its wheels over the edge: nothing ahead"))
+        # Ridden into it, or over, it has not refused it.
+        short = {"wheels": [[-0.2, 0.0, 0.3], [-0.9, 0.0, 0.3]]}
+        for measured, why in (({"face": 9000.0}, "a wheel ran into the curb's face with 9000 N"), ({"tilt": 160.0}, "it tipped 160 deg")):
+            row, _ = self.cross({"step": 15.0, "ride": 300.0}, dict(short, **measured), phases=("Idle", "Idle"), said="too high")
+            self.assertEqual((row["verdict"], row["why"]), ("failed", why + ": too high"))
+
+    def test_one_that_stands_nose_up_by_itself(self):
+        """The first robot stands 1.4 deg nose up before it begins and 1.6 after: it is where it was, not off the surface it is on."""
+        def lean(by):
+            half = math.radians(by) / 2
+            return lambda d: d.qpos.__setitem__(slice(3, 7), (math.cos(half), 0.0, -math.sin(half), 0.0))
+        self.assertEqual(self.cross({"step": 15.0}, during=lean(1.6), at=0)[0]["verdict"], "crossed")
+        self.assertEqual(self.cross({"step": 15.0}, during=lean(1.6), at=30)[0]["verdict"], "failed")
+
+    def test_one_that_never_ends(self):
+        with unittest.mock.patch.object(self.planner, "TIMEOUT_S", 1.0):
+            row, _ = self.cross({"step": 15.0, "back": 0.2}, back=(999, 999), said="waiting")
+        self.assertEqual((row["verdict"], row["why"]), ("failed", "it never finished: waiting"))
+
+    def test_a_long_frame(self):
+        """hitch: the physics goes on for so long with nothing ticked, once, and the next tick is told of all of it."""
+        for s, longest in (({"step": 15.0}, 1 / 16), ({"step": 15.0, "hitch": 0.3, "hitch_at": 1.0}, 1 / 16 + 0.3)):
+            ticks = []
+            self.assertEqual(self.cross(s, ticks=ticks)[0]["verdict"], "crossed")
+            self.assertAlmostEqual(max(ticks), longest)
+            self.assertEqual(sum(t > 0.07 for t in ticks), 1 if "hitch" in s else 0)
 
     def test_a_pause(self):
         """pause: forward, let go for two seconds or for pause_for, and forward again until it is over."""
@@ -733,6 +782,12 @@ class Worlds(unittest.TestCase):
         sticks.clear()
         row, _ = self.cross(up, sticks=sticks, said="Paused: it cannot go back from here (too high)", back=(999, 0))
         self.assertIn("too high", row["no_way_back"])
+        # Where it cannot go on again either, he has it take him back after all.
+        sticks.clear()
+        row, _ = self.cross(dict(up, again=1.5), near, sticks=sticks, said=lambda k: "Paused: it cannot go on from here (by the edge)" if 85 <= k < 130 else "going", back=(60, 999))
+        self.assertEqual([v for v, _ in held(sticks)], [1.0, 0.0, -1.0, 1.0, 0.0, -1.0])
+        self.assertEqual((row["verdict"], row["returned"]), ("crossed", True))
+        self.assertIn("by the edge", row["no_way_on"])
 
     def test_what_went_back_is_judged_as_the_rest(self):
         up, near = {"step": 15.0, "back": 2.0}, {"wheels": [[-0.9, 0.0, 0.3], [-0.2, 0.0, 0.3]]}
@@ -744,11 +799,12 @@ class Worlds(unittest.TestCase):
         self.assertEqual((row["verdict"], row["returned"], row["why"]), ("failed", False, "stalled"))
         row, _ = self.cross(up, near, phases=("Cross", "Aborted"), said="the heading turned", back=(60, 0))
         self.assertEqual((row["verdict"], row["returned"]), ("failed", False))
-        # As level as the surface it is back on: near, that rises, not far.
-        def nose_down(d):
-            d.qpos[3:7] = math.cos(math.radians(1.5)), 0.0, math.sin(math.radians(1.5)), 0.0
-        self.assertEqual(self.cross(dict(up, near_rise=3.0), near, during=nose_down, back=(60, 999))[0]["verdict"], "failed")
-        self.assertEqual(self.cross(dict(up, near_rise=-3.0), near, during=nose_down, back=(60, 999))[0]["verdict"], "crossed")
+        # As it stood on the surface it is back on, or with that.
+        def nose_down(by):
+            half = math.radians(by) / 2
+            return lambda d: d.qpos.__setitem__(slice(3, 7), (math.cos(half), 0.0, math.sin(half), 0.0))
+        self.assertEqual(self.cross(dict(up, near_rise=3.0), near, during=nose_down(6.0), at=60, back=(60, 999))[0]["verdict"], "failed")
+        self.assertEqual(self.cross(dict(up, near_rise=-3.0), near, during=nose_down(3.0), at=60, back=(60, 999))[0]["verdict"], "crossed")
         # Handed back with the stick still pulled back, and driven on by it.
         def drive_on(d):
             d.qpos[0] -= 0.5

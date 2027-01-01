@@ -6,6 +6,7 @@ import json
 import os
 import sys
 import tempfile
+import types
 import unittest
 import unittest.mock
 
@@ -233,6 +234,50 @@ class Export(unittest.TestCase):
                 except RuntimeError:
                     pass
                 self.assertEqual(bool(done), does, pid)
+
+    def test_what_of_a_robot_is_its_own(self):
+        """record_robot.py: what is as the component's C++ class has it is left to that; of a struct, field by field."""
+        with open(os.path.join(os.path.dirname(export_robot.__file__), "record_robot.py"), encoding="utf-8") as f:
+            code = f.read().rsplit("\nmain()", 1)[0]
+        unreal = types.ModuleType("unreal")
+        kinds = {k: type(k, (), {}) for k in ("EnumBase", "Name", "Text", "StructBase", "Array", "FixedArray", "Set", "Map", "DataTable", "Object")}
+        for name, kind in kinds.items():
+            setattr(unreal, name, kind)
+
+        class Struct(kinds["StructBase"]):
+            def __init__(self, text):
+                self.export_text = lambda: text
+
+        class Component:
+            gain, speed, tuning, same, cleared, empty = 1.0, 2.0, None, None, None, None
+
+            def __init__(self, **values):
+                self.values = values
+
+            get_name = lambda self: "Curb"
+            get_class = lambda self: self
+            get_component_tick_interval = lambda self: 0.0
+
+            def get_editor_property(self, name):
+                return self.values[name]
+        unreal.SceneComponent, unreal.ActorComponent = type("SceneComponent", (), {}), Component
+        unreal.get_default_object = lambda kind: Component(gain=1.0, speed=2.0, tuning=Struct('(A=1.0,B=(X=1,Y=2),C="a,(b",D=(3,4))'), same=Struct("(A=1)"), cleared="a", empty=None)
+        pawn = types.SimpleNamespace(get_name=lambda: "R", get_class=lambda: types.SimpleNamespace(get_path_name=lambda: "/R"), get_components_by_class=lambda kind: [
+            Component(gain=1.0, speed=3.0, tuning=Struct('(A=1.0,B=(X=1,Y=5),C="a,(b",D=(3,4))'), same=Struct("(A=1)"), cleared=None, empty=None)])
+        with unittest.mock.patch.dict(sys.modules, unreal=unreal):
+            of = {}
+            exec(code, of)
+            made, = of["record"](pawn, {})["components"]
+            self.assertEqual(of["fields"]('(A=1.0,B=(X=1,Y=2),C="a,(b",D=(3,4))'), [("A", "1.0"), ("B", "(X=1,Y=2)"), ("C", '"a,(b"'), ("D", "(3,4)")])
+            # A quote is ended by one that is not escaped, a backslash before it or not.
+            self.assertEqual(of["fields"](r'(A="C:\\",B="say \"(\"",C=3)'), [("A", r'"C:\\"'), ("B", r'"say \"(\""'), ("C", "3")])
+            for value, default, left in (("(X=0,Y=40)", "(X=0,Y=0)", "(X=0,Y=40)"),                                            # a vector is read whole or not at all
+                                         ("(A=1,Seat=(Up=2,At=(X=0,Y=4),Of=(1,2)))", "(A=1,Seat=(Up=1,At=(X=0,Y=0),Of=(1,2)))", "(Seat=(Up=2,At=(X=0,Y=4)))"),
+                                         ("(Feet=((A=1,B=2),(A=1,B=3)))", "(Feet=((A=1,B=2)))", "(Feet=((A=1,B=2),(A=1,B=3)))"),       # a list
+                                         ('(By=(("a", (B=1)),("b", (B=2))))', '(By=(("a", (B=1))))', '(By=(("a", (B=1)),("b", (B=2))))')):  # a map
+                self.assertEqual(of["own_text"](value, default), left)
+        self.assertEqual(made["own"], {"speed": 3.0, "tuning": {"struct": "Struct", "text": "(B=(X=1,Y=5))"}, "cleared": None})
+        self.assertEqual(set(made["props"]), {"gain", "speed", "tuning", "same", "cleared", "empty"})
 
     def test_the_editors_own_code_is_python(self):
         for code in (export_robot.STATE, export_robot.PLAY % ("/Game/A", "/Game/A", "b"), export_robot.STOP % "", export_robot.BACK % "/Game/A", export_robot.QUIT):

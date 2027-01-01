@@ -20,7 +20,7 @@ def pauses(s, at):
 
 def ahead(s, at, state, sent):
     """How far forward the rider holds the stick, this long (s) after the robot was asked on. state: what it says of itself (status, and
-    backing_out). sent: when it began to go back, why it did not, and when he was told that it is over, kept here."""
+    backing_out). sent: when it began to go back, why it did not, or not on again, and when he was told that it is over, kept here."""
     let_go = s.get("back") or 0.0
     if let_go and at >= let_go:
         if state.get("backing_out"):
@@ -37,7 +37,14 @@ def ahead(s, at, state, sent):
         return 0.0
     if "at" not in sent:
         return -1.0 if at < let_go + LET_GO_S + PULLS_S else 1.0
-    return 1.0 if s.get("again") and at >= sent["at"] + s["again"] else -1.0
+    if not s.get("again") or at < sent["at"] + s["again"] or "no way on" in sent:
+        return -1.0
+    if "cannot go on from here" in state["status"]:
+        # Told so for a moment, he lets it take him back after all.
+        if at >= sent.setdefault("stuck", at) + LET_GO_S:
+            sent["no way on"] = state["status"]
+            return 0.0
+    return 1.0
 
 
 def stick(held, side):

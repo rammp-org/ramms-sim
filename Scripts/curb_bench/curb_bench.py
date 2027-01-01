@@ -209,6 +209,9 @@ def tell(rows, meta=None):
         lines.append("crossed in %.1f s on average; least margin %.1f cm, least clearance %.1f cm"
                      % (mean(crossed, "seconds"), min((r["margin"] for r in crossed if r["margin"] is not None), default=0.0),
                         min((r["clearance"] for r in crossed if r["clearance"] is not None), default=0.0)))
+        leaned = [r["tilt"] for r in crossed if r.get("tilt") is not None]
+        if leaned:
+            lines.append("its base leaned %.1f deg on average and %.1f at most" % (sum(leaned) / len(leaned), max(leaned)))
         turned = [abs(r["turn"]) for r in crossed if r.get("turn") is not None]
         if turned:
             lines.append("its heading turned %.1f deg on average and %.1f at most on the way" % (sum(turned) / len(turned), max(turned)))
@@ -277,6 +280,21 @@ BETTER = {"seconds": -1, "margin": 1, "clearance": 1, "tilt": -1, "turn": -1, "r
 UNITS = {"seconds": "s", "margin": "cm", "clearance": "cm", "tilt": "deg", "turn": "deg", "rocked": "s", "peak": "m/s^2", "shake": "m/s^2"}
 
 
+# What is measured may not get worse by more than this on average, and by more than chance has it (three times the average's own error).
+MEANS = {"margin": 0.3, "clearance": 0.1, "tilt": 0.1, "turn": 0.1, "peak": 0.1, "shake": 0.03}
+
+
+def shifted(pairs, way, most):
+    """How much worse the second of each pair is than the first on average, where that is more than most and no chance; else None."""
+    n = len(pairs)
+    if n < 10:
+        return None
+    worse = [(x - y) * way for x, y in pairs]
+    average = sum(worse) / n
+    error = math.sqrt(sum((w - average) ** 2 for w in worse) / (n - 1) / n)
+    return average if average > most and average > 3 * error else None
+
+
 def roughly(row):
     """Whether it crossed, but not as it should, or with its center of mass outside its wheels for a moment."""
     return row["verdict"] == "crossed" and (bool(row.get("rough")) or (row.get("margin") or 0) < 0)
@@ -326,6 +344,9 @@ def compare(args):
             most = min if way > 0 else max
             print("%-10s mean %7.2f -> %7.2f   worst %7.2f -> %7.2f %-6s worst change %+.2f" % (key, sum(x for x, _ in xs) / len(xs), sum(y for _, y in xs) / len(xs),
                                                                                        most(x for x, _ in xs), most(y for _, y in xs), UNITS[key], most(y - x for x, y in xs)))
+            by = shifted(xs, way, MEANS[key]) if key in MEANS else None
+            if by is not None:
+                stops.append("%s is worse by %.2f %s on average" % (key, by, UNITS[key]))
     out = os.path.join(args.after, "against.html")
     report.write(out, [dict(b[i], before=a[i]["verdict"]) for i in both], after, "Against %s (%s)" % (args.before, before.get("when", "")))
     print(out)
@@ -341,8 +362,7 @@ def compare(args):
             print("newly %s: %s  %s" % (verdict, i, b[i]["why"][:140]))
     # (Of those that newly cross, the ones it said no to before: what it fell from before, it does better to cross roughly.)
     calm = kept + [i for x in ("refused", "error") for i in moved.get((x, "crossed"), [])]
-    rough = [sum(roughly(rows[i]) for i in calm) for rows in (a, b)]
-    newly = [i for i in calm if roughly(b[i]) and not roughly(a[i])]
+    newly, no_more = [i for i in calm if roughly(b[i]) and not roughly(a[i])], [i for i in calm if roughly(a[i]) and not roughly(b[i])]
     if newly:
         print("newly rough: %s" % ", ".join("%s (%s)" % (i, b[i].get("rough") or "margin %.1f cm" % b[i]["margin"]) for i in newly[:5]) + (" and %d more" % (len(newly) - 5) if len(newly) > 5 else ""))
     back = [[i for i in both if rows[i].get("sent_back") is not None or rows[i].get("returned")] for rows in (a, b)]
@@ -351,8 +371,8 @@ def compare(args):
     errors = sum(r["verdict"] == "error" for r in now)
     if errors and "error" not in worse:
         stops.append("%d crossings are errors, as before: nothing is said of those" % errors)
-    if rough[1] > rough[0]:
-        stops.append("%d crossed roughly, or with its center of mass outside its wheels for a moment, where %d did" % (rough[1], rough[0]))
+    if newly:
+        stops.append("%d newly crossed roughly, or with its center of mass outside its wheels for a moment (%d no longer)" % (len(newly), len(no_more)))
     print("Worse: %s" % "; ".join(stops) if stops else "Nothing is worse.")
     if args.gate and stops:
         raise SystemExit(1)
@@ -453,13 +473,15 @@ def tune(args):
         print("--- %s\n%s" % (folder, kept.told()))
         failed.append(sum(r["verdict"] in ("failed", "error") for r in kept.rows))
     print("--- before and after")
-    compare(argparse.Namespace(before=os.path.join(args.out, "before"), after=os.path.join(args.out, "after"), gate=False))
+    stops = compare(argparse.Namespace(before=os.path.join(args.out, "before"), after=os.path.join(args.out, "after"), gate=False))
     worse = failed[1] > failed[0]
     path = os.path.join(args.out, "settings.worse.json" if worse else "settings.json")
     with open(path, "w", encoding="utf-8") as f:
         json.dump(found, f, indent=1)
     if worse:
         raise SystemExit("They fail %d of the %d it has not seen, where those before failed %d: do not use them (%s)" % (failed[1], len(unseen), failed[0], path))
+    if stops:
+        print("They are faster, or it would not have come to them; but look at what is worse first: %s" % "; ".join(stops))
     print(path)
 
 

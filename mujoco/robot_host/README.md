@@ -1,6 +1,6 @@
 # A robot's own controllers, without Unreal
 
-Runs a RAMMS robot's components (its base, drive modes, linkages, seat, curb controller and level assist) against its MuJoCo model from Python. They are the plugins' C++ files, unchanged. There is no editor and no renderer, one crossing runs per processor core, and the same run gives the same result every time.
+Runs a RAMMS robot's components (its base, drive modes, linkages, seat, curb controllers and level assist) against its MuJoCo model from Python. They are the plugins' C++ files, unchanged. There is no editor and no renderer, one crossing runs per processor core, and the same run gives the same result every time.
 
 [`Scripts/curb_bench`](../../Scripts/curb_bench/README.md) tries thousands of curb crossings with it (`--planner simulated`).
 
@@ -35,7 +35,7 @@ python Scripts/curb_bench/curb_bench.py run --planner simulated --scene Saved/Ro
 
 `export_robot.py` plays the flat curb map with that robot in the editor, takes its settings (`robot.json`) and its model (`scene.xml`, meshes), and leaves the editor as it was: your level open again, nothing saved. It does not begin while a level has changes that are not saved. With no editor open it opens one, and closes it again; one that is open and does not answer is taken to be busy, and is left alone. Without a robot's name it takes the one of the level that is playing. A robot that was there before is replaced once all of the new one is.
 
-The record is of the robot's settings as they were then: make it again when its Blueprint, its tables or its model change. Its C++ needs no new one, unless a setting has another name: the bench then says that the record has one that is not there any more, and stops. **A private robot's folder has its geometry, masses and settings: keep it out of this repository.**
+The record is of the robot's settings as they were then: make it again when its Blueprint, its tables or its model change. Its C++ needs no new one: what the robot does not set itself is as the C++ has it, as in Unreal (a record without `own` in it is older, and has every setting as it was then: make it again). Unless a setting has another name: the bench then says that the record has one that is not there any more, and stops. **A private robot's folder has its geometry, masses and settings: keep it out of this repository.**
 
 From your own Python:
 
@@ -52,7 +52,7 @@ while data.time < 5:
     r.step(63)                                        # its physics: the motors' own loops run before each step
 ```
 
-`r.negotiate()` asks for the crossing of the curb ahead, `r.state()`, `r.crossing()` and `r.notes()` say how it is, and `r.measured()` has what MuJoCo knows and the robot does not (after `r.meter()`): how far its center of mass is inside the wheels that stand (and for how long it was not), its tilt, how far its heading turned, how much room the wheels had that it carried over the curb, what else touched the ground, how hard its motors worked, and what the rider felt. A check or an array index that would stop the editor raises `RuntimeError`. (In the code that is rammp-mobility's, an index past the end of a `std::vector` ends the program.)
+`r.negotiate()` asks for the crossing of the curb ahead, `r.state()`, `r.crossing()` and `r.notes()` say how it is, and `r.measured()` has what MuJoCo knows and the robot does not (after `r.meter()`): how far its center of mass is inside the wheels that stand (and for how long it was not), its tilt, how far its heading turned, how much room the wheels had that it carried over the curb, what else touched the ground, whether a wheel ran into the curb's face, how hard its motors worked, and what the rider felt. A check or an array index that would stop the editor raises `RuntimeError`. (In the code that is rammp-mobility's, an index past the end of a `std::vector` ends the program.)
 
 ## What is the robot's and what is not
 
@@ -81,4 +81,4 @@ A frame goes as in Unreal with `urlab.LockedFrameSeconds`: the state is publishe
 python -m unittest discover -s mujoco/robot_host/tests
 ```
 
-A two-wheeled cart, its motor table and three components: it drives at the speed asked, takes a setting, refuses what is none, says what it does not know, and does the same twice. A trolley whose margin, tilt, turn and jolts are known beforehand, for what is measured. And `export_robot.py` with an editor that is made up: what it leaves behind, whatever goes wrong.
+A two-wheeled cart, its motor table and three components: it drives at the speed asked, takes a setting, refuses what is none, says what it does not know, and does the same twice. A trolley whose margin, tilt, turn and jolts are known beforehand, for what is measured. And `export_robot.py` with an editor that is made up: what it leaves behind, whatever goes wrong. And RAMMP Gen1 (`mujoco/rammp_gen1`) up and down curbs with light and heavy riders, by its own controller (`test_gen1.py`).

@@ -1,4 +1,6 @@
-"""A robot as it stands in Unreal, for robot_host: every property of its components and their data tables, in robot.json.
+"""A robot as it stands in Unreal, for robot_host: every property of its components (props), what of them is not as their C++ class has it by
+itself (own: what robot_host gives them, so that a default that is changed in the C++ is changed there as in Unreal), and their data tables, in
+robot.json.
 
 Runs in the editor, with the robot's level playing: export_robot.py does all of it. By hand, before the robot has moved:
 
@@ -42,12 +44,52 @@ def rows(table):
     return json.loads(text)
 
 
+def fields(text):
+    """The fields of a struct as Unreal exports it, (A=1,B=(X=1,Y=2),C="a,b"): their names and texts."""
+    out, depth, quoted, escaped, begins = [], 0, False, False, 1
+    for i, c in enumerate(text):
+        if quoted:
+            quoted, escaped = escaped or c != '"', c == "\\" and not escaped
+            continue
+        quoted = c == '"'
+        depth += (c == "(") - (c == ")")
+        if (c == "," and depth == 1) or (c == ")" and depth == 0):
+            name, is_field, value = text[begins:i].partition("=")
+            if is_field:
+                out.append((name, value))
+            begins = i + 1
+    return out
+
+
+SAME = object()
+WHOLE = set("XYZWRGBA") | {"Pitch", "Yaw", "Roll"}   # the fields of vectors, rotators and colors: read whole or not at all
+
+
+def own_text(value, default):
+    """A struct's text with only those of its fields that are not the class's, in structs within it too. A list, a map, a vector or
+    what is not in the class's stays whole."""
+    mine, theirs = fields(value), dict(fields(default or ""))
+    if not mine or not theirs or not all(name.isidentifier() for name, _ in mine) or {name for name, _ in mine} <= WHOLE:
+        return value
+    return "(%s)" % ",".join("%s=%s" % (name, own_text(v, theirs.get(name))) for name, v in mine if theirs.get(name) != v)
+
+
+def own(value, default):
+    """What of a property (plain) is the robot's own, not what its C++ class has by itself; SAME: nothing of it. (None is the robot's
+    own where the class refers to something and the robot to nothing.)"""
+    if value == default:
+        return SAME
+    if isinstance(value, dict) and isinstance(default, dict) and "text" in value and value.get("struct") == default.get("struct"):
+        return dict(value, text=own_text(value["text"], default["text"]))
+    return value
+
+
 def record(pawn, tables):
     out = {"name": pawn.get_name(), "class": pawn.get_class().get_path_name(), "components": []}
     for c in pawn.get_components_by_class(unreal.ActorComponent):
         if isinstance(c, unreal.SceneComponent):
             continue
-        props = {}
+        props, differs, usual = {}, {}, unreal.get_default_object(type(c))
         for name in sorted({n for t in type(c).__mro__ for n in t.__dict__}):
             if name.startswith("_") or callable(getattr(type(c), name, None)):
                 continue
@@ -56,9 +98,16 @@ def record(pawn, tables):
             except Exception:                     # a method, or one that cannot be read
                 continue
             props[name] = plain(v)
+            try:
+                mine = own(props[name], plain(usual.get_editor_property(name)))
+            except Exception:                     # nothing to compare it with
+                mine = props[name]
+            if mine is not SAME:
+                differs[name] = mine
             if isinstance(v, unreal.DataTable) and v.get_path_name() not in tables:
                 tables[v.get_path_name()] = rows(v)
-        out["components"].append({"name": c.get_name(), "class": c.get_class().get_name(), "tick_interval": c.get_component_tick_interval(), "props": props})
+        out["components"].append({"name": c.get_name(), "class": c.get_class().get_name(), "tick_interval": c.get_component_tick_interval(),
+                                  "props": props, "own": differs})
     return out
 
 
