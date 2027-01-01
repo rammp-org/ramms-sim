@@ -357,7 +357,7 @@ def step(s):
             ok = a.set_control("curb.assist", 1.0)  # Off / On
             words = "curb assist on" if ok else "the control surface refused curb.assist"
             if ok:
-                a.hold_stick(cfg.get("stick", 1.0))
+                drive_at_it(a, cfg)
         else:
             ok, words = a.negotiate()
         s["ask"] = {"t": round(t, 5), "asked_for": ask_t, "late_s": round(max(0.0, t - ask_t), 4), "steady": m,
@@ -374,7 +374,7 @@ def step(s):
         if cfg.get("assist") and not s.get("begun"):
             # Driving at the curb in the drive mode: nothing has begun until the assist takes the robot over.
             if generic == "IDLE":
-                a.hold_stick(cfg.get("stick", 1.0))
+                drive_at_it(a, cfg)
                 if t - s["ask"]["t"] > float(cfg.get("assist_wait_s") or 30.0):
                     a.release_stick()
                     s["end"] = {"t": round(t, 5), "phase": "NOT_STARTED", "raw": raw, "status": a.status(), "stats": a.stats(),
@@ -398,6 +398,14 @@ def step(s):
     if t >= s["post_until"]:
         s["end"]["stats_post"] = a.stats()
         finish(s, "ended")
+
+
+def drive_at_it(a, cfg):
+    """The stick held forward in the drive mode the robot is in. (An adapter's hold_stick may drive in the curb mode only.)"""
+    if hasattr(a, "drive"):
+        a.drive(cfg.get("stick", 1.0), 0.0)
+    else:
+        a.hold_stick(cfg.get("stick", 1.0))
 
 
 def ride(s, t, sample):

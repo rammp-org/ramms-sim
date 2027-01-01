@@ -289,7 +289,20 @@ Both curb controllers are drive modes (`curb`) with the same operator controls:
 - **`curb.assist`** (Enter, pad A; "Curb assist" on the HUD), Off / On. On, driving forward at a curb
   the controller can cross (square enough, within its height range) starts the crossing once the
   edge is within the trigger distance (80 cm by default, sooner at speed), on the move. It does not
-  steer: a curb it would refuse is not taken, and the robot drives on as the rider steers.
+  steer.
+- **At a curb it does not cross** (too high, too far off square, nothing to land on) curb assist stops
+  the robot, its front tyres 15 cm short of it or a little more, and keeps it from going forward. The
+  status says why. From there:
+  - turn to face the curb or drive off: turning and backing work as ever;
+  - **to drive on all the same**, let go of the stick, then hold it forward for a second, or press
+    "Drive on over the curb" (`curb.override`). The robot goes on at 40 cm/s at the most, until it is
+    2 m past it, has turned away, or the stick has been let go for 3 s. The push that brought it there does
+    not count, however long it is held.
+
+  A step under 3 cm is driven over, and what rises more than 40 cm (a wall, a table, a door) is left to
+  the rider. A drop is stopped for however deep it is. `Assist` on the controller has these numbers, and
+  `bStopAtRefused` off leaves every curb it does not cross to the rider. Where the stick is held to one
+  side, no crossing begins: straight ahead, it does.
 - **`curb.negotiate`** ("Cross the curb ahead" on RAMMP Gen1, "Cross curb ahead" on Gen2) starts a
   crossing at a curb ahead without the assist. Selecting the curb mode by hand does the same.
 - **The stick drives the crossing**: it goes on only while forward is held and pauses when the
@@ -438,6 +451,7 @@ held), Position and Velocity (targets), Enum, Action, Text, and read-only readin
 | `seat.reset`; `seat.status` | same | Action; Text | |
 | `curb.assist` | both curb controllers | Off / On | |
 | `curb.negotiate`, `curb.abort` | same | Action | |
+| `curb.override` | same | Action | drive on over the curb that curb assist has stopped the robot short of; refused unless it has |
 | `curb.phase`; `curb.status` | same | read; Text | |
 | `curb.view.terrain`, `.robot`, `.graphs`, `.labels`; `.plan`, `.sensing` | same; `URammsCurbNegotiationController` only | Off / On (`.sensing`: Off, Live, Live + trail) | the debug view; allowed while stopped |
 | `curb.style` | `URammsRammpGen1CurbController` | Enum: Stop and step, Rolling | the next crossing's |

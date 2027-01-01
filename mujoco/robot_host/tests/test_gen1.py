@@ -45,6 +45,9 @@ def record(style="Blended"):
     drive = {"left_motor_id": "drive_l", "right_motor_id": "drive_r", "wheel_radius": config["drive_wheel_radius_cm"], "track_width": 60.8,
              "control_mode": {"enum": "DriveControlMode", "name": "VELOCITY_CONTROL"}, "max_velocity": 120.0, "max_turning_speed": 70.0,
              "pid_kp": 15.0, "pid_ki": 60.0, "pid_kd": 0.0, "pid_integral_max": 1.0, "brake_deceleration": 212.0}
+    for side, name in (("left", "drive_l"), ("right", "drive_r")):
+        most = next(m["ControlRange"]["Y"] for m in motors if m["Id"] == name)
+        drive[side + "_motor_params"] = {"struct": "MotorParameters", "text": "(MaxRPM=300.0,MaxTorque=%.1f,TorqueAtMaxRPM=%.2f)" % (most, 0.3)}
     parts = (("RobotBase", "RammsRobotBaseComponent", {"motor_table": {"table": "/Test/Motors"}, "backend": {"enum": "RammsPhysicsBackend", "name": "MUJOCO"}}),
              ("DifferentialDrive", "RammsDifferentialDriveController", drive),
              ("CurbController", "RammsRammpGen1CurbController", {"config": config, "return_mode_id": "differential", "style": {"enum": "RammsRammpGen1CurbStyle", "name": style}}),
@@ -252,6 +255,65 @@ class Gen1(unittest.TestCase):
         self.run_for(2.0)
         self.r.set("CurbController.Style", "Stepped")
         self.assertIn("crossed", self.cross())
+
+    def hubs_short(self, approach_deg=0.0):
+        """How far its foremost wheel's center is short of the edge, cm."""
+        a = math.radians(approach_deg)
+        return 100.0 * min((1.5 - self.d.body("G1_front_omni_" + side).xpos[0]) * math.cos(a) - self.d.body("G1_front_omni_" + side).xpos[1] * math.sin(a) for side in "lr")
+
+    def assisted(self, *of, **has):
+        self.stand(*of, **has)
+        self.r.control("curb.assist", 1.0)
+        self.push = 1.0
+
+    def test_curb_assist_stops_it_short_of_a_curb_it_does_not_cross(self):
+        for step in (24.0, -24.0):
+            with self.subTest(step=step):
+                self.assisted(step)
+                self.run_for(6.0)
+                short = self.hubs_short()
+                self.assertTrue(20.0 < short < 45.0, short)
+                self.assertRegex(self.r.state()["line"], "^Stopped: the step ahead is .*more than 17")
+                self.run_for(3.0)                    # held as long as it may be
+                self.assertLess(abs(self.hubs_short() - short), 0.5)
+                self.push = 0.0
+                self.run_for(0.3)
+                self.push = 1.0
+                self.run_for(0.7)                    # too short a push
+                self.assertLess(abs(self.hubs_short() - short), 0.5)
+                self.run_for(3.0)                    # and on, at the rider's word
+                self.assertLess(self.hubs_short(), 10.0 if step > 0 else -10.0)
+
+    def test_curb_assist_stops_it_and_the_rider_turns_to_face_the_curb(self):
+        self.assisted(8.0, approach_deg=15.0)
+        self.run_for(6.0)
+        self.assertGreater(self.hubs_short(15.0), 18.0)
+        self.assertIn("off square", self.r.state()["line"])
+        self.push = 0.0
+        self.run_for(0.3)
+        self.r.control("drive.turn", -0.4)           # (the curb's far end is the nearer one)
+        self.assertTrue(self.run_for(10.0, until=lambda s: math.degrees(math.atan2(*self.d.body("G1_chassis").xmat.reshape(3, 3)[1::-1, 0])) > 12.0))
+        self.r.control("drive.turn", None)
+        self.run_for(0.5)
+        self.push = 1.0
+        self.assertTrue(self.run_for(1.0, until=lambda s: s["mode"] == "curb"), self.r.state()["line"])
+        self.run_for(60.0, until=lambda s: s["mode"] == "differential")
+        self.assertIn("crossed", self.r.state()["status"])
+
+    def test_curb_assist_leaves_a_sill_and_a_wall_to_the_rider(self):
+        for step in (2.0, 60.0):
+            with self.subTest(step=step):
+                self.assisted(step)
+                self.assertFalse(self.run_for(6.0, until=lambda s: s["line"].startswith("Stopped")))
+                self.assertLess(self.hubs_short(), 10.0)
+
+    def test_curb_assist_does_not_stop_it_where_that_is_switched_off(self):
+        self.stand(-24.0)
+        self.r.set("CurbController.Assist.StopAtRefused", 0)
+        self.r.control("curb.assist", 1.0)
+        self.push = 1.0
+        self.run_for(6.0)
+        self.assertLess(self.hubs_short(), -10.0)
 
     def test_held_when_another_mode_takes_it_with_its_drive_wheels_up(self):
         self.stand(15.0)

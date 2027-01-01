@@ -1143,6 +1143,8 @@ try
 		}
 		O += std::string(",\"phase\":\"") + Phase + "\"";
 		O += ",\"status\":\"" + Escape(*R.Curb->GetStatusText()) + "\"";
+		ERammsControlTextSeverity Severity = ERammsControlTextSeverity::Info;
+		O += ",\"line\":\"" + Escape(*R.Curb->GetStatusLine(Severity)) + "\""; // as the rider has it (curb.status)
 		O += R.Curb->CanSteer() ? ",\"can_steer\":true" : ",\"can_steer\":false";
 		O += R.Curb->IsBackingOut() ? ",\"backing_out\":true" : ",\"backing_out\":false";
 		O += R.Curb->DidBackOut() ? ",\"backed_out\":true" : ",\"backed_out\":false";
@@ -1160,6 +1162,7 @@ try
 		ERammsControlTextSeverity Severity = ERammsControlTextSeverity::Info;
 		O += std::string(",\"phase\":\"") + Phase + "\"";
 		O += ",\"status\":\"" + Escape(*R.Gen1->GetStatusLine(Severity)) + "\"";
+		O += ",\"line\":\"" + Escape(*R.Gen1->GetStatusLine(Severity)) + "\"";
 		O += ",\"margin\":" + Num(R.Gen1->GetStats().MinStabilityMarginCm);
 	}
 	if (bMotors && R.Base)
