@@ -632,6 +632,8 @@ class Worlds(unittest.TestCase):
             self.assertIn(how, self.cross(up, measured)[0]["rough"])
         self.assertEqual(self.cross(up, phases=("Cross", "Faulted"), said="the heading turned")[0]["verdict"], "failed")
         self.assertEqual(self.cross(up, phases=("Plan", "Faulted"), said="refused at rest: too steep")[0]["verdict"], "refused")
+        row = self.cross(up, {"face": 9000.0}, phases=("Plan", "Faulted"), said="refused at rest: too steep")[0]
+        self.assertEqual(row["verdict"], "failed", "it had run into the curb first")
 
     def test_the_stick_to_the_side(self):
         """steer: forward alone until the crossing can be steered out of; then to the side too, until it is over."""

@@ -320,7 +320,13 @@ def cross(r, m, d, s, settings, up, beyond, lines, watch, settle, fps):
                 r.step(steps)
             if s.get("hitch") and not hung and asked is not None and now - asked >= s.get("hitch_at", 3.0):
                 hung = late = s["hitch"]          # nothing ticks for so long, and the motors go on with what they were last told
-                r.step(max(1, round(late / m.opt.timestep)))
+                long = max(1, round(late / m.opt.timestep))
+                seen = max(1, round(long * looks / steps)) if watch else 0                  # as often as before
+                for k in range(seen):
+                    r.step(long * (k + 1) // seen - long * k // seen)
+                    watch(r, m, d)
+                if not watch:
+                    r.step(long)
             wrong = next((what for w, what in bad.items() if d.warning[w].number), None if np.isfinite(d.qpos).all() else "came apart")
             if wrong:                             # (MuJoCo starts afresh, or leaves the motors out for a step, and goes on by itself)
                 return dict(row, verdict="failed", why="the simulation %s, %.1f s in" % (wrong, now - (asked or 0.0)))
@@ -349,7 +355,8 @@ def cross(r, m, d, s, settings, up, beyond, lines, watch, settle, fps):
         if "no way on" in sent:
             row["no_way_on"] = sent["no way on"]
     why = ""
-    if over[1] == "Faulted" and stats.get("CrossingSeconds", 1) == 0 and "refused" in over[2] and felt["tilt"] < slope + UNLEVEL_DEG and felt["strike"] <= STRUCK_N:
+    if over[1] == "Faulted" and stats.get("CrossingSeconds", 1) == 0 and "refused" in over[2] and felt["tilt"] < slope + UNLEVEL_DEG and felt["strike"] <= STRUCK_N \
+            and felt["face"] <= ROUGH["face"]:        # (ridden into the curb first, it has not refused it)
         return dict(row, verdict="refused", why=over[2])
     out = np.append(edge(s)[0], 0.0)
     behind = [w for w in felt["wheels"] if (np.dot(w[:3], out) <= 0.0) != returned]

@@ -269,6 +269,13 @@ class Export(unittest.TestCase):
             exec(code, of)
             made, = of["record"](pawn, {})["components"]
             self.assertEqual(of["fields"]('(A=1.0,B=(X=1,Y=2),C="a,(b",D=(3,4))'), [("A", "1.0"), ("B", "(X=1,Y=2)"), ("C", '"a,(b"'), ("D", "(3,4)")])
+            # A quote is ended by one that is not escaped, a backslash before it or not.
+            self.assertEqual(of["fields"](r'(A="C:\\",B="say \"(\"",C=3)'), [("A", r'"C:\\"'), ("B", r'"say \"(\""'), ("C", "3")])
+            for value, default, left in (("(X=0,Y=40)", "(X=0,Y=0)", "(X=0,Y=40)"),                                            # a vector is read whole or not at all
+                                         ("(A=1,Seat=(Up=2,At=(X=0,Y=4),Of=(1,2)))", "(A=1,Seat=(Up=1,At=(X=0,Y=0),Of=(1,2)))", "(Seat=(Up=2,At=(X=0,Y=4)))"),
+                                         ("(Feet=((A=1,B=2),(A=1,B=3)))", "(Feet=((A=1,B=2)))", "(Feet=((A=1,B=2),(A=1,B=3)))"),       # a list
+                                         ('(By=(("a", (B=1)),("b", (B=2))))', '(By=(("a", (B=1))))', '(By=(("a", (B=1)),("b", (B=2))))')):  # a map
+                self.assertEqual(of["own_text"](value, default), left)
         self.assertEqual(made["own"], {"speed": 3.0, "tuning": {"struct": "Struct", "text": "(B=(X=1,Y=5))"}, "cleared": None})
         self.assertEqual(set(made["props"]), {"gain", "speed", "tuning", "same", "cleared", "empty"})
 

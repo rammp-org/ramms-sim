@@ -46,12 +46,12 @@ def rows(table):
 
 def fields(text):
     """The fields of a struct as Unreal exports it, (A=1,B=(X=1,Y=2),C="a,b"): their names and texts."""
-    out, depth, quoted, begins = [], 0, False, 1
+    out, depth, quoted, escaped, begins = [], 0, False, False, 1
     for i, c in enumerate(text):
-        if c == '"' and text[i - 1] != "\\":
-            quoted = not quoted
         if quoted:
+            quoted, escaped = escaped or c != '"', c == "\\" and not escaped
             continue
+        quoted = c == '"'
         depth += (c == "(") - (c == ")")
         if (c == "," and depth == 1) or (c == ")" and depth == 0):
             name, is_field, value = text[begins:i].partition("=")
@@ -62,6 +62,16 @@ def fields(text):
 
 
 SAME = object()
+WHOLE = set("XYZWRGBA") | {"Pitch", "Yaw", "Roll"}   # the fields of vectors, rotators and colors: read whole or not at all
+
+
+def own_text(value, default):
+    """A struct's text with only those of its fields that are not the class's, in structs within it too. A list, a map, a vector or
+    what is not in the class's stays whole."""
+    mine, theirs = fields(value), dict(fields(default or ""))
+    if not mine or not theirs or not all(name.isidentifier() for name, _ in mine) or {name for name, _ in mine} <= WHOLE:
+        return value
+    return "(%s)" % ",".join("%s=%s" % (name, own_text(v, theirs.get(name))) for name, v in mine if theirs.get(name) != v)
 
 
 def own(value, default):
@@ -70,8 +80,7 @@ def own(value, default):
     if value == default:
         return SAME
     if isinstance(value, dict) and isinstance(default, dict) and "text" in value and value.get("struct") == default.get("struct"):
-        theirs = dict(fields(default["text"]))
-        return dict(value, text="(%s)" % ",".join("%s=%s" % f for f in fields(value["text"]) if theirs.get(f[0]) != f[1]))
+        return dict(value, text=own_text(value["text"], default["text"]))
     return value
 
 
