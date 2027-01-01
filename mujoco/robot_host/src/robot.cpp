@@ -998,6 +998,15 @@ try
 }
 OR_KEPT(0)
 
+/** A control that is pressed ("safety.estop"), as a script presses it. 0: there is none of that name, or it did nothing. */
+ROBOT_API int robot_trigger(void* H, const char* Id)
+try
+{
+	FRobot& R = *static_cast<FRobot*>(H);
+	return R.Surface && R.Surface->TriggerControl(FName(Id), ERammsControlSource::Script) ? 1 : 0;
+}
+OR_KEPT(0)
+
 /** A control of the robot's own surface, from a script (as a runner in the editor sets one). Release: let go of it. */
 ROBOT_API int robot_control(void* H, const char* Id, double Value, int bRelease)
 try

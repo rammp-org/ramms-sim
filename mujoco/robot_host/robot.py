@@ -62,7 +62,8 @@ def load(path):
                 ("robot_new", handle, [handle, handle, text, text, C.c_int]), ("robot_begin", None, [handle]), ("robot_free", None, [handle]),
                 ("robot_tick", None, [handle, C.c_double]), ("robot_step", None, [handle, C.c_int, handle, handle]),
                 ("robot_hold", C.c_int, [handle, text, C.c_double]), ("robot_negotiate", C.c_int, [handle, text, C.c_int]),
-                ("robot_control", C.c_int, [handle, text, C.c_double, C.c_int]), ("robot_set", C.c_int, [handle, text, text]),
+                ("robot_control", C.c_int, [handle, text, C.c_double, C.c_int]), ("robot_trigger", C.c_int, [handle, text]),
+                ("robot_set", C.c_int, [handle, text, text]),
                 ("robot_seen", None, [handle] + [C.c_double] * 7), ("robot_meter", C.c_int, [handle]), ("robot_gap", C.c_double, [handle, C.c_int]), ("robot_measured", text, [handle]),
                 ("robot_state", text, [handle, C.c_int]), ("robot_crossing", text, [handle, C.c_int]), ("robot_notes", text, [handle]),
                 ("robot_log", None, [C.c_int]), ("robot_think", None, [C.c_double])):
@@ -109,6 +110,10 @@ class Robot:
     def control(self, name, value=None):
         """A control of its surface ("drive.forward"), as a script sets one; None lets go of it."""
         return bool(self.lib.robot_control(self.handle, name.encode(), value or 0.0, value is None))
+
+    def press(self, name):
+        """A control that is pressed ("safety.estop", "safety.reset"): whether it did anything."""
+        return bool(self.lib.robot_trigger(self.handle, name.encode()))
 
     def set(self, name, text):
         """"Component.Property" or "Component.Property.Field" from text as Unreal writes it, or a console variable."""

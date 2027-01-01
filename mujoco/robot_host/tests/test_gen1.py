@@ -232,6 +232,27 @@ class Gen1(unittest.TestCase):
         self.assertIn("crossed", self.r.state()["status"])
         self.assertLess(self.r.measured()["strike"], 100.0)
 
+    def test_another_crossing_after_an_emergency_stop_as_its_front_wheels_went_down(self):
+        # What the stopped crossing was lowering was still waited for: begun afresh in the stepped style, the new one never got
+        # its chassis to the crossing height.
+        self.stand(-8.0, uphill_deg=2.0)
+        self.push = 1.0
+        self.assertTrue(self.r.negotiate()[0])
+        self.assertTrue(self.run_for(40.0, until=lambda s: s["phase"] == "FrontDown"))
+        self.run_for(0.1)
+        self.assertTrue(self.r.press("safety.estop"))
+        self.run_for(1.5)
+        self.push = 0.0
+        self.run_for(0.5)
+        self.assertTrue(self.r.press("safety.reset"))
+        self.d.qpos[0] -= 0.75
+        self.d.qpos[2] += 0.02 - 0.75 * math.tan(math.radians(2.0))
+        self.d.qvel[:] = 0.0
+        mujoco.mj_forward(self.m, self.d)
+        self.run_for(2.0)
+        self.r.set("CurbController.Style", "Stepped")
+        self.assertIn("crossed", self.cross())
+
     def test_held_when_another_mode_takes_it_with_its_drive_wheels_up(self):
         self.stand(15.0)
         self.push = 1.0
