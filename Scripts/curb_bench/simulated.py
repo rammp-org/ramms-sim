@@ -181,14 +181,14 @@ def world(s):
     return m, near[0], far[0]
 
 
-def stand(m, up, short):
-    """The robot in the stance it starts in, straight ahead, on the near surface, this far (m) short of the edge."""
+def stand(m, up, short, back=False):
+    """The robot in the stance it starts in, straight ahead, or with its back to it, on the near surface, this far (m) short of the edge."""
     import mujoco
     import numpy as np
     d, at = mujoco.MjData(m), m.jnt_qposadr[_robot["free"]]
     d.qpos[:] = _robot["qpos"]
     ahead = np.array([1.0, 0.0, 0.0]) - up[0] * up
-    ahead /= np.linalg.norm(ahead)
+    ahead /= np.linalg.norm(ahead) * (-1.0 if back else 1.0)
     mujoco.mju_mat2Quat(d.qpos[at + 3:at + 7], np.stack([ahead, np.cross(up, ahead), up], axis=1).flatten())
     foot = np.array([-short, 0.0, up[0] * short / up[2]])
     boxes = [m.geom(name).id for name in ("low", "high")]
@@ -208,7 +208,7 @@ def stand(m, up, short):
 def crossing(s, settings, start_cm=START_CM, lines=False, watch=None, settle=SETTLE_S, fps=FPS):
     """One crossing: its row. watch(robot, model, data), where given, is called some sixty times a second."""
     m, up, beyond = world(s)
-    d = stand(m, up, (s.get("ride") or start_cm) / 100)
+    d = stand(m, up, (s.get("ride") or start_cm) / 100, back=bool(s.get("ride")) and s.get("stick", 1.0) < 0.0)
     r = _robot["host"].Robot(_robot["library"], m, d, _robot["record"])
     try:
         return cross(r, m, d, s, settings, up, beyond, lines, watch, settle, fps)
@@ -250,7 +250,7 @@ def cross(r, m, d, s, settings, up, beyond, lines, watch, settle, fps):
     steps, asked, ended = max(1, math.floor(1.0 / fps / m.opt.timestep + 0.5)), None, None       # rounded as Unreal does it: 63 at 16
     looks = max(1, round(60.0 / fps))
     side, turnable, straight, sent = max(-1.0, min(1.0, s.get("steer") or 0.0)), 0, None, {}
-    ride, push, hung, late, stood = s.get("ride") or 0.0, min(1.0, max(0.0, s.get("stick", 1.0))), 0.0, 0.0, 0.0
+    ride, push, hung, late, stood = s.get("ride") or 0.0, min(1.0, max(-1.0, s.get("stick", 1.0))), 0.0, 0.0, 0.0
     if s.get("think"):
         r.set("Ramms.Curb.PlanInStep", 0)
         r.think(s["think"])

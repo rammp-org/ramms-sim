@@ -116,9 +116,13 @@ class Gen1(unittest.TestCase):
             self.r.free()    # one at a time in a process
         self.r = None
 
-    def stand(self, *of, stepped=False, **has):
+    def stand(self, *of, stepped=False, turned=False, **has):
         self.gone()
         self.m, self.d = curb(*of, **has)
+        if turned:                                       # its back to the curb
+            at = self.m.jnt_qposadr[next(j for j in range(self.m.njnt) if self.m.jnt_type[j] == mujoco.mjtJoint.mjJNT_FREE)]
+            self.d.qpos[at + 3:at + 7] = 0.0, 0.0, 0.0, 1.0
+            mujoco.mj_forward(self.m, self.d)
         self.r = robot.Robot(self.library, self.m, self.d, self.stepped if stepped else self.record)
         self.r.begin()
         self.steps, self.push = 0.0, 0.0
@@ -314,6 +318,18 @@ class Gen1(unittest.TestCase):
         self.run_for(60.0, until=lambda s: s["mode"] == "differential")
         self.assertIn("crossed", self.r.state()["status"])
 
+    def test_curb_assist_does_not_stop_it_as_a_crossing_ends_for_an_edge_that_is_still_far_off(self):
+        self.assisted(8.0)
+        curb, half = self.m.geom("curb").id, 2.0             # (its far end some 2 m ahead of the robot as it ends)
+        self.m.geom_pos[curb][0] += half - self.m.geom_size[curb][0]
+        self.m.geom_size[curb][0] = half
+        self.assertTrue(self.run_for(10.0, until=lambda s: s["mode"] == "curb"), self.r.state()["line"])
+        self.r.set("CurbController.Config.MaxStepCm", 5.0)   # (no crossing down from it again)
+        self.assertTrue(self.run_for(60.0, until=lambda s: s["mode"] == "differential"))
+        self.assertIn("crossed", self.r.state()["status"])
+        self.assertFalse(self.run_for(0.5, until=lambda s: s["line"].startswith("Stopped")), self.r.state()["line"])
+        self.assertTrue(self.run_for(10.0, until=lambda s: s["line"].startswith("Stopped short of a 8 cm step down")), self.r.state()["line"])
+
     def test_curb_assist_lets_no_wheel_be_turned_over_an_edge(self):
         for turn in (-0.5, 0.5):
             with self.subTest(turn=turn):
@@ -327,6 +343,55 @@ class Gen1(unittest.TestCase):
                 self.run_for(8.0, until=lambda s: least.append(self.wheels_short(60.0)) or False)
                 self.r.control("drive.turn", None)
                 self.assertGreater(min(least), 0.0)
+
+    def test_curb_assist_stops_it_short_of_what_it_backs_to(self):
+        for step, says in ((-24.0, "a 24 cm step down"), (8.0, "an? 8 cm step up")):         # (one that it crosses going forward)
+            with self.subTest(step=step):
+                self.assisted(step, turned=True)
+                self.push = -1.0
+                self.run_for(8.0)
+                short = self.wheels_short(0.0)
+                self.assertTrue(20.0 < short < 45.0, short)
+                self.assertRegex(self.r.state()["line"], "^Stopped short of %s behind: curbs are crossed going forward only" % says)
+                self.push = 0.0
+                self.run_for(0.1)                        # dropped out, not let go
+                self.push = -1.0
+                self.run_for(3.0)
+                self.assertLess(abs(self.wheels_short(0.0) - short), 0.5)
+                self.push = 1.0                          # forward is the way out
+                self.run_for(1.0)
+                self.assertGreater(self.wheels_short(0.0), short + 25.0)
+                self.push = -1.0
+                self.run_for(8.0)
+                self.assertTrue(20.0 < self.wheels_short(0.0) < 45.0, self.wheels_short(0.0))
+                self.push = 0.0
+                self.run_for(0.5)
+                self.push = -1.0
+                self.run_for(3.0)                        # and on, at the rider's word
+                self.assertLess(self.wheels_short(0.0), 12.0 if step > 0 else -10.0)
+
+    def test_a_stop_for_what_is_behind_is_over_once_it_has_been_driven_away_from(self):
+        for hold, word in ((0.0, False), (1.5, False), (1.5, True)):
+            with self.subTest(hold=hold, word=word):                # (forward at once, as in a turn in three moves; or from a stand)
+                self.assisted(-24.0, turned=True)
+                self.push = -1.0
+                self.assertTrue(self.run_for(8.0, until=lambda s: s["line"].startswith("Stopped short")), self.r.state()["line"])
+                self.run_for(hold)
+                if word:
+                    self.push = 0.0
+                    self.run_for(0.5)
+                    self.push = -1.0
+                    self.run_for(1.1)
+                    self.assertRegex(self.r.state()["line"], "^Backing on over a 24 cm step down, as asked")
+                self.push = 1.0
+                self.run_for(2.0)
+                self.assertGreater(self.wheels_short(0.0), 80.0)
+                self.assertRegex(self.r.state()["line"], "^Ready")
+                self.push = 0.0
+                self.run_for(0.5)
+                self.push = -1.0                                    # no word of it is left: it is stopped for again
+                self.run_for(8.0)
+                self.assertTrue(20.0 < self.wheels_short(0.0) < 45.0, self.wheels_short(0.0))
 
     def test_curb_assist_leaves_a_sill_and_a_wall_to_the_rider(self):
         for step in (2.0, 60.0):
@@ -342,6 +407,11 @@ class Gen1(unittest.TestCase):
         self.push = 1.0
         self.run_for(6.0)
         self.assertLess(self.hubs_short(), -10.0)
+        self.assisted(-24.0, turned=True)
+        self.r.set("CurbController.Assist.StopBehind", 0)
+        self.push = -1.0
+        self.run_for(6.0)
+        self.assertLess(self.wheels_short(0.0), -10.0)
 
     def test_held_when_another_mode_takes_it_with_its_drive_wheels_up(self):
         self.stand(15.0)

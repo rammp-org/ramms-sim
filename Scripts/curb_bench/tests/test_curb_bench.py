@@ -670,6 +670,17 @@ class Worlds(unittest.TestCase):
         self.assertEqual((row["verdict"], row["why"], row["short"]), ("refused", "it stopped short: Said: too steep", 20.0))
         row, _ = self.cross({"step": 15.0, "ride": 300.0}, phases=("Idle", "Idle"), said="nothing ahead")
         self.assertEqual((row["verdict"], row["why"], row["short"]), ("failed", "it drove 2 of its wheels over the edge: Said: nothing ahead", -90.0))
+        # Backed up to it: held back all the while, and its back to it as it begins.
+        sticks.clear()
+        row, _ = self.cross({"step": 15.0, "ride": 300.0, "stick": -0.6}, {"wheels": [[-0.2, 0.0, 0.3], [-0.9, 0.0, 0.3]]}, phases=("Idle", "Idle"), said="not back", sticks=sticks)
+        self.assertEqual((row["verdict"], row["why"], row["short"]), ("refused", "it stopped short: Said: not back", 20.0))
+        self.assertEqual({v for v in sticks["drive.forward"].values() if v is not None}, {-0.6})
+        m, up, _ = self.planner.world({"step": 15.0, "near_rise": 3.0})
+        self.planner._robot.update(qpos=mujoco.MjData(m).qpos.copy(), free=0)
+        to, fro = self.planner.stand(m, up, 3.0), self.planner.stand(m, up, 3.0, back=True)
+        at = m.jnt_bodyid[0]
+        np.testing.assert_allclose(fro.xmat[at].reshape(3, 3) @ np.diag([-1.0, -1.0, 1.0]), to.xmat[at].reshape(3, 3), atol=1e-6)        # turned round, as upright
+        self.assertAlmostEqual(float(to.xpos[at][0]), float(fro.xpos[at][0]), places=6)
         # Ridden into it, or over, it has not refused it.
         short = {"wheels": [[-0.2, 0.0, 0.3], [-0.9, 0.0, 0.3]]}
         for measured, why in (({"face": 9000.0}, "a wheel ran into the curb's face with 9000 N"), ({"tilt": 160.0}, "it tipped 160 deg")):
