@@ -313,7 +313,8 @@ Both curb controllers are drive modes (`curb`) with the same operator controls:
   crossed going back. It is the same the other way round: the rear tyres 15 cm short of it or somewhat
   more; turn or drive forward from it; or let go of the stick and hold it back for a second (or press
   `curb.override`), and the robot backs on over it at about 40 cm/s at the most, until it is over or is
-  driven forward. It looks straight back: backed in an arc towards an edge at a slant, it may stop only
+  driven forward. (Backed against a step up it may only push: nothing lifts its wheels onto it.) It looks
+  straight back: backed in an arc towards an edge at a slant, it may stop only
   just short of it. `bStopBehind` off, it does not look behind.
 - **No wheel is turned over an edge.** With curb assist on, turning on the spot, or sliding sideways on
   a holonomic base, is held where it would take a wheel off a drop; within 1.5 m of where the robot was
@@ -321,8 +322,9 @@ Both curb controllers are drive modes (`curb`) with the same operator controls:
   other way. Driving ahead goes on meanwhile. (Between two drops a few centimetres from its wheels the
   robot may not be let steer at all: switch curb assist off there.)
 - **What it does not do.** A hard turn at speed beside an edge a few centimetres off can take a wheel
-  over it. A hitch of 0.3 s or so as the robot comes to an edge can too. And a drive that nothing brakes once its stick is let go (torque control,
-  with neither automatic braking nor a hold) is not stopped.
+  over it. A hitch of a quarter of a second or more as the robot comes to an edge can too. And a drive that
+  nothing brakes once its stick is let go (torque control, with neither automatic braking nor a hold) is
+  not stopped.
 - `Assist` on the controller has these numbers, and `bStopAtRefused` off leaves every curb it does not
   cross to the rider, and every edge. Where the stick is held to one side, no crossing begins: straight
   ahead, it does.
