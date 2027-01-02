@@ -29,7 +29,7 @@ KEYS = {
     "back": ("s", 0.0, "how long into it the rider lets go of the stick, and a second later pulls it back to be taken back; 0: never"),
     "again": ("s", 0.0, "how long after it began to go back the rider pushes the stick forward again; 0: never"),
     "ride": ("cm", 0.0, "ridden up to the curb from so far off, curb assist on and the stick held, instead of asked to cross where it stands"),
-    "stick": ("x", 1.0, "how far forward the rider holds the stick"),
+    "stick": ("x", 1.0, "how far forward the rider holds the stick; below 0, on a ride: back, the robot with its back to the curb"),
     "think": ("s", 0.0, "how long a plan takes that is asked for ahead of time; 0: none"),
     "hitch": ("s", 0.0, "how long one frame on the way takes in which the physics goes on by itself; 0: there is none"),
     "hitch_at": ("s", 3.0, "how long into the crossing that is"),
