@@ -295,10 +295,12 @@ Both curb controllers are drive modes (`curb`) with the same operator controls:
   status says what it stopped for and why. From there:
   - turn to face the curb, or back away. Brought on again from a little further back, the robot goes up
     to it slowly.
-  - **to drive on all the same**, let go of the stick, then hold it forward for a second, or press
-    "Drive on over the curb" (`curb.override`). The robot goes on at about 40 cm/s at the most, until all
-    of it is past the curb, it has turned away or is driven back, or the stick has been let go for 3 s.
-    Until then nothing holds it, from turning over an edge beside it either.
+  - **to drive on all the same**, let go of the stick, then hold it forward (within 30° of straight
+    ahead) for a second, or press "Drive on over the curb" (`curb.override`). The robot goes on at about
+    40 cm/s at the most, until all of it is past the curb, it has turned away or is driven back, or the
+    stick has been let go for 3 s. Until then nothing holds it, from turning over an edge beside it
+    either; and nothing has looked at whether it stays upright: over a drop deeper than 10 cm, the status
+    says that it may tip over.
   - what does not count as asking for that: the push that brought it there, however long it is held; a
     stick that drops out for less than 0.3 s; a push straight from a stick pulled back, which has not
     been let go; and the first push after the robot has been turned or moved, which asks for the curb to
@@ -311,7 +313,8 @@ Both curb controllers are drive modes (`curb`) with the same operator controls:
   crossed going back. It is the same the other way round: the rear tyres 15 cm short of it or somewhat
   more; turn or drive forward from it; or let go of the stick and hold it back for a second (or press
   `curb.override`), and the robot backs on over it at about 40 cm/s at the most, until it is over or is
-  driven forward. `bStopBehind` off, it does not look behind.
+  driven forward. It looks straight back: backed in an arc towards an edge at a slant, it may stop only
+  just short of it. `bStopBehind` off, it does not look behind.
 - **No wheel is turned over an edge.** With curb assist on, turning on the spot, or sliding sideways on
   a holonomic base, is held where it would take a wheel off a drop; within 1.5 m of where the robot was
   stopped, into what it was stopped for too. The status says so: move clear of it first, or turn the
